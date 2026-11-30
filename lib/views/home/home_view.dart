@@ -5,6 +5,7 @@ import '../../config/env.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/vehicle_banner.dart';
 import '../../widgets/metric_tile.dart';
+import '../../widgets/update_dialog.dart';
 import '../upload/upload_view.dart';
 import '../calculations/calculations_view.dart';
 import '../logs/logs_view.dart';
@@ -17,13 +18,29 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _HomeViewState extends State<HomeView> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<GarageProvider>().loadGarage();
+      UpdateDialog.checkAndShow(context);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      UpdateDialog.checkAndShow(context, respectCooldown: true);
+    }
   }
 
   @override

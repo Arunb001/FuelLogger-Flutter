@@ -389,6 +389,17 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
       - Added `onError` listener on `onAuthStateChange` to surface expired/consumed email link errors (`otp_expired`) cleanly and added friendly `email_not_confirmed` copy.
       - Updated `LoginView` to display pending email-confirmation feedback as a non-error prompt (switching back to Sign In mode) and automatically advance to `HomeView` if deep-link authentication completes after signing out.
 
+38. **Remote Mandatory & 2-Backward-Version App Update Enforcement (F8)**:
+    - [x] **PROD `public.app_config` Table (`apply_migration`)**:
+      - Created `public.app_config` on PROD Supabase (`hjprefmnofrqyjocihto`) with RLS enabled, anonymous/authenticated `SELECT` policy, and Android metadata synced to `2.17.3` (Build `24`, `min_supported_build = 22`, `is_critical = false`).
+    - [x] **Client Version Gate & Offline Guardrail** (`AppUpdateConfig`, `UpdateCheckerService`, `CacheService`, `UpdateDialog`):
+      - Added `UpdateCheckerService.evaluate` + `checkForUpdate` (4s timeout with offline fallback honoring only cached forced-update configs) and unit test suite (`test/update_checker_test.dart`).
+      - Checked on both `LoginView` and `HomeView` (plus `WidgetsBindingObserver` app-resume re-check with 5-minute cooldown and session reset on sign out).
+      - Added `market` and `https` intent queries in `AndroidManifest.xml` so **"Update Now"** opens Google Play directly and blocks dismissal (`PopScope(canPop: false)`) when an update is mandatory.
+    - [x] **Production Release Build**:
+      - Verified 0 analyzer errors/warnings (`dart analyze lib test`) and `4/4` unit tests passing (`flutter test`).
+      - Built signed, obfuscated `app-prod-release.aab` (`Version - 2.17.3 (Build 24)`).
+
 
 
 

@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../config/version.dart';
 import '../../config/env.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/update_dialog.dart';
 import '../home/home_view.dart';
 
 class LoginView extends StatefulWidget {
@@ -23,6 +24,15 @@ class _LoginViewState extends State<LoginView> {
   bool _isSignUpMode = false;
   bool _obscurePassword = true;
   bool _navigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      UpdateDialog.checkAndShow(context);
+    });
+  }
 
   @override
   void dispose() {

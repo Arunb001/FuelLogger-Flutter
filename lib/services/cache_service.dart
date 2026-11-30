@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/app_update_config.dart';
 import '../models/vehicle.dart';
 import '../models/fuel_log.dart';
 import 'supabase_service.dart';
@@ -13,6 +14,7 @@ class CacheService {
   static const String _keyHomeSummary = 'cached_home_summary_';
   static const String _keyFuelTypes = 'cached_fuel_types';
   static const String _keyFuelColors = 'cached_fuel_colors';
+  static const String _keyUpdateConfig = 'cached_update_config';
 
   static const List<String> fuelColorPalette = [
     '#FF9800', // Amber / Orange
@@ -245,5 +247,23 @@ class CacheService {
     }
     map[clean] = hexColor;
     await _prefs?.setString(key, jsonEncode(map));
+  }
+
+  // ── Cached App Update Config (F8) ──
+
+  static AppUpdateConfig? getCachedUpdateConfig() {
+    final raw = _prefs?.getString(_keyUpdateConfig);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return AppUpdateConfig.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> saveCachedUpdateConfig(AppUpdateConfig config) async {
+    try {
+      await _prefs?.setString(_keyUpdateConfig, jsonEncode(config.toJson()));
+    } catch (_) {}
   }
 }
