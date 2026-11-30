@@ -27,6 +27,9 @@ class SupabaseService {
     );
   }
 
+  static String get authRedirectUrl =>
+      AppConfig.isDev ? 'com.fuellogger.app.dev://auth' : 'fuellogger://auth';
+
   static Future<AuthResponse> signUpWithPassword({
     required String email,
     required String password,
@@ -34,6 +37,7 @@ class SupabaseService {
     return await client.auth.signUp(
       email: email.trim(),
       password: password.trim(),
+      emailRedirectTo: authRedirectUrl,
     );
   }
 
@@ -68,7 +72,7 @@ class SupabaseService {
         try {
           await client.auth.signInWithOAuth(
             OAuthProvider.google,
-            redirectTo: 'fuellogger://auth',
+            redirectTo: authRedirectUrl,
           );
           return null;
         } catch (_) {
@@ -84,7 +88,7 @@ class SupabaseService {
   static Future<void> resetPassword(String email) async {
     await client.auth.resetPasswordForEmail(
       email.trim(),
-      redirectTo: 'fuellogger://auth',
+      redirectTo: authRedirectUrl,
     );
   }
 

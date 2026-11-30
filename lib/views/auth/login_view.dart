@@ -22,6 +22,7 @@ class _LoginViewState extends State<LoginView> {
 
   bool _isSignUpMode = false;
   bool _obscurePassword = true;
+  bool _navigated = false;
 
   @override
   void dispose() {
@@ -31,6 +32,8 @@ class _LoginViewState extends State<LoginView> {
   }
 
   void _onSuccess() {
+    if (_navigated) return;
+    _navigated = true;
     context.read<GarageProvider>().loadGarage();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const HomeView()),
@@ -62,7 +65,16 @@ class _LoginViewState extends State<LoginView> {
       showCustomSnackBar(context, 'Welcome to Fuel Logger!');
       _onSuccess();
     } else {
-      showCustomSnackBar(context, auth.errorMessage, isError: true);
+      final isPendingConfirmation =
+          auth.errorMessage.startsWith('Account created!');
+      if (isPendingConfirmation) {
+        setState(() => _isSignUpMode = false);
+      }
+      showCustomSnackBar(
+        context,
+        auth.errorMessage,
+        isError: !isPendingConfirmation,
+      );
     }
   }
 
@@ -430,6 +442,19 @@ class _LoginViewState extends State<LoginView> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final deepLinkError = auth.takeDeepLinkError();
+    if (deepLinkError != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showCustomSnackBar(context, deepLinkError, isError: true);
+      });
+    } else if (auth.isAuthenticated && !_navigated) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _navigated) return;
+        showCustomSnackBar(context, 'Email verified! Welcome to Fuel Logger.');
+        _onSuccess();
+      });
+    }
 
     return Scaffold(
       body: Center(

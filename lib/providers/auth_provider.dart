@@ -8,6 +8,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isGuest = false;
   bool _isLoading = false;
   String _errorMessage = '';
+  String? _deepLinkError;
 
   User? get user => _user;
   bool get isAuthenticated => (_user != null && SupabaseService.hasValidSession) || _isGuest;
@@ -16,14 +17,30 @@ class AuthProvider extends ChangeNotifier {
   String get errorMessage => _errorMessage;
   String get userEmail => _isGuest ? 'guest@fuellogger.app' : (_user?.email ?? 'guest@fuellogger.app');
 
+  String? takeDeepLinkError() {
+    final msg = _deepLinkError;
+    _deepLinkError = null;
+    return msg;
+  }
+
   AuthProvider() {
-    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-      if (data.session != null) {
-        _user = data.session?.user;
-        _isGuest = false;
+    Supabase.instance.client.auth.onAuthStateChange.listen(
+      (data) {
+        if (data.session != null) {
+          _user = data.session?.user;
+          _isGuest = false;
+          _errorMessage = '';
+          _deepLinkError = null;
+          notifyListeners();
+        }
+      },
+      onError: (Object error) {
+        final cleaned = _cleanError(error.toString());
+        _errorMessage = cleaned;
+        _deepLinkError = cleaned;
         notifyListeners();
-      }
-    });
+      },
+    );
   }
 
   void continueAsGuest() {
@@ -262,8 +279,11 @@ class AuthProvider extends ChangeNotifier {
     if (raw.contains('invalid_credentials') || raw.contains('Invalid login credentials')) {
       return 'Incorrect email or password.';
     }
+    if (raw.contains('email_not_confirmed') || raw.contains('Email not confirmed')) {
+      return 'Please confirm your email address first. Check your inbox for the verification link.';
+    }
     if (raw.contains('otp_expired') || raw.contains('Email link is invalid or has expired')) {
-      return 'This recovery link has already been used or expired. If you opened it in Chrome, please copy the URL from Chrome\'s address bar (localhost:3000/#access_token=...) and paste it here, or request a fresh link.';
+      return 'This link has already been used or expired. If you opened a reset link in Chrome, copy the Chrome URL and paste it here, or sign in with your password / request a fresh link.';
     }
     if (raw.contains('ApiException: 10') || raw.contains('sign_in_failed') || raw.contains('api.ApiException')) {
       return 'Google Sign-In configuration error (unregistered SHA-1). Please sign in with password or use Guest Mode.';

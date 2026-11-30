@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable 3.50.0 / Dart 3.14.0)
-- **Current Version**: `Version - 2.17.2 (Build 23)`
+- **Current Version**: `Version - 2.17.3 (Build 24)`
 - **Design System**: AMOLED Dark Theme (`#14161C` background, `#1E222D` card surface, `#FF5252` primary accent, `#69F0AE` mileage green, `#40C4FF` distance blue)
 - **State Management**: `Provider` (`GarageProvider` for active vehicle/logs/telemetry, `AuthProvider` for reactive sessions)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache
@@ -379,6 +379,15 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
     - [x] **Production Release Build**:
       - Verified 0 analyzer errors/warnings (`dart analyze lib`) and passed CSV validation suite against real bulk upload datasets.
       - Built signed, obfuscated `app-prod-release.aab` (`Version - 2.17.2 (Build 23)`).
+
+### Fixed in Version 2.17.3 (Build 24):
+
+37. **Signup Email Confirmation Deep-Link Hotfix**:
+    - [x] **Explicit `emailRedirectTo` on Signup** (`SupabaseService`):
+      - Added `SupabaseService.authRedirectUrl` (`fuellogger://auth` for PROD, `com.fuellogger.app.dev://auth` for DEV) and passed `emailRedirectTo: authRedirectUrl` to `client.auth.signUp(...)` so signup confirmation emails stop falling back to Supabase's `Site URL` (`http://localhost:3000`).
+    - [x] **Deep-Link Auth Error & Post-Signout Redirect Handling** (`AuthProvider`, `LoginView`):
+      - Added `onError` listener on `onAuthStateChange` to surface expired/consumed email link errors (`otp_expired`) cleanly and added friendly `email_not_confirmed` copy.
+      - Updated `LoginView` to display pending email-confirmation feedback as a non-error prompt (switching back to Sign In mode) and automatically advance to `HomeView` if deep-link authentication completes after signing out.
 
 
 
