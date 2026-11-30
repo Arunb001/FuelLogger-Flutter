@@ -437,6 +437,16 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
     - [x] **Remaining Balance Color Scale (`FuelCard.balanceStatus` & `FuelCardStatusColor`)**: Colored remaining limit values **Green** at `50%–100%` remaining (`c.mileageGreen`), **Yellow** below `50%` remaining (`c.costAmber`), and **Red** below `25%` remaining (`c.accentPrimary`) across `HomeView`, `UtilitiesView`, and `FuelCardsView`, while keeping the Purple icon badge on Home (`#AB47BC` dark / `#8E24AA` light).
     - [x] **Verification & DEV Build (`3.2.1+27`)**: `dart analyze lib test` (`No issues found!`), `flutter test` (`+34: All tests passed!`), and built `build/app/outputs/flutter-apk/app-dev-release.apk` (`58.2 MB`, `61009898 bytes`).
 
+### Completed in Version 3.3.0 (Build 28 — DEV Branch `feat/v3-dev` Milestone 8):
+
+45. **Milestone 8 — Global Nav, UI/UX Elevation, Insurance, Vehicle FC & Reports (`3.3.0+28`)**:
+    - [x] **Back Guard & Top-Left AppBar Vehicle Switcher (`P8.1`)**: Added `PopScope` in `MainShell` returning non-Home tabs to Home and requiring double-back `"Press back again to exit"` confirmation on Home; created `VehicleAppBarTitle` (`PageTitle • Vehicle ▾`) across `Insights`, `Logs`, `Upload`, `PUC`, `Insurance`, `Vehicle FC`, and `Reports`.
+    - [x] **Home Service Align & Cleaner Cards (`P8.2`)**: Formatted `Service Due` with `|` separator and removed extra `"Due at..."` subtitle; wrapped `_LatestServiceCard`'s badge in `Expanded` so `"See all"` stays flush top-right and rendered optional `serviceName`.
+    - [x] **Consolidated Settings & Creative Theme Picker (`P8.3`)**: Removed Theme Mode description subtitle, replaced `SegmentedButton` with custom 3-tile visual Theme Picker (`System`, `Light`, `Dark`), removed `Manage Fuel Types`, `Inbox`, and `Data Backup & CSV Transfer` cards from Settings (6-card layout).
+    - [x] **Animated `ModeToggleBar` & Form Upgrades (`P8.4`)**: Replaced stock `SegmentedButton` with shared sliding `ModeToggleBar` on `UploadView`, `CalculationsView`, and `LogsView`; replaced Fuel dropdown `'Add Custom Fuel Type...'` item with a side **Manage Fuel Types** modal button (Add / Recolor / Delete); removed Service `'Add Service Type...'` dropdown item and added optional `Service Name` field (`service_logs.service_name`).
+    - [x] **Utilities 5-Card Hub (`P8.5`), Insurance (`F11`), Vehicle FC (`F12`) & Reports (`F13`)**: Expanded `UtilitiesView` to 5 hub cards; built `InsuranceView` (`VehicleInsurance`, `public.vehicle_insurances`, multi-policy CRUD + `<= 15d` reminders), `VehicleFcView` (optional `Valid From`, `Valid To`, clearable `1/2/5/15 Yr` chips + `<= 30d` reminders), and `ReportsView` + `ReportService` (moved Data Backup CSV tools + `This Month` / `Last Month` / `From – To` filtered `.csv` and `.pdf` export via pure-Dart `pdf`).
+    - [x] **SQL Migration (`007`) & Verification**: Applied `supabase_migrations/007_v3_insurance_fc_service_name.sql` on DEV Supabase, updated `PRIVACY_POLICY.md`, bumped to `3.3.0+28`, verified `dart analyze lib test`, `flutter test`, and foreground DEV APK build (`app-dev-release.apk`).
+
 
 
 

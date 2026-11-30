@@ -7,6 +7,7 @@ import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/vehicle_appbar_title.dart';
 import '../../widgets/vehicle_banner.dart';
 
 /// Per-vehicle Pollution Certificate (PUC) expiry & renewal tracker (F10 / P7.8).
@@ -174,7 +175,7 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pollution Certificate'),
+        title: const VehicleAppBarTitle(title: 'Pollution Certificate'),
       ),
       body: RefreshIndicator(
         onRefresh: () => garage.loadGarage(),

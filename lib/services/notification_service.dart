@@ -10,6 +10,7 @@ import '../models/fuel_log.dart';
 import '../models/service_log.dart';
 import '../models/telemetry_summary.dart';
 import '../models/vehicle.dart';
+import '../models/vehicle_insurance.dart';
 import '../utils/formatters.dart';
 import 'cache_service.dart';
 import 'supabase_service.dart';
@@ -83,6 +84,10 @@ class NotificationService {
   static const int _idServiceDueAlert = 2002;
   static const int _idPucAlert = 2003;
   static const int _idPucReminder = 2004;
+  static const int _idInsuranceAlert = 2005;
+  static const int _idInsuranceReminder = 2006;
+  static const int _idFcAlert = 2007;
+  static const int _idFcReminder = 2008;
 
   static String? consumePendingInitialPayload() {
     final p = _pendingInitialPayload;
@@ -327,6 +332,7 @@ class NotificationService {
     required TelemetrySummary fuelSummary,
     required List<ServiceLog> serviceLogs,
     required ServiceSummary serviceSummary,
+    List<VehicleInsurance> insurances = const [],
   }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
@@ -360,9 +366,22 @@ class NotificationService {
         vehicle: vehicle,
         triggered: triggered,
       );
+      await _evaluateInsuranceReminders(
+        uid: uid,
+        vehicle: vehicle,
+        policies: insurances,
+        triggered: triggered,
+      );
+      await _evaluateFcReminders(
+        uid: uid,
+        vehicle: vehicle,
+        triggered: triggered,
+      );
     } else {
       try {
         await _plugin.cancel(id: _idPucReminder);
+        await _plugin.cancel(id: _idInsuranceReminder);
+        await _plugin.cancel(id: _idFcReminder);
       } catch (_) {}
     }
 
@@ -474,6 +493,203 @@ class NotificationService {
           whenLocal: target,
           isReminder: true,
           payload: 'puc',
+        );
+      }
+    }
+  }
+
+  /// Immediately re-evaluates Insurance expiry alerts after adding/updating policies.
+  static Future<void> evaluateInsuranceForVehicle(
+    Vehicle vehicle,
+    List<VehicleInsurance> policies,
+  ) async {
+    final uid = SupabaseService.userId;
+    if (uid.isEmpty) return;
+    final prefs = CacheService.getNotificationPreferences();
+    if (!prefs.enabled || !prefs.serviceDueReminders) {
+      try {
+        await _plugin.cancel(id: _idInsuranceReminder);
+      } catch (_) {}
+      return;
+    }
+    final triggered = CacheService.getTriggeredAlertKeys(uid);
+    await _evaluateInsuranceReminders(
+      uid: uid,
+      vehicle: vehicle,
+      policies: policies,
+      triggered: triggered,
+    );
+  }
+
+  static Future<void> _evaluateInsuranceReminders({
+    required String uid,
+    required Vehicle vehicle,
+    required List<VehicleInsurance> policies,
+    required Set<String> triggered,
+  }) async {
+    try {
+      await _plugin.cancel(id: _idInsuranceReminder);
+    } catch (_) {}
+
+    if (policies.isEmpty) return;
+
+    // Alert only when no upcoming/active replacement covers renewal window, or surface nearest expiring/expired policy
+    final hasFutureActive = policies.any((p) {
+      final st = p.status();
+      return st == InsuranceStatus.active || st == InsuranceStatus.upcoming;
+    });
+
+    VehicleInsurance? nearestUpcomingReminder;
+    for (final p in policies) {
+      final st = p.status();
+      final days = p.remainingDays();
+      if (days == null) continue;
+
+      if (st == InsuranceStatus.expired && !hasFutureActive) {
+        final key = 'ins_expired_${p.id}_${p.validTo}';
+        if (!triggered.contains(key)) {
+          await CacheService.addTriggeredAlertKey(key, uid);
+          await _showNow(
+            osId: _idInsuranceAlert,
+            inboxId: key,
+            title: '${vehicle.name}: Insurance Expired',
+            body:
+                '${p.insuranceName} expired on ${Formatters.shortDate(p.validTo)}. Renew immediately.',
+            type: AppNotificationType.insuranceDue,
+            isReminder: true,
+            payload: 'insurance',
+            vehicleId: vehicle.id,
+          );
+        }
+      } else if (st == InsuranceStatus.expiringSoon && !hasFutureActive) {
+        final key = 'ins_soon_${p.id}_${p.validTo}';
+        if (!triggered.contains(key)) {
+          await CacheService.addTriggeredAlertKey(key, uid);
+          await _showNow(
+            osId: _idInsuranceAlert,
+            inboxId: key,
+            title: '${vehicle.name}: Insurance Expiring Soon',
+            body: days == 0
+                ? '${p.insuranceName} expires today (${Formatters.shortDate(p.validTo)}).'
+                : '${p.insuranceName} expires in $days days (${Formatters.shortDate(p.validTo)}).',
+            type: AppNotificationType.insuranceDue,
+            isReminder: true,
+            payload: 'insurance',
+            vehicleId: vehicle.id,
+          );
+        }
+      } else if (st == InsuranceStatus.active) {
+        if (nearestUpcomingReminder == null ||
+            p.validTo.compareTo(nearestUpcomingReminder.validTo) < 0) {
+          nearestUpcomingReminder = p;
+        }
+      }
+    }
+
+    if (nearestUpcomingReminder != null) {
+      final end = nearestUpcomingReminder.validToDateTime;
+      if (end != null) {
+        final target = DateTime(end.year, end.month, end.day, 9)
+            .subtract(const Duration(days: VehicleInsurance.expiringSoonDays));
+        if (target.isAfter(DateTime.now())) {
+          await _scheduleInexact(
+            osId: _idInsuranceReminder,
+            title: '${vehicle.name}: Insurance Renewal Reminder',
+            body:
+                '${nearestUpcomingReminder.insuranceName} expires on ${Formatters.shortDate(nearestUpcomingReminder.validTo)}.',
+            whenLocal: target,
+            isReminder: true,
+            payload: 'insurance',
+          );
+        }
+      }
+    }
+  }
+
+  /// Immediately re-evaluates Vehicle FC alerts after saving/renewing FC dates.
+  static Future<void> evaluateFcForVehicle(Vehicle vehicle) async {
+    final uid = SupabaseService.userId;
+    if (uid.isEmpty) return;
+    final prefs = CacheService.getNotificationPreferences();
+    if (!prefs.enabled || !prefs.serviceDueReminders) {
+      try {
+        await _plugin.cancel(id: _idFcReminder);
+      } catch (_) {}
+      return;
+    }
+    final triggered = CacheService.getTriggeredAlertKeys(uid);
+    await _evaluateFcReminders(uid: uid, vehicle: vehicle, triggered: triggered);
+  }
+
+  static Future<void> _evaluateFcReminders({
+    required String uid,
+    required Vehicle vehicle,
+    required Set<String> triggered,
+  }) async {
+    final status = vehicle.fcStatus();
+    final days = vehicle.fcRemainingDays();
+    final validToStr = vehicle.fcValidTo;
+
+    try {
+      await _plugin.cancel(id: _idFcReminder);
+    } catch (_) {}
+
+    if (status == FcStatus.notSet || validToStr == null || days == null) {
+      return;
+    }
+
+    if (status == FcStatus.expired) {
+      final key = 'fc_expired_${vehicle.id}_$validToStr';
+      if (!triggered.contains(key)) {
+        await CacheService.addTriggeredAlertKey(key, uid);
+        await _showNow(
+          osId: _idFcAlert,
+          inboxId: key,
+          title: '${vehicle.name}: Vehicle FC Expired',
+          body:
+              'Fitness Certificate expired on ${Formatters.shortDate(validToStr)}. Renew at the earliest.',
+          type: AppNotificationType.fcDue,
+          isReminder: true,
+          payload: 'fc',
+          vehicleId: vehicle.id,
+        );
+      }
+      return;
+    }
+
+    if (status == FcStatus.expiringSoon) {
+      final key = 'fc_soon_${vehicle.id}_$validToStr';
+      if (!triggered.contains(key)) {
+        await CacheService.addTriggeredAlertKey(key, uid);
+        await _showNow(
+          osId: _idFcAlert,
+          inboxId: key,
+          title: '${vehicle.name}: Vehicle FC Expiring Soon',
+          body: days == 0
+              ? 'Fitness Certificate expires today (${Formatters.shortDate(validToStr)}).'
+              : 'Fitness Certificate expires in $days days (${Formatters.shortDate(validToStr)}).',
+          type: AppNotificationType.fcDue,
+          isReminder: true,
+          payload: 'fc',
+          vehicleId: vehicle.id,
+        );
+      }
+      return;
+    }
+
+    final expiry = vehicle.fcValidToDateTime;
+    if (expiry != null) {
+      final target = DateTime(expiry.year, expiry.month, expiry.day, 9)
+          .subtract(const Duration(days: Vehicle.fcExpiringSoonDays));
+      if (target.isAfter(DateTime.now())) {
+        await _scheduleInexact(
+          osId: _idFcReminder,
+          title: '${vehicle.name}: Vehicle FC Renewal Reminder',
+          body:
+              'Fitness Certificate expires on ${Formatters.shortDate(validToStr)}.',
+          whenLocal: target,
+          isReminder: true,
+          payload: 'fc',
         );
       }
     }

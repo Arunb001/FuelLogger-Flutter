@@ -3,6 +3,7 @@ import '../models/vehicle.dart';
 import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
+import '../models/vehicle_insurance.dart';
 import '../models/telemetry_summary.dart';
 import '../services/supabase_service.dart';
 import '../services/telemetry_engine.dart';
@@ -16,6 +17,7 @@ class GarageProvider extends ChangeNotifier {
   List<FuelLog> _fuelLogs = [];
   List<ServiceLog> _serviceLogs = [];
   List<FuelCard> _fuelCards = [];
+  List<VehicleInsurance> _insurances = [];
   TelemetrySummary _summary = TelemetrySummary.empty();
   ServiceSummary _serviceSummary = ServiceSummary.empty();
   bool _isLoading = false;
@@ -35,6 +37,7 @@ class GarageProvider extends ChangeNotifier {
     _fuelLogs = [];
     _serviceLogs = [];
     _fuelCards = [];
+    _insurances = [];
     _summary = TelemetrySummary.empty();
     _serviceSummary = ServiceSummary.empty();
     _fuelTypes = CacheService.getCachedFuelTypes();
@@ -102,9 +105,19 @@ class GarageProvider extends ChangeNotifier {
         _serviceSummary = ServiceSummary.compute(
             _serviceLogs, _summary.latestOdometer);
       }
+      final cachedInsurances = CacheService.getCachedInsurances(_activeVehicle!.id);
+      if (cachedInsurances.isNotEmpty) {
+        _insurances = _sortInsurances(cachedInsurances);
+      }
     }
     _fuelTypes = CacheService.getCachedFuelTypes();
     _serviceTypes = CacheService.getCachedServiceTypes();
+  }
+
+  List<VehicleInsurance> _sortInsurances(List<VehicleInsurance> items) {
+    final sorted = List<VehicleInsurance>.from(items);
+    sorted.sort((a, b) => b.validTo.compareTo(a.validTo));
+    return sorted;
   }
 
   List<ServiceLog> _sortServiceLogsDesc(List<ServiceLog> items) {
@@ -123,6 +136,7 @@ class GarageProvider extends ChangeNotifier {
   List<FuelLog> get fuelLogs => _fuelLogs;
   List<ServiceLog> get serviceLogs => _serviceLogs;
   List<FuelCard> get fuelCards => _fuelCards;
+  List<VehicleInsurance> get insurances => _insurances;
   FuelCard? get primaryFuelCard {
     for (final c in _fuelCards) {
       if (c.isPrimary) return c;
@@ -228,6 +242,11 @@ class GarageProvider extends ChangeNotifier {
       _serviceLogs = [];
       _serviceSummary = ServiceSummary.empty();
     }
+
+    final cachedInsurances = CacheService.getCachedInsurances(v.id);
+    _insurances = cachedInsurances.isNotEmpty
+        ? _sortInsurances(cachedInsurances)
+        : [];
     notifyListeners();
 
     // Revalidate with cloud
@@ -238,6 +257,7 @@ class GarageProvider extends ChangeNotifier {
     if (_activeVehicle == null) {
       _fuelLogs = [];
       _serviceLogs = [];
+      _insurances = [];
       _summary = TelemetrySummary.empty();
       _serviceSummary = ServiceSummary.empty();
       notifyListeners();
@@ -248,7 +268,9 @@ class GarageProvider extends ChangeNotifier {
         _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
     final rawLogs = await SupabaseService.getFuelLogs(vehicleId);
     final rawServices = await SupabaseService.getServiceLogs(vehicleId);
+    final rawInsurances = await SupabaseService.getVehicleInsurances(vehicleId);
     _serviceLogs = _sortServiceLogsDesc(rawServices);
+    _insurances = _sortInsurances(rawInsurances);
 
     if (rawLogs.isEmpty) {
       _fuelLogs = [];
@@ -264,6 +286,7 @@ class GarageProvider extends ChangeNotifier {
         fuelSummary: _summary,
         serviceLogs: _serviceLogs,
         serviceSummary: _serviceSummary,
+        insurances: _insurances,
       );
       notifyListeners();
       return;
@@ -296,6 +319,7 @@ class GarageProvider extends ChangeNotifier {
       fuelSummary: _summary,
       serviceLogs: _serviceLogs,
       serviceSummary: _serviceSummary,
+      insurances: _insurances,
     );
     notifyListeners();
   }
@@ -456,6 +480,170 @@ class GarageProvider extends ChangeNotifier {
       pucExpiryDate: formatted,
       pucRenewalMonths: safeMonths,
     );
+  }
+
+  /// Saves per-vehicle Fitness Certificate (FC) validity window and optional renewal interval.
+  Future<bool> updateVehicleFc({
+    String? vehicleId,
+    String? fcValidFrom,
+    String? fcValidTo,
+    int? fcRenewalMonths,
+  }) async {
+    final targetId = (vehicleId != null && vehicleId.isNotEmpty)
+        ? vehicleId
+        : (_activeVehicle?.id ?? '');
+    if (targetId.isEmpty) return false;
+
+    final cleanFrom = (fcValidFrom != null && fcValidFrom.trim().isNotEmpty)
+        ? fcValidFrom.trim()
+        : null;
+    final cleanTo = (fcValidTo != null && fcValidTo.trim().isNotEmpty)
+        ? fcValidTo.trim()
+        : null;
+    final safeMonths =
+        (fcRenewalMonths != null && fcRenewalMonths > 0) ? fcRenewalMonths : null;
+
+    final ok = await SupabaseService.updateVehicleFc(
+      targetId,
+      fcValidFrom: cleanFrom,
+      fcValidTo: cleanTo,
+      fcRenewalMonths: safeMonths,
+    );
+    if (!ok) return false;
+
+    Vehicle? updatedVehicle;
+    _vehicles = _vehicles.map((v) {
+      if (v.id == targetId) {
+        updatedVehicle = v.copyWith(
+          fcValidFrom: cleanFrom,
+          clearFcValidFrom: cleanFrom == null,
+          fcValidTo: cleanTo,
+          clearFcValidTo: cleanTo == null,
+          fcRenewalMonths: safeMonths,
+          clearFcRenewalMonths: safeMonths == null,
+        );
+        return updatedVehicle!;
+      }
+      return v;
+    }).toList();
+
+    if (_activeVehicle?.id == targetId && updatedVehicle != null) {
+      _activeVehicle = updatedVehicle;
+    }
+    await CacheService.saveCachedVehicles(_vehicles);
+
+    if (updatedVehicle != null) {
+      await NotificationService.evaluateFcForVehicle(updatedVehicle!);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// Renews FC validity ending [renewalMonths] after current [fcValidTo] or today.
+  Future<bool> renewVehicleFcToday({
+    String? vehicleId,
+    int? renewalMonths,
+    DateTime? now,
+  }) async {
+    final targetId = (vehicleId != null && vehicleId.isNotEmpty)
+        ? vehicleId
+        : (_activeVehicle?.id ?? '');
+    Vehicle? target;
+    for (final v in _vehicles) {
+      if (v.id == targetId) {
+        target = v;
+        break;
+      }
+    }
+    target ??= _activeVehicle;
+    if (target == null) return false;
+
+    final safeMonths = renewalMonths ?? target.fcRenewalMonths;
+    if (safeMonths == null || safeMonths <= 0) return false;
+
+    final nextExpiry = target.computeNextFcExpiry(
+      now: now,
+      overrideMonths: safeMonths,
+    );
+    final ref = now ?? DateTime.now();
+    final todayStr =
+        '${ref.year.toString().padLeft(4, '0')}-${ref.month.toString().padLeft(2, '0')}-${ref.day.toString().padLeft(2, '0')}';
+    final formattedEnd =
+        '${nextExpiry.year.toString().padLeft(4, '0')}-${nextExpiry.month.toString().padLeft(2, '0')}-${nextExpiry.day.toString().padLeft(2, '0')}';
+
+    return updateVehicleFc(
+      vehicleId: target.id,
+      fcValidFrom: target.fcValidFrom ?? todayStr,
+      fcValidTo: formattedEnd,
+      fcRenewalMonths: safeMonths,
+    );
+  }
+
+  // ── Vehicle Insurance Policies CRUD (F11) ──
+
+  Future<bool> addVehicleInsurance({
+    required String insuranceName,
+    required String validFrom,
+    required String validTo,
+  }) async {
+    if (_activeVehicle == null) return false;
+    final cleanName = insuranceName.trim();
+    if (cleanName.isEmpty) return false;
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+
+    final entry = VehicleInsurance(
+      id: '',
+      userId: SupabaseService.userId,
+      vehicleId: vehicleId,
+      insuranceName: cleanName,
+      validFrom: validFrom.trim(),
+      validTo: validTo.trim(),
+    );
+    final created = await SupabaseService.addVehicleInsurance(entry);
+    if (created != null) {
+      final fresh = await SupabaseService.getVehicleInsurances(vehicleId);
+      _insurances = _sortInsurances(fresh);
+      await NotificationService.evaluateInsuranceForVehicle(
+          _activeVehicle!, _insurances);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> updateVehicleInsurance(
+      String id, Map<String, dynamic> data) async {
+    if (_activeVehicle == null) return false;
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok =
+        await SupabaseService.updateVehicleInsurance(id, vehicleId, data);
+    if (ok) {
+      final fresh = await SupabaseService.getVehicleInsurances(vehicleId);
+      _insurances = _sortInsurances(fresh);
+      await NotificationService.evaluateInsuranceForVehicle(
+          _activeVehicle!, _insurances);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> deleteVehicleInsurance(String id) async {
+    if (_activeVehicle == null) return false;
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok = await SupabaseService.deleteVehicleInsurance(id, vehicleId);
+    if (ok) {
+      _insurances.removeWhere((p) => p.id == id);
+      await CacheService.saveCachedInsurances(vehicleId, _insurances);
+      await NotificationService.evaluateInsuranceForVehicle(
+          _activeVehicle!, _insurances);
+      notifyListeners();
+      return true;
+    }
+    return false;
   }
 
   List<String> get stationSuggestions {
@@ -719,6 +907,7 @@ class GarageProvider extends ChangeNotifier {
     required String serviceDate,
     required double odometer,
     required String serviceType,
+    String? serviceName,
     String? serviceCenter,
     required double totalCost,
     double? nextDueKm,
@@ -738,6 +927,7 @@ class GarageProvider extends ChangeNotifier {
       serviceType: serviceType.trim().isEmpty
           ? ServiceLog.defaultServiceType
           : serviceType.trim(),
+      serviceName: serviceName,
       serviceCenter: serviceCenter,
       totalCost: totalCost,
       nextDueKm: nextDueKm,

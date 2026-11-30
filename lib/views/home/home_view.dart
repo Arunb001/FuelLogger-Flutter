@@ -48,7 +48,7 @@ class HomeView extends StatelessWidget {
       }
       return (
         'Overdue',
-        parts.isNotEmpty ? parts.join(' • ') : 'Service required',
+        parts.isNotEmpty ? parts.join(' | ') : 'Service required',
         c.accentPrimary,
       );
     }
@@ -56,8 +56,8 @@ class HomeView extends StatelessWidget {
     if (remKm != null && remDays != null) {
       final dayLabel = remDays == 0 ? 'Today' : '$remDays days';
       return (
-        '${remKm.round()} km • $dayLabel',
-        s.nextDueKm != null ? 'Due at ${Formatters.km(s.nextDueKm!)}' : null,
+        '${remKm.round()} km | $dayLabel',
+        null,
         s.isDueSoon ? c.costAmber : c.mileageGreen,
       );
     }
@@ -65,7 +65,7 @@ class HomeView extends StatelessWidget {
     if (remKm != null) {
       return (
         Formatters.km(remKm.round()),
-        'Due at ${Formatters.km(s.nextDueKm!)}',
+        null,
         s.isDueSoon ? c.costAmber : c.mileageGreen,
       );
     }
@@ -73,7 +73,7 @@ class HomeView extends StatelessWidget {
     if (remDays != null) {
       return (
         remDays == 0 ? 'Due today' : '$remDays days',
-        s.nextDueDate != null ? 'On ${Formatters.shortDate(s.nextDueDate!)}' : null,
+        null,
         s.isDueSoon ? c.costAmber : c.distanceBlue,
       );
     }
@@ -84,7 +84,7 @@ class HomeView extends StatelessWidget {
         s.nextDueKm != null
             ? Formatters.km(s.nextDueKm!)
             : Formatters.compactDate(s.nextDueDate!),
-        'Target scheduled',
+        null,
         c.distanceBlue,
       );
     }
@@ -629,21 +629,24 @@ class _LatestServiceCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: c.costAmber.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    svc.serviceType,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: c.costAmber,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: c.costAmber.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    overflow: TextOverflow.ellipsis,
+                    child: Text(
+                      svc.serviceType,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: c.costAmber,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),
@@ -684,6 +687,19 @@ class _LatestServiceCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (svc.serviceName != null && svc.serviceName!.isNotEmpty) ...[
+            Text(
+              svc.serviceName!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           Row(
             children: [
               Icon(

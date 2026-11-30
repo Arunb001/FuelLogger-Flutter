@@ -5,6 +5,7 @@ class ServiceLog {
   final String serviceDate;
   final double odometer;
   final String serviceType;
+  final String? serviceName;
   final String? serviceCenter;
   final double totalCost;
   final double? nextDueKm;
@@ -26,6 +27,7 @@ class ServiceLog {
     required this.serviceDate,
     required this.odometer,
     required this.serviceType,
+    this.serviceName,
     this.serviceCenter,
     required this.totalCost,
     this.nextDueKm,
@@ -49,6 +51,7 @@ class ServiceLog {
       serviceDate: json['service_date']?.toString() ?? '',
       odometer: double.tryParse(json['odometer']?.toString() ?? '0') ?? 0.0,
       serviceType: _cleanText(json['service_type']) ?? defaultServiceType,
+      serviceName: _cleanText(json['service_name']),
       serviceCenter: _cleanText(json['service_center']),
       totalCost: double.tryParse(json['total_cost']?.toString() ?? '0') ?? 0.0,
       nextDueKm: json['next_due_km'] != null
@@ -69,6 +72,7 @@ class ServiceLog {
       'service_date': serviceDate,
       'odometer': odometer,
       'service_type': serviceType,
+      'service_name': _cleanText(serviceName),
       'service_center': _cleanText(serviceCenter),
       'total_cost': totalCost,
       'next_due_km': nextDueKm,
@@ -90,6 +94,8 @@ class ServiceLog {
     String? serviceDate,
     double? odometer,
     String? serviceType,
+    String? serviceName,
+    bool clearServiceName = false,
     String? serviceCenter,
     bool clearServiceCenter = false,
     double? totalCost,
@@ -109,6 +115,7 @@ class ServiceLog {
       serviceDate: serviceDate ?? this.serviceDate,
       odometer: odometer ?? this.odometer,
       serviceType: serviceType ?? this.serviceType,
+      serviceName: clearServiceName ? null : (serviceName ?? this.serviceName),
       serviceCenter: clearServiceCenter ? null : (serviceCenter ?? this.serviceCenter),
       totalCost: totalCost ?? this.totalCost,
       nextDueKm: clearNextDueKm ? null : (nextDueKm ?? this.nextDueKm),

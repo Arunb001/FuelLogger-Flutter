@@ -9,7 +9,9 @@ import '../../services/cache_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
+import '../../widgets/vehicle_appbar_title.dart';
 import '../upload/upload_view.dart';
 
 class LogsView extends StatefulWidget {
@@ -522,7 +524,7 @@ class _LogsViewState extends State<LogsView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Logs — ${garage.activeVehicleName}'),
+        title: const VehicleAppBarTitle(title: 'Logs'),
       ),
       body: RefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -537,21 +539,9 @@ class _LogsViewState extends State<LogsView> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                  child: SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment<bool>(
-                        value: false,
-                        icon: Icon(Icons.local_gas_station_rounded, size: 17),
-                        label: Text('Fuel'),
-                      ),
-                      ButtonSegment<bool>(
-                        value: true,
-                        icon: Icon(Icons.build_rounded, size: 17),
-                        label: Text('Service'),
-                      ),
-                    ],
-                    selected: {_isServiceMode},
-                    onSelectionChanged: (sel) => _setMode(sel.first),
+                  child: ModeToggleBar(
+                    isService: _isServiceMode,
+                    onChanged: _setMode,
                   ),
                 ),
                 Expanded(

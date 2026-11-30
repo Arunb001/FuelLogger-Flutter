@@ -29,6 +29,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _dateCtrl;
   late final TextEditingController _odoCtrl;
+  late final TextEditingController _serviceNameCtrl;
   late final TextEditingController _centerCtrl;
   late final TextEditingController _costCtrl;
   late final TextEditingController _nextKmCtrl;
@@ -68,6 +69,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
     } else {
       _selectedServiceType = ServiceLog.defaultServiceType;
     }
+    _serviceNameCtrl = TextEditingController(text: ex?.serviceName ?? '');
     _centerCtrl = TextEditingController(text: ex?.serviceCenter ?? '');
     _costCtrl = TextEditingController(
       text: ex != null
@@ -87,6 +89,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
   void dispose() {
     _dateCtrl.dispose();
     _odoCtrl.dispose();
+    _serviceNameCtrl.dispose();
     _centerCtrl.dispose();
     _costCtrl.dispose();
     _nextKmCtrl.dispose();
@@ -128,48 +131,6 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
     final target = Vehicle.addMonthsClamped(base, months);
     _nextDateCtrl.text = DateFormat('yyyy-MM-dd').format(target);
     setState(() {});
-  }
-
-  Future<void> _showAddServiceTypeDialog() async {
-    final c = context.appColors;
-    final ctrl = TextEditingController();
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.surfaceCard,
-        title: const Text('Add Service Type', style: TextStyle(fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Service Type Name',
-            hintText: 'e.g. Oil Change, Brake Service',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final clean = ctrl.text.trim();
-              if (clean.isEmpty) return;
-              final garage = context.read<GarageProvider>();
-              garage.addCustomServiceType(clean);
-              final matched = garage.serviceTypes.firstWhere(
-                (t) => t.toLowerCase() == clean.toLowerCase(),
-                orElse: () => clean,
-              );
-              setState(() => _selectedServiceType = matched);
-              Navigator.pop(ctx);
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _showManageServiceTypesDialog() async {
@@ -298,6 +259,9 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
     final serviceType = _selectedServiceType.trim().isEmpty
         ? ServiceLog.defaultServiceType
         : _selectedServiceType.trim();
+    final serviceName = _serviceNameCtrl.text.trim().isEmpty
+        ? null
+        : _serviceNameCtrl.text.trim();
     final center =
         _centerCtrl.text.trim().isEmpty ? null : _centerCtrl.text.trim();
     final cost = double.tryParse(_costCtrl.text.trim()) ?? 0.0;
@@ -313,6 +277,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
         serviceDate: serviceDate,
         odometer: odo,
         serviceType: serviceType,
+        serviceName: serviceName,
         serviceCenter: center,
         totalCost: cost,
         nextDueKm: nextKm,
@@ -324,6 +289,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
         'service_date': serviceDate,
         'odometer': odo,
         'service_type': serviceType,
+        'service_name': serviceName,
         'service_center': center,
         'total_cost': cost,
         'next_due_km': nextKm,
@@ -385,32 +351,16 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                     labelText: 'Service Type *',
                     prefixIcon: Icon(Icons.build_outlined, size: 18),
                   ),
-                  items: [
-                    ...availableTypes.map(
-                      (type) => DropdownMenuItem<String>(
-                        value: type,
-                        child: Text(type, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    DropdownMenuItem<String>(
-                      value: '__add__',
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.add_circle_outline, size: 17, color: c.distanceBlue),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Add Service Type...',
-                            style: TextStyle(color: c.distanceBlue),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  items: availableTypes
+                      .map(
+                        (type) => DropdownMenuItem<String>(
+                          value: type,
+                          child: Text(type, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
                   onChanged: (val) {
-                    if (val == '__add__') {
-                      _showAddServiceTypeDialog();
-                    } else if (val != null) {
+                    if (val != null) {
                       setState(() => _selectedServiceType = val);
                     }
                   },
@@ -434,6 +384,17 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+
+          TextFormField(
+            controller: _serviceNameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Service Name (Optional)',
+              hintText: 'e.g. 20,000 km Paid Service, Chain Lube',
+              prefixIcon: Icon(Icons.label_outline_rounded, size: 18),
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -750,6 +711,19 @@ class ServiceLogCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
+              if (log.serviceName != null && log.serviceName!.isNotEmpty) ...[
+                Text(
+                  log.serviceName!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
               Row(
                 children: [
                   Icon(Icons.speed_rounded, size: 15, color: c.distanceBlue),
@@ -883,6 +857,8 @@ Future<void> showServiceLogDetailModal(
                 ],
               ),
               const SizedBox(height: 16),
+              if (log.serviceName != null && log.serviceName!.isNotEmpty)
+                _serviceDetailRow('Service Name', log.serviceName!, c),
               _serviceDetailRow('Odometer', Formatters.odometer(log.odometer), c),
               _serviceDetailRow('Total Cost', Formatters.currency(log.totalCost), c),
               if (log.serviceCenter != null)

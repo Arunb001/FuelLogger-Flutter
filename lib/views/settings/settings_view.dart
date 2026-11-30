@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import '../../providers/garage_provider.dart';
@@ -14,8 +12,6 @@ import '../../widgets/custom_snackbar.dart';
 import '../../services/cache_service.dart';
 import '../../services/notification_service.dart';
 import '../auth/login_view.dart';
-import '../logs/csv_import_sheet.dart';
-import '../notifications/notifications_view.dart';
 import 'user_guide_sheet.dart';
 
 class SettingsView extends StatefulWidget {
@@ -28,7 +24,6 @@ class SettingsView extends StatefulWidget {
 class _SettingsViewState extends State<SettingsView> {
   final _renameController = TextEditingController();
   final _addVehicleController = TextEditingController();
-  final _addFuelTypeController = TextEditingController();
 
   String _selectedIcon = 'bike';
   String _selectedColor = 'red';
@@ -64,7 +59,6 @@ class _SettingsViewState extends State<SettingsView> {
   void dispose() {
     _renameController.dispose();
     _addVehicleController.dispose();
-    _addFuelTypeController.dispose();
     super.dispose();
   }
 
@@ -259,108 +253,6 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
-  void _showFuelColorPicker(BuildContext context, String fuelType, GarageProvider garage) {
-    final c = context.appColors;
-    final currentColorHex = CacheService.getFuelColorHex(fuelType);
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: c.surfaceCard,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Row(
-            children: [
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.hexToColor(currentColorHex),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text('Color for \'$fuelType\'', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Tap any color circle below to apply:', style: TextStyle(fontSize: 12, color: c.textSecondary)),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: CacheService.fuelColorPalette.map((hex) {
-                  final isSel = hex.toLowerCase() == currentColorHex.toLowerCase();
-                  final swatchColor = AppTheme.hexToColor(hex);
-                  return GestureDetector(
-                    onTap: () {
-                      garage.updateFuelTypeColor(fuelType, hex);
-                      Navigator.pop(ctx);
-                      showCustomSnackBar(context, 'Color updated for \'$fuelType\'!');
-                    },
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: swatchColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isSel ? c.textPrimary : Colors.transparent,
-                          width: 3,
-                        ),
-                      ),
-                      child: isSel ? const Icon(Icons.check, size: 20, color: Colors.white) : null,
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('Close', style: TextStyle(color: c.textSecondary)),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _downloadCsvFile(GarageProvider garage) async {
-    final csvContent = garage.exportFuelLogsToCsv();
-    if (csvContent.isEmpty) {
-      showCustomSnackBar(context, 'No fuel logs available to export.', isError: true);
-      return;
-    }
-
-    final fileName = '${garage.activeVehicleName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}_fuel_logs.csv';
-
-    try {
-      final bytes = Uint8List.fromList(utf8.encode(csvContent));
-      final res = await FilePicker.saveFile(
-        dialogTitle: 'Download Vehicle Logs (.csv)',
-        fileName: fileName,
-        bytes: bytes,
-        mimeType: 'text/csv',
-      );
-
-      if (mounted && res != null) {
-        showCustomSnackBar(context, '$fileName downloaded successfully!');
-      }
-    } catch (e) {
-      if (mounted) {
-        showCustomSnackBar(context, 'Failed to download CSV: $e', isError: true);
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
@@ -381,7 +273,7 @@ class _SettingsViewState extends State<SettingsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Theme Mode
+                // 1. Theme Mode (Creative Visual Picker without description text — P8.3)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -397,35 +289,45 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Choose Light, AMOLED Dark, or follow your phone system theme.',
-                          style: TextStyle(fontSize: 12, color: c.textSecondary),
-                        ),
-                        const SizedBox(height: 12),
-                        SegmentedButton<ThemeMode>(
-                          segments: const [
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.system,
-                              icon: Icon(Icons.brightness_auto_rounded, size: 17),
-                              label: Text('System'),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _ThemeOptionTile(
+                                mode: ThemeMode.system,
+                                label: 'System',
+                                selected: themeProv.themeMode == ThemeMode.system,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  themeProv.setThemeMode(ThemeMode.system);
+                                },
+                              ),
                             ),
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.light,
-                              icon: Icon(Icons.light_mode_rounded, size: 17),
-                              label: Text('Light'),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _ThemeOptionTile(
+                                mode: ThemeMode.light,
+                                label: 'Light',
+                                selected: themeProv.themeMode == ThemeMode.light,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  themeProv.setThemeMode(ThemeMode.light);
+                                },
+                              ),
                             ),
-                            ButtonSegment<ThemeMode>(
-                              value: ThemeMode.dark,
-                              icon: Icon(Icons.dark_mode_rounded, size: 17),
-                              label: Text('Dark'),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _ThemeOptionTile(
+                                mode: ThemeMode.dark,
+                                label: 'Dark',
+                                selected: themeProv.themeMode == ThemeMode.dark,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  themeProv.setThemeMode(ThemeMode.dark);
+                                },
+                              ),
                             ),
                           ],
-                          selected: {themeProv.themeMode},
-                          onSelectionChanged: (sel) {
-                            HapticFeedback.selectionClick();
-                            themeProv.setThemeMode(sel.first);
-                          },
                         ),
                       ],
                     ),
@@ -660,94 +562,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
 
-                // 3. Manage Fuel Types
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.local_gas_station, color: c.costAmber, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text('Manage Fuel Types', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text('Tap a fuel chip to change color, or ✕ to delete.', style: TextStyle(fontSize: 12, color: c.textSecondary)),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: garage.fuelTypes.map((ft) {
-                            final canDelete = garage.fuelTypes.length > 1;
-                            final colorHex = CacheService.getFuelColorHex(ft);
-                            final fuelColor = AppTheme.hexToColor(colorHex);
-
-                            return InputChip(
-                              backgroundColor: c.surfaceElevated,
-                              side: BorderSide(color: fuelColor, width: 1.4),
-                              avatar: Container(
-                                width: 13,
-                                height: 13,
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: fuelColor),
-                              ),
-                              label: Text(ft, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: c.textPrimary)),
-                              tooltip: 'Tap to change color, ✕ to delete',
-                              onPressed: () => _showFuelColorPicker(context, ft, garage),
-                              deleteIcon: canDelete ? const Icon(Icons.close, size: 16, color: Colors.redAccent) : null,
-                              onDeleted: canDelete
-                                  ? () {
-                                      garage.removeCustomFuelType(ft);
-                                      showCustomSnackBar(context, 'Removed fuel type \'$ft\'');
-                                    }
-                                  : null,
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _addFuelTypeController,
-                                textCapitalization: TextCapitalization.words,
-                                decoration: const InputDecoration(
-                                  labelText: 'New Fuel Type Name',
-                                  hintText: 'e.g. Shell V-Power',
-                                  prefixIcon: Icon(Icons.add, size: 18),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            ElevatedButton(
-                              onPressed: () {
-                                final name = _addFuelTypeController.text.trim();
-                                if (name.isNotEmpty) {
-                                  garage.addCustomFuelType(name);
-                                  _addFuelTypeController.clear();
-                                  showCustomSnackBar(context, 'Added fuel type \'$name\'!');
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: c.distanceBlue,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                              ),
-                              child: const Text('Add', style: TextStyle(fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 4. Notifications & Reminders (F6)
+                // 3. Notifications & Reminders (F6 — P8.3 omits Inbox button)
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -767,17 +582,6 @@ class _SettingsViewState extends State<SettingsView> {
                                     fontWeight: FontWeight.bold,
                                     color: c.textPrimary),
                               ),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const NotificationsView(),
-                                  ),
-                                );
-                              },
-                              child: const Text('Inbox'),
                             ),
                           ],
                         ),
@@ -853,60 +657,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
 
-                // 5. Data Backup & CSV Transfer
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.import_export, color: c.distanceBlue, size: 22),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text('Data Backup & CSV Transfer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Import fill-up records from CSV or export logs for \'${garage.activeVehicleName}\'.',
-                          style: TextStyle(fontSize: 12, color: c.textSecondary),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: () => CsvImportSheet.show(context),
-                              icon: const Icon(Icons.file_upload_outlined, size: 18, color: Colors.white),
-                              label: const Text('Import CSV', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: c.accentPrimary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              ),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () => _downloadCsvFile(garage),
-                              icon: Icon(Icons.download, size: 18, color: c.mileageGreen),
-                              label: Text('Download CSV', style: TextStyle(color: c.mileageGreen, fontWeight: FontWeight.bold)),
-                              style: OutlinedButton.styleFrom(
-                                side: BorderSide(color: c.mileageGreen),
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 6. Account
+                // 4. Account
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -959,7 +710,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
 
-                // 7. User Guide & FAQs
+                // 5. User Guide & FAQs
                 Card(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
@@ -1001,7 +752,7 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
 
-                // 8. Developer Support
+                // 6. Developer Support
                 Card(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(18),
@@ -1067,6 +818,160 @@ class _SettingsViewState extends State<SettingsView> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  final ThemeMode mode;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionTile({
+    required this.mode,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final activeBorder = c.accentPrimary;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 190),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? activeBorder.withOpacity(0.11) : c.surfaceElevated,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? activeBorder : c.subtleBorder,
+            width: selected ? 1.6 : 0.9,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ThemeMiniPreview(mode: mode),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (selected) ...[
+                  Icon(Icons.check_circle_rounded, size: 14, color: activeBorder),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? activeBorder : c.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeMiniPreview extends StatelessWidget {
+  final ThemeMode mode;
+
+  const _ThemeMiniPreview({required this.mode});
+
+  @override
+  Widget build(BuildContext context) {
+    if (mode == ThemeMode.system) {
+      return Container(
+        width: 44,
+        height: 28,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: context.appColors.subtleBorder),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Container(
+                color: const Color(0xFFF5F7FB),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 10,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF12151C).withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                color: const Color(0xFF111318),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 10,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF5252),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final isLightPreview = mode == ThemeMode.light;
+    final bg = isLightPreview ? const Color(0xFFF5F7FB) : const Color(0xFF111318);
+    final card = isLightPreview ? Colors.white : const Color(0xFF191C24);
+    final accent = isLightPreview ? const Color(0xFFE53935) : const Color(0xFFFF5252);
+
+    return Container(
+      width: 44,
+      height: 28,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.appColors.subtleBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: card,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

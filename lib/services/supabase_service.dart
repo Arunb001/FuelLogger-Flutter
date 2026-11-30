@@ -6,6 +6,7 @@ import '../models/vehicle.dart';
 import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
+import '../models/vehicle_insurance.dart';
 import '../models/app_notification.dart';
 import 'cache_service.dart';
 
@@ -323,6 +324,57 @@ class SupabaseService {
         pucExpiryDate: cleanExpiry,
         clearPucExpiryDate: cleanExpiry == null,
         pucRenewalMonths: safeMonths,
+      );
+      await CacheService.saveCachedVehicles(cached);
+    }
+    return true;
+  }
+
+  /// Updates a vehicle's Fitness Certificate (FC) validity window and optional renewal interval.
+  static Future<bool> updateVehicleFc(
+    String vehicleId, {
+    String? fcValidFrom,
+    String? fcValidTo,
+    int? fcRenewalMonths,
+  }) async {
+    if (vehicleId.isEmpty) return false;
+    final cleanFrom = (fcValidFrom != null && fcValidFrom.trim().isNotEmpty)
+        ? fcValidFrom.trim()
+        : null;
+    final cleanTo = (fcValidTo != null && fcValidTo.trim().isNotEmpty)
+        ? fcValidTo.trim()
+        : null;
+    final safeMonths =
+        (fcRenewalMonths != null && fcRenewalMonths > 0) ? fcRenewalMonths : null;
+
+    if (isAuthenticated && !vehicleId.startsWith('local_')) {
+      try {
+        await client
+            .from('vehicles')
+            .update({
+              'fc_valid_from': cleanFrom,
+              'fc_valid_to': cleanTo,
+              'fc_renewal_months': safeMonths,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            })
+            .eq('id', vehicleId)
+            .eq('user_id', userId);
+      } catch (e) {
+        debugPrint('SupabaseService.updateVehicleFc error: $e');
+        return false;
+      }
+    }
+
+    final cached = CacheService.getCachedVehicles();
+    final idx = cached.indexWhere((v) => v.id == vehicleId);
+    if (idx != -1) {
+      cached[idx] = cached[idx].copyWith(
+        fcValidFrom: cleanFrom,
+        clearFcValidFrom: cleanFrom == null,
+        fcValidTo: cleanTo,
+        clearFcValidTo: cleanTo == null,
+        fcRenewalMonths: safeMonths,
+        clearFcRenewalMonths: safeMonths == null,
       );
       await CacheService.saveCachedVehicles(cached);
     }
@@ -1019,6 +1071,137 @@ class SupabaseService {
           .toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  // ── Vehicle Insurance Policies CRUD (F11) ──
+
+  static Future<List<VehicleInsurance>> getVehicleInsurances(
+      String vehicleId) async {
+    if (vehicleId.isEmpty) return [];
+    final localCached = CacheService.getCachedInsurances(vehicleId);
+
+    if (!isAuthenticated || vehicleId.startsWith('local_')) {
+      return localCached;
+    }
+
+    try {
+      final res = await client
+          .from('vehicle_insurances')
+          .select()
+          .eq('vehicle_id', vehicleId)
+          .order('valid_to', ascending: false);
+
+      final cloud = (res as List)
+          .map((e) => VehicleInsurance.fromJson(e as Map<String, dynamic>))
+          .toList();
+      await CacheService.saveCachedInsurances(vehicleId, cloud);
+      return cloud;
+    } catch (e) {
+      debugPrint('SupabaseService.getVehicleInsurances error: $e');
+      return localCached;
+    }
+  }
+
+  static Future<VehicleInsurance?> addVehicleInsurance(
+      VehicleInsurance policy) async {
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        policy.vehicleId.isEmpty ||
+        policy.vehicleId.startsWith('local_')) {
+      final local = policy.copyWith(
+        id: 'ins_${DateTime.now().millisecondsSinceEpoch}',
+        userId: userId,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final cached = CacheService.getCachedInsurances(policy.vehicleId);
+      cached.insert(0, local);
+      await CacheService.saveCachedInsurances(policy.vehicleId, cached);
+      return local;
+    }
+
+    try {
+      final payload = policy.toInsertJson();
+      payload['user_id'] = userId;
+      final res = await client
+          .from('vehicle_insurances')
+          .insert(payload)
+          .select()
+          .single();
+      final created = VehicleInsurance.fromJson(res);
+      final cached = CacheService.getCachedInsurances(policy.vehicleId);
+      cached.insert(0, created);
+      await CacheService.saveCachedInsurances(policy.vehicleId, cached);
+      return created;
+    } catch (e) {
+      debugPrint('SupabaseService.addVehicleInsurance error: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> updateVehicleInsurance(
+    String id,
+    String vehicleId,
+    Map<String, dynamic> data,
+  ) async {
+    final cached = CacheService.getCachedInsurances(vehicleId);
+    final idx = cached.indexWhere((p) => p.id == id);
+
+    if (!isAuthenticated ||
+        vehicleId.startsWith('local_') ||
+        id.startsWith('ins_')) {
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(data);
+        cached[idx] = VehicleInsurance.fromJson(merged);
+        await CacheService.saveCachedInsurances(vehicleId, cached);
+      }
+      return true;
+    }
+
+    try {
+      final payload = Map<String, dynamic>.from(data);
+      payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await client
+          .from('vehicle_insurances')
+          .update(payload)
+          .eq('id', id)
+          .eq('user_id', userId);
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(data);
+        cached[idx] = VehicleInsurance.fromJson(merged);
+        await CacheService.saveCachedInsurances(vehicleId, cached);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.updateVehicleInsurance error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> deleteVehicleInsurance(
+      String id, String vehicleId) async {
+    final cached = CacheService.getCachedInsurances(vehicleId)
+      ..removeWhere((p) => p.id == id);
+
+    if (!isAuthenticated ||
+        vehicleId.startsWith('local_') ||
+        id.startsWith('ins_')) {
+      await CacheService.saveCachedInsurances(vehicleId, cached);
+      return true;
+    }
+
+    try {
+      await client
+          .from('vehicle_insurances')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', userId);
+      await CacheService.saveCachedInsurances(vehicleId, cached);
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.deleteVehicleInsurance error: $e');
+      return false;
     }
   }
 }

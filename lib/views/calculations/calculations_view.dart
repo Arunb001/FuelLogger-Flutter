@@ -1,6 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/service_log.dart';
 import '../../providers/garage_provider.dart';
@@ -9,6 +8,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/metric_tile.dart';
 import '../../widgets/mileage_trend_card.dart';
+import '../../widgets/mode_toggle_bar.dart';
+import '../../widgets/vehicle_appbar_title.dart';
 
 class CalculationsView extends StatefulWidget {
   const CalculationsView({super.key});
@@ -27,7 +28,7 @@ class _CalculationsViewState extends State<CalculationsView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Insights — ${garage.activeVehicleName}'),
+        title: const VehicleAppBarTitle(title: 'Insights'),
       ),
       body: RefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -43,24 +44,9 @@ class _CalculationsViewState extends State<CalculationsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment<bool>(
-                        value: false,
-                        icon: Icon(Icons.local_gas_station_rounded, size: 17),
-                        label: Text('Fuel'),
-                      ),
-                      ButtonSegment<bool>(
-                        value: true,
-                        icon: Icon(Icons.build_rounded, size: 17),
-                        label: Text('Service'),
-                      ),
-                    ],
-                    selected: {_isServiceMode},
-                    onSelectionChanged: (sel) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _isServiceMode = sel.first);
-                    },
+                  ModeToggleBar(
+                    isService: _isServiceMode,
+                    onChanged: (val) => setState(() => _isServiceMode = val),
                   ),
                   const SizedBox(height: 16),
 

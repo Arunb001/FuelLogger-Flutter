@@ -4,6 +4,8 @@ enum AppNotificationType {
   serviceDue,
   serviceOverdue,
   pucDue,
+  insuranceDue,
+  fcDue,
   fillUpNudge,
   milestone,
   announcement,
@@ -20,6 +22,10 @@ extension AppNotificationTypeX on AppNotificationType {
         return 'service_overdue';
       case AppNotificationType.pucDue:
         return 'puc_due';
+      case AppNotificationType.insuranceDue:
+        return 'insurance_due';
+      case AppNotificationType.fcDue:
+        return 'fc_due';
       case AppNotificationType.fillUpNudge:
         return 'fill_up_nudge';
       case AppNotificationType.milestone:
@@ -39,6 +45,10 @@ extension AppNotificationTypeX on AppNotificationType {
         return 'Overdue Service';
       case AppNotificationType.pucDue:
         return 'PUC Expiry';
+      case AppNotificationType.insuranceDue:
+        return 'Insurance Expiry';
+      case AppNotificationType.fcDue:
+        return 'Vehicle FC Expiry';
       case AppNotificationType.fillUpNudge:
         return 'Fill-Up Reminder';
       case AppNotificationType.milestone:
@@ -58,6 +68,10 @@ extension AppNotificationTypeX on AppNotificationType {
         return AppNotificationType.serviceOverdue;
       case 'puc_due':
         return AppNotificationType.pucDue;
+      case 'insurance_due':
+        return AppNotificationType.insuranceDue;
+      case 'fc_due':
+        return AppNotificationType.fcDue;
       case 'fill_up_nudge':
         return AppNotificationType.fillUpNudge;
       case 'milestone':

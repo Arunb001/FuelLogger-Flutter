@@ -273,6 +273,10 @@ class _NotificationCard extends StatelessWidget {
         return (Icons.warning_amber_rounded, c.accentPrimary);
       case AppNotificationType.pucDue:
         return (Icons.verified_user_outlined, c.costAmber);
+      case AppNotificationType.insuranceDue:
+        return (Icons.shield_outlined, c.costAmber);
+      case AppNotificationType.fcDue:
+        return (Icons.assignment_turned_in_outlined, c.costAmber);
       case AppNotificationType.fillUpNudge:
         return (Icons.local_gas_station_rounded, c.distanceBlue);
       case AppNotificationType.milestone:

@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/vehicle.dart';
+import '../../models/vehicle_insurance.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import 'fuel_cards_view.dart';
+import 'insurance_view.dart';
 import 'pollution_certificate_view.dart';
+import 'reports_view.dart';
+import 'vehicle_fc_view.dart';
 
-/// Utilities 2-option hub linking to dedicated [FuelCardsView] and
-/// [PollutionCertificateView] screens (P7.7 / F9 / F10).
+/// Utilities 5-option hub linking to [FuelCardsView], [PollutionCertificateView],
+/// [InsuranceView], [VehicleFcView], and [ReportsView] (P8.5).
 class UtilitiesView extends StatelessWidget {
   const UtilitiesView({super.key});
 
@@ -57,6 +61,33 @@ class UtilitiesView extends StatelessWidget {
         ),
       PucStatus.notSet => ('$vLabel: Not set', c.textMuted),
     };
+
+    final policies = garage.insurances;
+    final (String insStatusText, Color insColor) = _insuranceBadge(
+      vLabel,
+      policies,
+      c,
+    );
+
+    final fcStatus = vehicle?.fcStatus() ?? FcStatus.notSet;
+    final fcDays = vehicle?.fcRemainingDays();
+    final (String fcStatusText, Color fcColor) = switch (fcStatus) {
+      FcStatus.valid => ('$vLabel: ${fcDays ?? 0} days left', c.mileageGreen),
+      FcStatus.expiringSoon => (
+          fcDays == 0 ? '$vLabel: Expires today' : '$vLabel: $fcDays days left',
+          c.costAmber,
+        ),
+      FcStatus.expired => (
+          '$vLabel: Expired ${(fcDays ?? 0).abs()}d ago',
+          c.accentPrimary,
+        ),
+      FcStatus.notSet => ('$vLabel: Not set', c.textMuted),
+    };
+
+    final totalLogs = garage.fuelLogs.length + garage.serviceLogs.length;
+    final reportsBadge = totalLogs == 0
+        ? '$vLabel: Ready for CSV / PDF'
+        : '$vLabel: $totalLogs records • CSV / PDF';
 
     final fuelCardAccent = context.isDarkTheme
         ? const Color(0xFFAB47BC)
@@ -115,6 +146,56 @@ class UtilitiesView extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 12),
+                  _UtilityHubCard(
+                    icon: Icons.shield_outlined,
+                    iconColor: policies.isEmpty ? c.distanceBlue : insColor,
+                    title: 'Insurance',
+                    subtitle: 'Manage motor policies & renewal deadlines',
+                    badgeText: insStatusText,
+                    badgeColor: insColor,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const InsuranceView()),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _UtilityHubCard(
+                    icon: Icons.assignment_turned_in_outlined,
+                    iconColor: fcStatus == FcStatus.notSet
+                        ? c.costAmber
+                        : fcColor,
+                    title: 'Vehicle FC',
+                    subtitle: 'Track Fitness Certificate validity & renewals',
+                    badgeText: fcStatusText,
+                    badgeColor: fcColor,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const VehicleFcView()),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _UtilityHubCard(
+                    icon: Icons.assessment_outlined,
+                    iconColor: c.mileageGreen,
+                    title: 'Reports',
+                    subtitle: 'CSV backups & monthly Fuel / Service PDF reports',
+                    badgeText: reportsBadge,
+                    badgeColor: totalLogs == 0 ? c.textMuted : c.mileageGreen,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ReportsView()),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -123,6 +204,44 @@ class UtilitiesView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  (String, Color) _insuranceBadge(
+    String vLabel,
+    List<VehicleInsurance> policies,
+    AppSemanticColors c,
+  ) {
+    if (policies.isEmpty) {
+      return ('$vLabel: Not set', c.textMuted);
+    }
+    final activePolicies = policies
+        .where((p) => p.status() == InsuranceStatus.active)
+        .toList();
+    if (activePolicies.isNotEmpty) {
+      activePolicies.sort((a, b) => a.validTo.compareTo(b.validTo));
+      final d = activePolicies.first.remainingDays() ?? 0;
+      return ('$vLabel: ${policies.length} policy • ${d}d left', c.mileageGreen);
+    }
+    final soon = policies
+        .where((p) => p.status() == InsuranceStatus.expiringSoon)
+        .toList();
+    if (soon.isNotEmpty) {
+      final d = soon.first.remainingDays() ?? 0;
+      return (
+        d == 0
+            ? '$vLabel: Expires today'
+            : '$vLabel: Expiring in ${d}d',
+        c.costAmber,
+      );
+    }
+    final upcoming = policies
+        .where((p) => p.status() == InsuranceStatus.upcoming)
+        .toList();
+    if (upcoming.isNotEmpty) {
+      return ('$vLabel: ${policies.length} upcoming', c.distanceBlue);
+    }
+    final d = policies.first.remainingDays() ?? 0;
+    return ('$vLabel: Expired ${d.abs()}d ago', c.accentPrimary);
   }
 }
 

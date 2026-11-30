@@ -11,6 +11,7 @@ import 'package:fuel_logger/providers/auth_provider.dart';
 import 'package:fuel_logger/providers/garage_provider.dart';
 import 'package:fuel_logger/providers/theme_provider.dart';
 import 'package:fuel_logger/services/cache_service.dart';
+import 'package:fuel_logger/widgets/mode_toggle_bar.dart';
 import 'package:fuel_logger/theme/app_theme.dart';
 import 'package:fuel_logger/views/calculations/calculations_view.dart';
 import 'package:fuel_logger/views/home/home_view.dart';
@@ -53,11 +54,14 @@ void main() {
   });
 
   group('Milestone 7 Unit Tests — Version, Service Types & PUC Logic', () {
-    test('AppVersion formats Fuel Logger - 3.2.1 (27)', () {
-      expect(AppVersion.appVersion, '3.2.1');
-      expect(AppVersion.buildNumber, 27);
-      expect(AppVersion.display, 'Fuel Logger - 3.2.1 (27)');
-      expect(AppVersion.fullDisplay, 'Fuel Logger - 3.2.1 (27)');
+    test('AppVersion formats Fuel Logger - #.#.# (#)', () {
+      expect(AppVersion.appVersion, isNotEmpty);
+      expect(AppVersion.buildNumber, greaterThanOrEqualTo(28));
+      expect(
+        AppVersion.display,
+        'Fuel Logger - ${AppVersion.appVersion} (${AppVersion.buildNumber})',
+      );
+      expect(AppVersion.fullDisplay, AppVersion.display);
     });
 
     test('FuelCard balanceStatus changes by remaining limit left (>=50% green, <50% yellow, <25% red)', () {
@@ -225,7 +229,7 @@ void main() {
       expect(find.text('Maintenance Overview'), findsNothing);
     });
 
-    testWidgets('P7.3 SettingsView consolidates Vehicle Customization, enforces 8-card order, and shows Fuel Logger - 3.2.1 (27)',
+    testWidgets('P7.3 / P8.3 SettingsView consolidates Vehicle Customization, enforces 6-card order, and displays AppVersion.display',
         (tester) async {
       await CacheService.saveCachedVehicles([
         Vehicle(id: 'local_v1', userId: '', name: 'City', isActive: true),
@@ -242,22 +246,20 @@ void main() {
       expect(find.text('Select Vehicle'), findsOneWidget);
       expect(find.text('Add New Vehicle'), findsOneWidget);
       expect(find.text('Delete Current Vehicle'), findsOneWidget);
-      expect(find.text('Fuel Logger - 3.2.1 (27)'), findsOneWidget);
+      expect(find.text(AppVersion.display), findsOneWidget);
 
       final yTheme = tester.getTopLeft(find.text('Theme Mode')).dy;
       final yVehicle = tester.getTopLeft(find.text('Vehicle Customization')).dy;
-      final yFuelTypes = tester.getTopLeft(find.text('Manage Fuel Types')).dy;
       final yNotifs = tester.getTopLeft(find.text('Notifications & Reminders')).dy;
-      final yBackup = tester.getTopLeft(find.text('Data Backup & CSV Transfer')).dy;
       final yAccount = tester.getTopLeft(find.text('Account')).dy;
       final yGuide = tester.getTopLeft(find.text('User Guide & FAQs')).dy;
       final ySupport = tester.getTopLeft(find.text('Developer Support')).dy;
 
+      expect(find.text('Manage Fuel Types'), findsNothing);
+      expect(find.text('Data Backup & CSV Transfer'), findsNothing);
       expect(yTheme < yVehicle, isTrue);
-      expect(yVehicle < yFuelTypes, isTrue);
-      expect(yFuelTypes < yNotifs, isTrue);
-      expect(yNotifs < yBackup, isTrue);
-      expect(yBackup < yAccount, isTrue);
+      expect(yVehicle < yNotifs, isTrue);
+      expect(yNotifs < yAccount, isTrue);
       expect(yAccount < yGuide, isTrue);
       expect(yGuide < ySupport, isTrue);
     });
@@ -275,6 +277,7 @@ void main() {
 
       expect(find.text('Service Type *'), findsOneWidget);
       expect(find.text('General Repair'), findsOneWidget);
+      expect(find.text('Service Name (Optional)'), findsOneWidget);
       expect(find.text('Service Name / Work Done *'), findsNothing);
       expect(find.text('Chain & Sprocket'), findsNothing);
     });
@@ -290,7 +293,7 @@ void main() {
       await tester.tap(find.text('Service'));
       await tester.pumpAndSettle();
 
-      final segTopY = tester.getTopLeft(find.byType(SegmentedButton<bool>)).dy;
+      final segTopY = tester.getTopLeft(find.byType(ModeToggleBar)).dy;
       expect(segTopY, lessThan(130));
 
       await tester.pumpWidget(_wrap(garage: garage, child: const LogsView()));

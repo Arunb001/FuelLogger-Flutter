@@ -4,6 +4,7 @@ import '../models/vehicle.dart';
 import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
+import '../models/vehicle_insurance.dart';
 import '../models/app_update_config.dart';
 import '../models/app_notification.dart';
 import 'supabase_service.dart';
@@ -15,6 +16,7 @@ class CacheService {
   static const String _keyCachedVehicles = 'cached_vehicles';
   static const String _keyPrefixLogs = 'cached_logs_';
   static const String _keyPrefixServiceLogs = 'cached_service_logs_';
+  static const String _keyPrefixInsurances = 'cached_insurances_';
   static const String _keyHomeSummary = 'cached_home_summary_';
   static const String _keyFuelTypes = 'cached_fuel_types';
   static const String _keyFuelColors = 'cached_fuel_colors';
@@ -341,6 +343,29 @@ class CacheService {
     if (vehicleId.isEmpty) return;
     final list = logs.map((l) => l.toJson()).toList();
     await _prefs?.setString('$_keyPrefixServiceLogs$vehicleId', jsonEncode(list));
+  }
+
+  // ── Vehicle Insurance Policies Cache (F11) ──
+
+  static List<VehicleInsurance> getCachedInsurances(String vehicleId) {
+    if (vehicleId.isEmpty) return [];
+    final raw = _prefs?.getString('$_keyPrefixInsurances$vehicleId');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map((e) => VehicleInsurance.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveCachedInsurances(
+      String vehicleId, List<VehicleInsurance> policies) async {
+    if (vehicleId.isEmpty) return;
+    final list = policies.map((p) => p.toJson()).toList();
+    await _prefs?.setString('$_keyPrefixInsurances$vehicleId', jsonEncode(list));
   }
 
   // ── Notifications & Announcements Cache (F6) ──

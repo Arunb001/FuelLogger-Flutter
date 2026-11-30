@@ -1,6 +1,7 @@
 import 'package:csv/csv.dart';
 import 'package:intl/intl.dart';
 import '../models/fuel_log.dart';
+import '../models/service_log.dart';
 import 'telemetry_engine.dart';
 
 class CsvService {
@@ -236,6 +237,55 @@ class CsvService {
         '${l.fuelFillFlag},'
         '${_escapeCsvCell(l.remark)}'
       );
+    }
+    return buffer.toString();
+  }
+
+  /// Exports vehicle service records to CSV (including optional `service_name`).
+  static String exportServiceLogsToCsv(List<ServiceLog> logs) {
+    if (logs.isEmpty) return '';
+
+    final sorted = List<ServiceLog>.from(logs)
+      ..sort((a, b) => a.serviceDate.compareTo(b.serviceDate));
+
+    final buffer = StringBuffer();
+    buffer.writeln(
+        'service_date,service_type,service_name,odometer,service_center,total_cost,next_due_km,next_due_date,notes');
+
+    for (final s in sorted) {
+      buffer.writeln(
+        '${s.serviceDate},'
+        '${_escapeCsvCell(s.serviceType)},'
+        '${_escapeCsvCell(s.serviceName)},'
+        '${s.odometer},'
+        '${_escapeCsvCell(s.serviceCenter)},'
+        '${s.totalCost.toStringAsFixed(2)},'
+        '${s.nextDueKm?.toString() ?? ''},'
+        '${s.nextDueDate ?? ''},'
+        '${_escapeCsvCell(s.notes)}',
+      );
+    }
+    return buffer.toString();
+  }
+
+  /// Exports labeled Fuel and Service CSV sections into one report file.
+  static String exportCombinedReportCsv(
+    List<FuelLog> fuelLogs,
+    List<ServiceLog> serviceLogs,
+  ) {
+    final buffer = StringBuffer();
+    buffer.writeln('# FUEL LOGS');
+    if (fuelLogs.isEmpty) {
+      buffer.writeln('No fuel records found.');
+    } else {
+      buffer.write(exportLogsToCsv(fuelLogs));
+    }
+    buffer.writeln();
+    buffer.writeln('# SERVICE LOGS');
+    if (serviceLogs.isEmpty) {
+      buffer.writeln('No service records found.');
+    } else {
+      buffer.write(exportServiceLogsToCsv(serviceLogs));
     }
     return buffer.toString();
   }

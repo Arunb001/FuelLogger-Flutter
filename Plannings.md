@@ -1,6 +1,6 @@
 # Fuel Logger — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–7 Built on `feat/v3-dev` (`3.2.1+27` • DEV SQL `001`–`006` Verified • Pending Real-Device QA)  
+> **Status:** Milestones 1–8 Built on `feat/v3-dev` (`3.3.0+28` • DEV SQL `001`–`007` Verified • Pending Real-Device QA)  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
 > **Current Production Baseline:** `Version - 2.17.3 (Build 24)` (`main` commit `ca08f25`, tag `v2.17.3-build24`)  
 > **Play Store Closed Testing Window:** Started `2026-11-24` (21 opted-in testers) • Target Production Apply Date: `~2026-12-08`  
@@ -170,9 +170,9 @@ Because [`.gitignore`](.gitignore) excludes `*.jks`, `*.keystore`, `key.properti
 
 ---
 
-### F5: New "Service Logs" — Merged via Fuel/Service Toggle (No Separate Tab) `[APPROVED — Updated 2026-11-28]`
-- **Change from Original Design:** Service Logs are **no longer a separate bottom nav tab**. Instead, the Log Fill-Up page, Insights page, and Logs page each have a **Fuel / Service toggle** at the top.
-  - `Log Fill-Up Page`: Toggle between Fuel form and Service form. Service Type uses a single-default **`'General Repair'`** dropdown (replacing the 7 preset chips + separate text field) with **Add** & **Delete** options synced via `public.service_types` + `CacheService`.
+### F5: New "Service Logs" — Merged via Fuel/Service Toggle (No Separate Tab) `[APPROVED — Updated 2026-11-30]`
+- **Change from Original Design:** Service Logs are **no longer a separate bottom nav tab**. Instead, the Log Fill-Up page, Insights page, and Logs page each have an animated pill **Fuel / Service toggle (`ModeToggleBar`)** at the top.
+  - `Log Fill-Up Page`: Toggle between Fuel form and Service form. Service Type uses a single-default **`'General Repair'`** dropdown + side **Manage** button (add/delete synced via `public.service_types` + `CacheService`, no inline dropdown `'Add...'` item), followed immediately by optional **`Service Name`** (`service_logs.service_name`). *(Fuel section mirrors this with a side Manage Fuel Types button for add/recolor/delete instead of inline dropdown `'Add...'`.)*
   - `Insights Page`: Toggle between Fuel insights and Service insights (`Align.topCenter` so short Service views align cleanly at top).
   - `Logs Page`: Toggle between Fuel log history and Service log history (no AppBar `+ Add` button, no KPI cards — mirrors the Fuel log list & empty state 1-to-1).
 - **Database & Cache (`public.service_logs`):** *(Unchanged)*
@@ -264,10 +264,13 @@ Because [`.gitignore`](.gitignore) excludes `*.jks`, `*.keystore`, `key.properti
 
 ---
 
-### F9: Fuel Cards & Utilities Hub (`Utilities` -> `Fuel Cards` Page) `[APPROVED — Updated 2026-11-28]`
-- **Utilities Hub Layout:** `Utilities` (`UtilitiesView`, position 5 in bottom nav) is a **2-option hub** linking to dedicated full pages:
+### F9: Fuel Cards & Utilities Hub (`Utilities` -> Dedicated Pages) `[APPROVED — Updated 2026-11-30]`
+- **Utilities Hub Layout:** `Utilities` (`UtilitiesView`, position 5 in bottom nav) is a **5-option hub** linking to dedicated full pages:
   1. **Fuel Cards (`FuelCardsView`)** — full monthly budget card tracker (without the top-right AppBar `+ Add` / `Add Card` button; uses inline/empty-state `Add Fuel Card` button).
   2. **Pollution Certificate (`PollutionCertificateView`)** — see **F10** below.
+  3. **Insurance (`InsuranceView`)** — see **F11** below.
+  4. **Vehicle FC (`VehicleFcView`)** — see **F12** below.
+  5. **Reports (`ReportsView`)** — see **F13** below *(hosts Data Backup CSV transfer moved from Settings + Duration/Category CSV & PDF Report Generator)*.
 - **Purpose:** Users track monthly spending limits on physical fuel cards (HPCL, BPCL, etc.), with automatic monthly resets.
 - **Database (`public.fuel_cards`):**
   - Columns: `id UUID PK`, `user_id UUID FK`, `card_name TEXT NOT NULL`, `card_limit NUMERIC(12,2)`, `limit_used NUMERIC(12,2)`, `is_primary BOOLEAN DEFAULT false`, `reset_day_of_month INT (1–31)`, `last_reset_at TIMESTAMPTZ`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`.
@@ -303,6 +306,37 @@ Because [`.gitignore`](.gitignore) excludes `*.jks`, `*.keystore`, `key.properti
 
 ---
 
+### F11: Vehicle Insurance Tracker (`Utilities -> Insurance`) `[APPROVED — 2026-11-30]`
+- **Entry Point:** **Utilities Hub $\rightarrow$ Insurance** (`InsuranceView`, with top-left AppBar `VehicleAppBarTitle` dropdown).
+- **Multi-Policy Per Vehicle:** Users can add, edit, and delete multiple insurance policies per vehicle (`Comprehensive`, `Third-Party`, renewals, etc.).
+- **Inputs Collected:**
+  1. **Insurance Name** (`insurance_name TEXT NOT NULL`)
+  2. **Valid From** (`valid_from DATE NOT NULL`)
+  3. **Valid To** (`valid_to DATE NOT NULL`, validated `>= valid_from`)
+- **Features & Storage:** Live policy status badges (`Valid` green, `Expiring Soon` yellow $\le 15$ days, `Expired` red, `Upcoming` blue), `NotificationService` alerts, `public.vehicle_insurances` table (`007_v3_insurance_fc_service_name.sql`), and offline `CacheService`.
+
+---
+
+### F12: Vehicle FC (Fitness Certificate) Tracker (`Utilities -> Vehicle FC`) `[APPROVED — 2026-11-30]`
+- **Entry Point:** **Utilities Hub $\rightarrow$ Vehicle FC** (`VehicleFcView`, with top-left AppBar `VehicleAppBarTitle` dropdown).
+- **Inputs Collected (Per Vehicle):**
+  1. **Valid From** (`fc_valid_from DATE`, **Optional**)
+  2. **Valid To** (`fc_valid_to DATE`)
+  3. **Renewal Frequency** (`fc_renewal_months INT`, **Optional** clearable presets: **1 Yr, 2 Yr, 5 Yr, 15 Yr**)
+- **Features & Storage:** Live countdown hero card (`Valid` green, `Expiring Soon` yellow $\le 30$ days, `Expired` red, `Not Set` muted), quick `"Renew FC"` action when frequency is set, `NotificationService` alerts, and backwards-compatible nullable columns on `public.vehicles` (`007_v3_insurance_fc_service_name.sql`) + offline cache.
+
+---
+
+### F13: Reports & Data Backup (`Utilities -> Reports`) `[APPROVED — 2026-11-30]`
+- **Entry Point:** **Utilities Hub $\rightarrow$ Reports** (`ReportsView`, with top-left AppBar `VehicleAppBarTitle` dropdown).
+- **Card 1 — Data Backup & CSV Transfer:** Moved cleanly out of Settings (`Import CSV` via `CsvImportSheet` + `Download CSV` for active vehicle).
+- **Card 2 — Generate Report:**
+  - **Duration Filter:** `This Month`, `Last Month`, `Custom Range (From – To)`.
+  - **Data Filter:** **`Fuel`**, **`Service`**, or **`Both (Fuel + Service)`**.
+  - **Format:** **`.csv`** *(Sectioned `Fuel` / `Service` export preserving Fuel CSV privacy exclusions)* or **`.pdf`** *(generated offline via pure-Dart `pdf` package with header, vehicle name, date range, KPI totals, and formatted table(s))*, saved with `FilePicker.saveFile`.
+
+---
+
 ## 5. Held Feature (`[ON_HOLD]`): EV Mileage & Efficiency Calculations
 
 > **Status:** `[ON_HOLD]` — **Do NOT implement in current DEV sprint.** Clarify calculation method with user first.
@@ -330,16 +364,16 @@ Because [`.gitignore`](.gitignore) excludes `*.jks`, `*.keystore`, `key.properti
   2. **Branch Isolation:** Free updates build on `feat/v3-dev` $\rightarrow$ `main`; Paid/Pro work runs in a **separate Paid Chat** on branch **`feat/pro-billing`** (using `in_app_purchase`, `user_entitlements` table in Supabase, and Play Console Billing).
   3. **Pricing Direction:** One-time Lifetime **Fuel Logger Pro** unlock (e.g., ₹199–₹349 / \$3.99–\$4.99) and/or optional low annual plan for cloud-storage features — **ZERO ads**.
 
-### 6.2 Free vs. Paid Feature Separation Matrix
-| Feature Area | **FREE** *(Build Now in DEV)* | **FUTURE PAID — `Fuel Logger Pro`** *(Separate Paid Chat Later)* |
+### 6.2 Free vs. Paid Feature Separation Matrix *(Everything Core Free First — Updated 2026-11-30)*
+| Feature Area | **FREE** *(Build Everything Free First in DEV)* | **FUTURE PAID — `Fuel Logger Pro`** *(Separate Paid Chat Later)* |
 | :--- | :--- | :--- |
 | **Vehicles** | **Unlimited Vehicles** (Free for all users) | Family/Fleet Shared Garage |
-| **Fuel & EV Logging** | Unlimited logs, Station & Remarks, Manage Logs Popup, CSV Import/Export | **Receipt / Bill Photo Attachments + OCR Auto-Fill** *(covers Storage/AI costs)* |
-| **Themes & UI** | Human-crafted UI/UX + Light / Dark / System Mode | Extra accent packs / home widgets *(nice-to-have)* |
-| **Service Logs** | Service Logs page + Next due km/date + Home Service Due Banner | **Multi-Part Maintenance Rules + Insurance/PUC/RC Document Vault** |
-| **Notifications** | Welcome, Service Due alerts, basic nudges, DB-scheduled wishes | Advanced custom multi-interval service alerts |
-| **Analytics & Reports** | Core KPIs, per-fuel breakdown, basic trend chart | **Branded PDF Tax / Expense Reports**, Station efficiency/price rankings, Fuel vs. EV savings analyzer, Automated Google Drive/Cloud Backup |
-| **Fuel Cards & Utilities** | Utilities 2-option hub: Fuel Cards tracker (monthly auto-reset) + PUC Expiry Date & Renewal cycle (3/6/12 mo) | Advanced multi-card analytics, employer reimbursement exports, **Scanned PUC/RC/Insurance Document Vault** |
+| **Fuel & EV Logging** | Unlimited logs, Station & Remarks, Manage Logs Popup, Manage Fuel Types on Upload, CSV Import/Export | **Receipt / Bill Photo Attachments + OCR Auto-Fill** *(covers Storage/AI costs)* |
+| **Themes & UI** | Human-crafted Mobbin-guided UI/UX, Light / Dark / System Mode picker, animated toggles & nav | Extra accent packs / home widgets *(nice-to-have)* |
+| **Service Logs** | Service Logs (`General Repair` + custom types, optional Service Name), Next due km/date, Home Banner | **Multi-Part Maintenance Schedules & Reminder Presets** |
+| **Notifications** | Welcome, Service Due, PUC/Insurance/FC expiry alerts, nudges, DB-scheduled wishes | Advanced custom multi-interval service alerts |
+| **Analytics & Reports** | Core KPIs, per-fuel & per-service charts, **CSV & PDF Reports (`Fuel` / `Service` / `Both` by Date Range)** | **Multi-Vehicle Fleet/Tax Expense PDFs**, Station efficiency/price rankings, Fuel vs. EV savings analyzer, **Automated Google Drive Cloud Backup** |
+| **Utilities & Documents** | 5-page Utilities Hub: Fuel Cards (monthly auto-reset), **PUC**, **Multi-Policy Insurance**, **Vehicle FC**, **Reports & Data Backup** | **Scanned Insurance / PUC / FC / RC Document Photo & PDF Vault** *(cloud file storage)* + Multi-card reimbursement exports |
 | **Updates & Ads** | Critical + 2-backward-version update guard • **ZERO Ads** | **ZERO Ads** |
 
 ---
@@ -355,8 +389,9 @@ flowchart LR
     M3 --> M4["Milestone 4 (DEV)<br/>Service Logs + Notifications"]
     M4 --> M5["Milestone 5 (DEV)<br/>v3.0.0+24 QA Build"]
     M5 --> M6["Milestone 6 (DEV)<br/>v3.1.0+25: Nav + Fuel Cards"]
-    M6 --> M7["Milestone 7 (DEV)<br/>v3.2.0+26: UI Polish +<br/>Service Types + PUC Page"]
-    M7 --> QAGate["Gate 2: All DEV Features<br/>Developed & Tested"]
+    M6 --> M7["Milestone 7 (DEV)<br/>v3.2.1+27: UI Polish +<br/>Service Types + PUC Page"]
+    M7 --> M8["Milestone 8 (DEV)<br/>v3.3.0+28: UX Upgrade, Back Guard,<br/>Insurance, Vehicle FC & Reports"]
+    M8 --> QAGate["Gate 2: All DEV Features<br/>Developed & Tested"]
     PlayDec8["Gate 1 (~Dec 8, 2026):<br/>Google Approves Production"] --> ProdV3["Prod v3.x.0 Release<br/>(Only After Both Gates + User OK)"]
     QAGate --> ProdV3
     ProdV3 --> PaidChat["Separate Paid Chat<br/>Play Billing + Fuel Logger Pro"]
@@ -403,7 +438,20 @@ flowchart LR
    - [x] **Fuel Card Remaining Balance Color (`3.2.1+27`):** Added `FuelCard.remainingPercent`, `FuelCardStatus` (`healthy` / `low` / `critical`), and `FuelCardStatusColor` so Fuel Card values color **Green** (`50–100%` left), **Yellow** (`<50%` left), and **Red** (`<25%` left) across `HomeView`, `UtilitiesView`, and `FuelCardsView` while keeping Home's Purple card icon.
    - [x] **QA (`3.2.1+27`):** Bumped version to `3.2.1+27` (`version.dart` + `pubspec.yaml`), updated `instructions.md`, verified `dart analyze lib test` (`No issues found!`) + `flutter test` (`+34: All tests passed!`), built foreground DEV APK (`app-dev-release.apk`, `58.2 MB`, `61009898` bytes), and pushed to `origin/feat/v3-dev`.
    - **Full Specification:** See [`milestone7_review_plan.md`](../../../.gemini/antigravity/brain/2a38ddad-6bda-483c-8101-61aa3489783a/milestone7_review_plan.md)
-9. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
-   - [ ] **Gate 1:** Google Play approves Production access for `com.fuellogger.app`.
-   - [ ] **Gate 2:** All planned v3 features are fully implemented and signed off on DEV (`com.fuellogger.app.dev`). *(Meanwhile, any urgent live-user issue on `v2.17.2` is fixed strictly via Track A `hotfix/v2.17.x` from `main`.)*
-   - [ ] Take a fresh pre-cutover PROD Supabase backup, confirm `AppVersion.buildNumber > latest PROD buildNumber`, apply `supabase_migrations/` (`001`–`006`+) idempotently on PROD Supabase, update Play Console / Privacy Policy if needed, build PROD `.aab` (`--obfuscate --split-debug-info=symbols/`), then hand off Section 6 to the dedicated Paid Chat on `feat/pro-billing`.
+9. **Milestone 8 — Global Nav, UI/UX Elevation, Insurance, Vehicle FC & Reports (`v3.3.0+28`):** `[DONE on feat/v3-dev • DEV SQL Verified • Pending Device QA]`
+   - [x] **P8.0 Dedicated UI/UX Craftsmanship Pass:** Loaded Flutter responsive/architecture skills (`flutter-build-responsive-layout`, `flutter-fix-layout-issues`, `flutter-apply-architecture-best-practices`, plus Mobbin skill workflow) and elevated spacing rhythm, tonal contrast, custom controls (`ModeToggleBar`, creative `Theme Mode` preview tiles, `VehicleAppBarTitle`), and interactive polish across all Milestone 8 screens. *(Note: Mobbin MCP returned a paid-plan prompt during search so visual patterns stayed purely within Fuel Logger's own design tokens.)*
+   - [x] **P8.1 Common Back Guard & AppBar Vehicle Switcher:** Implemented `PopScope` in `MainShell` (non-Home tabs jump to Home on Back; Home uses 2-tap `"Press back again to exit"` SnackBar guard); added Option A `VehicleAppBarTitle` dropdown (`PageTitle • Vehicle ▾`) across all vehicle-dependent pages (`Insights`, `Logs`, `Upload`, `PUC`, `Insurance`, `Vehicle FC`, `Reports`).
+   - [x] **P8.2 Home Service Due & Latest Service Align:** Updated separator to `|` (`km | days`), hid extra `"Due at..."` subtitle (`subtitle: null`), wrapped `_LatestServiceCard`'s badge in `Expanded` so `"See all"` aligns flush top-right matching `_LatestFillCard`, and displayed optional `serviceName`.
+   - [x] **P8.3 Settings Overhaul:** Removed Theme Mode description line, replaced `SegmentedButton` with custom 3-tile visual Theme Picker (`System`, `Light`, `Dark`), removed `Manage Fuel Types` card, removed `Inbox` button from Notifications card, and removed `Data Backup` card cleanly (exact 6-card order: `Theme Mode` $\rightarrow$ `Vehicle Customization` $\rightarrow$ `Notifications` $\rightarrow$ `Account` $\rightarrow$ `User Guide` $\rightarrow$ `Developer Support`).
+   - [x] **P8.4 ModeToggleBar & Fuel/Service Form Upgrades:** Built custom animated `ModeToggleBar` replacing stock `SegmentedButton` on `UploadView`, `CalculationsView`, and `LogsView`; removed `Add Custom Fuel Type...` from Fuel dropdown and added right-side **Manage Fuel Types** settings button (add/recolor/delete); removed `Add Service Type...` from Service dropdown and added optional **`Service Name`** input directly below `Service Type *` (`service_logs.service_name`).
+   - [x] **P8.5 Utilities 5-Card Hub (`UtilitiesView`):** Added **Insurance**, **Vehicle FC**, and **Reports** hub cards with live status pills alongside **Fuel Cards** and **Pollution Certificate**.
+   - [x] **P8.6 Insurance Page (`F11`):** Built `InsuranceView` supporting multiple policies per vehicle (`Insurance Name`, `Valid From`, `Valid To`), Add/Edit/Delete CRUD, expiry badges & `NotificationService` alerts.
+   - [x] **P8.7 Vehicle FC Page (`F12`):** Built `VehicleFcView` (`Valid From` optional, `Valid To`, `Renewal Frequency` optional clearable presets `1/2/5/15 Yr`), `<= 30 days` warning banner & quick renew.
+   - [x] **P8.8 Reports & Data Backup (`F13`):** Built `ReportsView` hosting moved **Data Backup & CSV Transfer** card + **Generate Report** card filtered by Duration (`This Month`, `Last Month`, `From – To`), Data (`Fuel`, `Service`, `Both`), and Document Format (`.csv`, `.pdf` via pure-Dart `pdf` package added with `flutter pub add pdf`).
+   - [x] **SQL:** Created `supabase_migrations/007_v3_insurance_fc_service_name.sql` (`service_logs.service_name`, `vehicles.fc_valid_from/fc_valid_to/fc_renewal_months`, `public.vehicle_insurances` table + RLS/GRANTs + `app_config` `3.3.0+28`) and verified on DEV Supabase.
+   - [x] **QA:** Bumped version to `3.3.0+28` (`version.dart` + `pubspec.yaml`), updated `instructions.md` & `PRIVACY_POLICY.md`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`test/milestone8_test.dart` + full suite), foreground DEV APK build (`--flavor dev`), and push to `origin/feat/v3-dev`.
+   - **Full Specification:** See [`milestone8_review_plan.md`](../../../.gemini/antigravity/brain/2a38ddad-6bda-483c-8101-61aa3489783a/milestone8_review_plan.md)
+10. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
+    - [ ] **Gate 1:** Google Play approves Production access for `com.fuellogger.app`.
+    - [ ] **Gate 2:** All planned v3 features are fully implemented and signed off on DEV (`com.fuellogger.app.dev`). *(Meanwhile, any urgent live-user issue on `v2.17.3+24` is fixed strictly via Track A `hotfix/v2.17.x` from `main`.)*
+    - [ ] Take a fresh pre-cutover PROD Supabase backup, confirm `AppVersion.buildNumber > latest PROD buildNumber`, apply `supabase_migrations/` (`001`–`007+`) idempotently on PROD Supabase, update Play Console / Privacy Policy if needed, build PROD `.aab` (`--obfuscate --split-debug-info=symbols/`), then hand off Section 6 to the dedicated Paid Chat on `feat/pro-billing`.

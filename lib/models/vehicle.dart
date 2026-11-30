@@ -6,9 +6,19 @@ enum PucStatus {
   expired,
 }
 
+/// Fitness Certificate (FC) validity state for a vehicle.
+enum FcStatus {
+  notSet,
+  valid,
+  expiringSoon,
+  expired,
+}
+
 class Vehicle {
   static const List<int> pucRenewalOptions = [3, 6, 12];
   static const int pucExpiringSoonDays = 15;
+  static const List<int> fcRenewalOptions = [12, 24, 60, 180];
+  static const int fcExpiringSoonDays = 30;
 
   final String id;
   final String userId;
@@ -18,6 +28,9 @@ class Vehicle {
   final String colorKey;
   final String? pucExpiryDate;
   final int pucRenewalMonths;
+  final String? fcValidFrom;
+  final String? fcValidTo;
+  final int? fcRenewalMonths;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -30,6 +43,9 @@ class Vehicle {
     this.colorKey = 'red',
     this.pucExpiryDate,
     this.pucRenewalMonths = 6,
+    this.fcValidFrom,
+    this.fcValidTo,
+    this.fcRenewalMonths,
     this.createdAt,
     this.updatedAt,
   });
@@ -45,6 +61,8 @@ class Vehicle {
     final parsedMonths = (json['puc_renewal_months'] as num?)?.toInt() ??
         int.tryParse(json['puc_renewal_months']?.toString() ?? '') ??
         6;
+    final parsedFcMonths = (json['fc_renewal_months'] as num?)?.toInt() ??
+        int.tryParse(json['fc_renewal_months']?.toString() ?? '');
     return Vehicle(
       id: json['id']?.toString() ?? '',
       userId: json['user_id']?.toString() ?? '',
@@ -54,6 +72,10 @@ class Vehicle {
       colorKey: json['color_key']?.toString() ?? 'red',
       pucExpiryDate: _cleanDateStr(json['puc_expiry_date']),
       pucRenewalMonths: parsedMonths > 0 ? parsedMonths : 6,
+      fcValidFrom: _cleanDateStr(json['fc_valid_from']),
+      fcValidTo: _cleanDateStr(json['fc_valid_to']),
+      fcRenewalMonths:
+          (parsedFcMonths != null && parsedFcMonths > 0) ? parsedFcMonths : null,
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
       updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'].toString()) : null,
     );
@@ -69,23 +91,31 @@ class Vehicle {
       'color_key': colorKey,
       'puc_expiry_date': pucExpiryDate,
       'puc_renewal_months': pucRenewalMonths,
+      'fc_valid_from': fcValidFrom,
+      'fc_valid_to': fcValidTo,
+      'fc_renewal_months': fcRenewalMonths,
     };
   }
 
-  DateTime? get pucExpiryDateTime {
-    if (pucExpiryDate == null || pucExpiryDate!.trim().isEmpty) return null;
-    return DateTime.tryParse(pucExpiryDate!.trim());
+  static DateTime? _parseDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    return DateTime.tryParse(raw.trim());
   }
 
-  /// Calendar days remaining until [pucExpiryDate] (negative when expired).
-  int? pucRemainingDays([DateTime? now]) {
-    final expiry = pucExpiryDateTime;
-    if (expiry == null) return null;
+  static int? _daysUntil(DateTime? target, [DateTime? now]) {
+    if (target == null) return null;
     final ref = now ?? DateTime.now();
     final today = DateTime(ref.year, ref.month, ref.day);
-    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
-    return expiryDay.difference(today).inDays;
+    final day = DateTime(target.year, target.month, target.day);
+    return day.difference(today).inDays;
   }
+
+  DateTime? get pucExpiryDateTime => _parseDate(pucExpiryDate);
+  DateTime? get fcValidFromDateTime => _parseDate(fcValidFrom);
+  DateTime? get fcValidToDateTime => _parseDate(fcValidTo);
+
+  /// Calendar days remaining until [pucExpiryDate] (negative when expired).
+  int? pucRemainingDays([DateTime? now]) => _daysUntil(pucExpiryDateTime, now);
 
   PucStatus pucStatus([DateTime? now]) {
     final days = pucRemainingDays(now);
@@ -95,15 +125,24 @@ class Vehicle {
     return PucStatus.valid;
   }
 
-  /// Computes next PUC expiry date from current expiry (if still valid) or today,
-  /// clamping day-of-month for shorter target months.
-  DateTime computeNextPucExpiry({DateTime? now, int? overrideMonths}) {
-    final months = (overrideMonths ?? pucRenewalMonths) > 0
-        ? (overrideMonths ?? pucRenewalMonths)
-        : 6;
+  /// Calendar days remaining until [fcValidTo] (negative when expired).
+  int? fcRemainingDays([DateTime? now]) => _daysUntil(fcValidToDateTime, now);
+
+  FcStatus fcStatus([DateTime? now]) {
+    final days = fcRemainingDays(now);
+    if (days == null) return FcStatus.notSet;
+    if (days < 0) return FcStatus.expired;
+    if (days <= fcExpiringSoonDays) return FcStatus.expiringSoon;
+    return FcStatus.valid;
+  }
+
+  static DateTime _nextExpiryFrom(
+    DateTime? current,
+    int months, {
+    DateTime? now,
+  }) {
     final ref = now ?? DateTime.now();
     final today = DateTime(ref.year, ref.month, ref.day);
-    final current = pucExpiryDateTime;
     final DateTime base;
     if (current != null) {
       final currentDay = DateTime(current.year, current.month, current.day);
@@ -112,6 +151,23 @@ class Vehicle {
       base = today;
     }
     return addMonthsClamped(base, months);
+  }
+
+  /// Computes next PUC expiry date from current expiry (if still valid) or today,
+  /// clamping day-of-month for shorter target months.
+  DateTime computeNextPucExpiry({DateTime? now, int? overrideMonths}) {
+    final months = (overrideMonths ?? pucRenewalMonths) > 0
+        ? (overrideMonths ?? pucRenewalMonths)
+        : 6;
+    return _nextExpiryFrom(pucExpiryDateTime, months, now: now);
+  }
+
+  /// Computes next FC expiry date from current [fcValidTo] (if still valid) or today.
+  DateTime computeNextFcExpiry({DateTime? now, int? overrideMonths}) {
+    final months = (overrideMonths ?? fcRenewalMonths ?? 12) > 0
+        ? (overrideMonths ?? fcRenewalMonths ?? 12)
+        : 12;
+    return _nextExpiryFrom(fcValidToDateTime, months, now: now);
   }
 
   static DateTime addMonthsClamped(DateTime date, int months) {
@@ -133,6 +189,12 @@ class Vehicle {
     String? pucExpiryDate,
     bool clearPucExpiryDate = false,
     int? pucRenewalMonths,
+    String? fcValidFrom,
+    bool clearFcValidFrom = false,
+    String? fcValidTo,
+    bool clearFcValidTo = false,
+    int? fcRenewalMonths,
+    bool clearFcRenewalMonths = false,
   }) {
     return Vehicle(
       id: id ?? this.id,
@@ -143,6 +205,10 @@ class Vehicle {
       colorKey: colorKey ?? this.colorKey,
       pucExpiryDate: clearPucExpiryDate ? null : (pucExpiryDate ?? this.pucExpiryDate),
       pucRenewalMonths: pucRenewalMonths ?? this.pucRenewalMonths,
+      fcValidFrom: clearFcValidFrom ? null : (fcValidFrom ?? this.fcValidFrom),
+      fcValidTo: clearFcValidTo ? null : (fcValidTo ?? this.fcValidTo),
+      fcRenewalMonths:
+          clearFcRenewalMonths ? null : (fcRenewalMonths ?? this.fcRenewalMonths),
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
