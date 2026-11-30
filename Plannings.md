@@ -2,7 +2,7 @@
 
 > **Status:** Milestones 1–7 Built on `feat/v3-dev` (`3.2.1+27` • DEV SQL `001`–`006` Verified • Pending Real-Device QA)  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
-> **Current Production Baseline:** `Version - 2.17.2 (Build 23)` (`main` commit `4f3eedd`)  
+> **Current Production Baseline:** `Version - 2.17.3 (Build 24)` (`main` commit `ca08f25`, tag `v2.17.3-build24`)  
 > **Play Store Closed Testing Window:** Started `2026-11-24` (21 opted-in testers) • Target Production Apply Date: `~2026-12-08`  
 > **Historical Changelog:** [`instructions.md`](instructions.md)
 

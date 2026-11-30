@@ -6,29 +6,59 @@ import '../services/update_checker_service.dart';
 import '../theme/app_theme.dart';
 
 class UpdateDialog {
-  static bool _promptedThisSession = false;
+  static bool _optionalPromptedThisSession = false;
+  static bool _checking = false;
+  static bool _dialogVisible = false;
+  static DateTime? _lastCheckedAt;
 
   static void resetSessionFlag() {
-    _promptedThisSession = false;
+    _optionalPromptedThisSession = false;
+    _lastCheckedAt = null;
   }
 
-  static Future<void> checkAndShow(BuildContext context) async {
-    if (_promptedThisSession) return;
-
-    final result = await UpdateCheckerService.checkForUpdate(
-      installedBuild: AppVersion.buildNumber,
-    );
-
-    if (!result.needsPrompt || result.config == null || !context.mounted) {
+  static Future<void> checkAndShow(
+    BuildContext context, {
+    bool respectCooldown = false,
+  }) async {
+    if (_checking || _dialogVisible) return;
+    if (respectCooldown &&
+        _lastCheckedAt != null &&
+        DateTime.now().difference(_lastCheckedAt!) < const Duration(minutes: 5)) {
       return;
     }
 
-    _promptedThisSession = true;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: !result.isForce,
-      builder: (ctx) => _UpdatePromptDialog(result: result),
-    );
+    _checking = true;
+    try {
+      final result = await UpdateCheckerService.checkForUpdate(
+        installedBuild: AppVersion.buildNumber,
+      );
+      _lastCheckedAt = DateTime.now();
+
+      if (!result.needsPrompt || result.config == null || !context.mounted) {
+        return;
+      }
+      if (!result.isForce && _optionalPromptedThisSession) {
+        return;
+      }
+
+      if (!result.isForce) {
+        _optionalPromptedThisSession = true;
+      }
+
+      _dialogVisible = true;
+      try {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: !result.isForce,
+          useRootNavigator: true,
+          builder: (ctx) => _UpdatePromptDialog(result: result),
+        );
+      } finally {
+        _dialogVisible = false;
+      }
+    } finally {
+      _checking = false;
+    }
   }
 }
 
@@ -41,16 +71,13 @@ class _UpdatePromptDialog extends StatelessWidget {
     final playMarketUri = Uri.parse('market://details?id=com.fuellogger.app');
     final webUri = Uri.parse(url);
     try {
-      if (await canLaunchUrl(playMarketUri)) {
-        await launchUrl(playMarketUri, mode: LaunchMode.externalApplication);
+      if (await launchUrl(playMarketUri, mode: LaunchMode.externalApplication)) {
         return;
       }
+    } catch (_) {}
+    try {
       await launchUrl(webUri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      try {
-        await launchUrl(webUri, mode: LaunchMode.externalApplication);
-      } catch (_) {}
-    }
+    } catch (_) {}
   }
 
   @override

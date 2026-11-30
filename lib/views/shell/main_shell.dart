@@ -21,7 +21,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _currentIndex = 0;
   bool _logPressed = false;
   final ValueNotifier<bool> _logsServiceModeNotifier = ValueNotifier<bool>(false);
@@ -30,6 +30,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _notifSub =
         NotificationService.onNotificationTap.listen(_handleNotificationPayload);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -47,9 +48,17 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notifSub?.cancel();
     _logsServiceModeNotifier.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      UpdateDialog.checkAndShow(context, respectCooldown: true);
+    }
   }
 
   void _handleNotificationPayload(String? payload) {
