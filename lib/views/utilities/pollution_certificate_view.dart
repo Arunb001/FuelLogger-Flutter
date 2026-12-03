@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../models/vehicle.dart';
 import '../../providers/garage_provider.dart';
@@ -151,25 +152,25 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
           'Valid (${remDays ?? 0} days left)',
           'Expires on ${Formatters.shortDate(previewVehicle.pucExpiryDate!)} • $_renewalMonths-month cycle',
           c.mileageGreen,
-          Icons.verified_user_rounded,
+          PhosphorIconsRegular.certificate,
         ),
       PucStatus.expiringSoon => (
           remDays == 0 ? 'Expires Today' : 'Expiring Soon ($remDays days left)',
           'Due on ${Formatters.shortDate(previewVehicle.pucExpiryDate!)} — renew before expiry.',
           c.costAmber,
-          Icons.warning_amber_rounded,
+          PhosphorIconsRegular.warningCircle,
         ),
       PucStatus.expired => (
           'Expired (${(remDays ?? 0).abs()} days ago)',
           'Expired on ${Formatters.shortDate(previewVehicle.pucExpiryDate!)} — renewal required.',
           c.accentPrimary,
-          Icons.gpp_bad_outlined,
+          PhosphorIconsRegular.warningCircle,
         ),
       PucStatus.notSet => (
           'PUC Expiry Not Set',
           'Set an expiry date or tap Renewed Today to track validity alerts.',
           c.textMuted,
-          Icons.verified_user_outlined,
+          PhosphorIconsRegular.certificate,
         ),
     };
 
@@ -268,14 +269,14 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
                             decoration: InputDecoration(
                               labelText: 'PUC Expiry Date (YYYY-MM-DD)',
                               hintText: 'Tap to select expiry date',
-                              prefixIcon: const Icon(Icons.event_available_outlined, size: 20),
+                              prefixIcon: const Icon(PhosphorIconsRegular.calendar, size: 18),
                               suffixIcon: _expiryCtrl.text.isNotEmpty
                                   ? IconButton(
                                       tooltip: 'Clear date',
-                                      icon: const Icon(Icons.close, size: 18),
+                                      icon: const Icon(PhosphorIconsRegular.xCircle, size: 18),
                                       onPressed: () => setState(() => _expiryCtrl.clear()),
                                     )
-                                  : Icon(Icons.calendar_today_outlined,
+                                  : Icon(PhosphorIconsRegular.calendar,
                                       size: 18, color: c.accentPrimary),
                             ),
                           ),
@@ -331,7 +332,7 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Icon(Icons.save_outlined, size: 18),
+                                : const Icon(PhosphorIconsRegular.checkCircle, size: 18),
                             label: const Text('Save PUC Details'),
                             style: ElevatedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -340,7 +341,7 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             onPressed: _isSaving ? null : _renewToday,
-                            icon: const Icon(Icons.autorenew_rounded, size: 18),
+                            icon: const Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
                             label: Text('Renewed Today (+$_renewalMonths mo)'),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 13),

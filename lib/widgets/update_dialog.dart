@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/env.dart';
 import '../config/version.dart';
@@ -82,34 +83,43 @@ class _UpdatePromptDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     final cfg = result.config!;
     final isForce = result.isForce;
-    final accent = isForce ? AppTheme.primary : AppTheme.distanceBlue;
+    final accent = isForce ? c.accentPrimary : c.distanceBlue;
 
     return PopScope(
       canPop: !isForce,
       child: AlertDialog(
-        backgroundColor: Theme.of(context).cardTheme.color ?? AppTheme.cardBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: c.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.subtleBorder, width: 1),
+        ),
         title: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: accent.withOpacity(0.15),
+                color: accent.withOpacity(0.14),
                 borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accent.withOpacity(0.3)),
               ),
               child: Icon(
-                isForce ? Icons.system_update : Icons.new_releases_outlined,
+                PhosphorIconsRegular.arrowCircleUp,
                 color: accent,
-                size: 22,
+                size: 20,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 isForce ? 'Update Required' : cfg.updateTitle,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
+                ),
               ),
             ),
           ],
@@ -124,7 +134,7 @@ class _UpdatePromptDialog extends StatelessWidget {
                   : 'Version ${cfg.latestVersion} (Build ${cfg.latestBuild}) is available on Google Play.',
               style: TextStyle(
                 fontSize: 13,
-                color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.85),
+                color: c.textSecondary,
                 height: 1.4,
               ),
             ),
@@ -134,14 +144,15 @@ class _UpdatePromptDialog extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.35),
+                  color: c.surfaceElevated,
                   borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: c.subtleBorder),
                 ),
                 child: Text(
                   cfg.updateNotes,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.8),
+                    color: c.textSecondary,
                   ),
                 ),
               ),
@@ -152,19 +163,19 @@ class _UpdatePromptDialog extends StatelessWidget {
           if (!isForce)
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Later', style: TextStyle(color: Colors.grey)),
+              child: Text('Later', style: TextStyle(color: c.textMuted)),
             ),
           if (isForce && AppConfig.isDev)
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 'Bypass (DEV Test)',
-                style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
+                style: TextStyle(color: c.costAmber, fontSize: 12),
               ),
             ),
           ElevatedButton.icon(
             onPressed: () => _openStore(cfg.playStoreUrl),
-            icon: const Icon(Icons.open_in_new, size: 16),
+            icon: const Icon(PhosphorIconsRegular.arrowSquareOut, size: 15),
             label: const Text('Update Now'),
             style: ElevatedButton.styleFrom(
               backgroundColor: accent,

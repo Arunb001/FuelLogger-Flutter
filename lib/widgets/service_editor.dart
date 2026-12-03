@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../models/service_log.dart';
 import '../models/vehicle.dart';
@@ -189,7 +190,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                         dense: true,
                         contentPadding: EdgeInsets.zero,
                         leading: Icon(
-                          Icons.build_circle_outlined,
+                          PhosphorIconsRegular.wrench,
                           size: 18,
                           color: t == _selectedServiceType ? c.accentPrimary : c.textSecondary,
                         ),
@@ -205,7 +206,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                         trailing: canDelete
                             ? IconButton(
                                 tooltip: 'Delete $t',
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 19),
+                                icon: Icon(PhosphorIconsRegular.trashSimple, color: c.accentPrimary, size: 18),
                                 onPressed: () {
                                   final removed = garage.removeCustomServiceType(t);
                                   if (removed && mounted) {
@@ -220,7 +221,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                                   }
                                 },
                               )
-                            : Icon(Icons.lock_outline, size: 16, color: c.textMuted),
+                            : Icon(PhosphorIconsRegular.lock, size: 16, color: c.textMuted),
                         onTap: () {
                           setState(() => _selectedServiceType = t);
                           Navigator.pop(dialogCtx);
@@ -349,7 +350,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   value: _selectedServiceType,
                   decoration: const InputDecoration(
                     labelText: 'Service Type *',
-                    prefixIcon: Icon(Icons.build_outlined, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.wrench, size: 18),
                   ),
                   items: availableTypes
                       .map(
@@ -379,7 +380,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: Icon(Icons.tune_rounded, size: 20, color: c.textSecondary),
+                    child: Icon(PhosphorIconsRegular.slidersHorizontal, size: 18, color: c.textSecondary),
                   ),
                 ),
               ),
@@ -393,7 +394,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
             decoration: const InputDecoration(
               labelText: 'Service Name (Optional)',
               hintText: 'e.g. 20,000 km Paid Service, Chain Lube',
-              prefixIcon: Icon(Icons.label_outline_rounded, size: 18),
+              prefixIcon: Icon(PhosphorIconsRegular.note, size: 18),
             ),
           ),
           const SizedBox(height: 12),
@@ -407,7 +408,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   onTap: () => _pickDate(_dateCtrl),
                   decoration: const InputDecoration(
                     labelText: 'Service Date *',
-                    prefixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.calendar, size: 18),
                   ),
                 ),
               ),
@@ -422,7 +423,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   ],
                   decoration: const InputDecoration(
                     labelText: 'Odometer (km) *',
-                    prefixIcon: Icon(Icons.speed_rounded, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.gauge, size: 18),
                   ),
                   validator: (v) {
                     final val = double.tryParse((v ?? '').trim());
@@ -447,7 +448,6 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   ],
                   decoration: const InputDecoration(
                     labelText: 'Total Cost (₹) *',
-                    prefixIcon: Icon(Icons.currency_rupee_rounded, size: 18),
                   ),
                   validator: (v) {
                     final val = double.tryParse((v ?? '').trim());
@@ -463,7 +463,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Workshop (Optional)',
-                    prefixIcon: Icon(Icons.store_mall_directory_outlined, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.mapPin, size: 18),
                   ),
                 ),
               ),
@@ -519,7 +519,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   ],
                   decoration: const InputDecoration(
                     labelText: 'Next Due km',
-                    prefixIcon: Icon(Icons.update_rounded, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
                   ),
                 ),
               ),
@@ -531,10 +531,10 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                   onTap: () => _pickDate(_nextDateCtrl),
                   decoration: InputDecoration(
                     labelText: 'Next Due Date',
-                    prefixIcon: const Icon(Icons.event_repeat_outlined, size: 18),
+                    prefixIcon: const Icon(PhosphorIconsRegular.calendar, size: 18),
                     suffixIcon: _nextDateCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.close, size: 16),
+                            icon: const Icon(PhosphorIconsRegular.xCircle, size: 16),
                             onPressed: () => setState(() => _nextDateCtrl.clear()),
                           )
                         : null,
@@ -551,7 +551,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
             maxLines: 2,
             decoration: const InputDecoration(
               labelText: 'Notes / Parts Replaced (Optional)',
-              prefixIcon: Icon(Icons.notes_rounded, size: 18),
+              prefixIcon: Icon(PhosphorIconsRegular.note, size: 18),
             ),
           ),
           const SizedBox(height: 18),
@@ -664,10 +664,10 @@ class ServiceLogCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -675,15 +675,15 @@ class ServiceLogCard extends StatelessWidget {
                 children: [
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: c.costAmber.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       log.serviceType,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: c.costAmber,
                       ),
@@ -693,7 +693,7 @@ class ServiceLogCard extends StatelessWidget {
                   Text(
                     Formatters.shortDate(log.serviceDate),
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: c.textSecondary,
                     ),
@@ -701,16 +701,15 @@ class ServiceLogCard extends StatelessWidget {
                   const Spacer(),
                   Text(
                     Formatters.currency(log.totalCost),
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                    style: AppTextStyles.mono(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                       color: c.textPrimary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 9),
               if (log.serviceName != null && log.serviceName!.isNotEmpty) ...[
                 Text(
                   log.serviceName!,
@@ -722,31 +721,30 @@ class ServiceLogCard extends StatelessWidget {
                     color: c.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
               ],
               Row(
                 children: [
-                  Icon(Icons.speed_rounded, size: 15, color: c.distanceBlue),
+                  Icon(PhosphorIconsRegular.gauge, size: 14, color: c.distanceBlue),
                   const SizedBox(width: 4),
                   Text(
                     Formatters.odometer(log.odometer),
-                    style: TextStyle(
-                      fontSize: 13,
+                    style: AppTextStyles.mono(
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: c.textPrimary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   if (log.serviceCenter != null) ...[
                     const SizedBox(width: 12),
-                    Icon(Icons.store_mall_directory_outlined,
-                        size: 15, color: c.textMuted),
+                    Icon(PhosphorIconsRegular.mapPin,
+                        size: 14, color: c.textMuted),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         log.serviceCenter!,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                        style: TextStyle(fontSize: 12, color: c.textSecondary),
                       ),
                     ),
                   ] else
@@ -757,17 +755,17 @@ class ServiceLogCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: c.surfaceElevated,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(7),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.notifications_active_outlined,
-                          size: 13, color: c.mileageGreen),
-                      const SizedBox(width: 6),
+                      Icon(PhosphorIconsRegular.bell,
+                          size: 12.5, color: c.mileageGreen),
+                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           [
@@ -776,8 +774,8 @@ class ServiceLogCard extends StatelessWidget {
                             if (log.nextDueDate != null)
                               Formatters.shortDate(log.nextDueDate!),
                           ].join(' • '),
-                          style: TextStyle(
-                            fontSize: 11.5,
+                          style: AppTextStyles.mono(
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: c.mileageGreen,
                           ),
@@ -899,7 +897,7 @@ Future<void> showServiceLogDetailModal(
                         Navigator.pop(ctx);
                         ServiceEditorSheet.show(context, existing: log);
                       },
-                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 17),
                       label: const Text('Edit'),
                     ),
                   ),
@@ -914,7 +912,7 @@ Future<void> showServiceLogDetailModal(
                         foregroundColor: c.accentPrimary,
                         side: BorderSide(color: c.accentPrimary.withOpacity(0.5)),
                       ),
-                      icon: const Icon(Icons.delete_outline, size: 18),
+                      icon: const Icon(PhosphorIconsRegular.trashSimple, size: 17),
                       label: const Text('Delete'),
                     ),
                   ),

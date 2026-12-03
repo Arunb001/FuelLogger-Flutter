@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../models/fuel_log.dart';
 import '../services/telemetry_engine.dart';
 import '../theme/app_theme.dart';
@@ -11,6 +12,7 @@ class MileageTrendCard extends StatelessWidget {
   final String title;
   final int maxPoints;
   final double chartHeight;
+  final Color? lineColor;
 
   const MileageTrendCard({
     super.key,
@@ -18,6 +20,7 @@ class MileageTrendCard extends StatelessWidget {
     this.title = 'Recent Mileage Trend',
     this.maxPoints = 10,
     this.chartHeight = 148,
+    this.lineColor,
   });
 
   @override
@@ -35,21 +38,22 @@ class MileageTrendCard extends StatelessWidget {
 
     if (recent.length < 2) {
       return Container(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: c.surfaceCard,
-          borderRadius: BorderRadius.circular(18),
-          border: context.isDarkTheme ? null : Border.all(color: c.subtleBorder),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.subtleBorder, width: 1),
         ),
         child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: c.distanceBlue.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(12),
+                color: c.surfaceElevated,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.subtleBorder),
               ),
-              child: Icon(Icons.show_chart_rounded, color: c.distanceBlue, size: 22),
+              child: Icon(PhosphorIconsRegular.chartLineUp, color: c.distanceBlue, size: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -59,7 +63,7 @@ class MileageTrendCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: c.textPrimary,
                     ),
@@ -79,10 +83,13 @@ class MileageTrendCard extends StatelessWidget {
 
     double minY = recent.first.calculatedMileage;
     double maxY = recent.first.calculatedMileage;
+    double sumY = 0;
     for (final r in recent) {
       minY = math.min(minY, r.calculatedMileage);
       maxY = math.max(maxY, r.calculatedMileage);
+      sumY += r.calculatedMileage;
     }
+    final avgY = sumY / recent.length;
     final paddingY = math.max(1.5, (maxY - minY) * 0.25);
     final chartMinY = math.max(0.0, minY - paddingY);
     final chartMaxY = maxY + paddingY;
@@ -93,13 +100,14 @@ class MileageTrendCard extends StatelessWidget {
     ];
 
     final latest = recent.last;
+    final activeLine = lineColor ?? c.mileageGreen;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: c.surfaceCard,
-        borderRadius: BorderRadius.circular(18),
-        border: context.isDarkTheme ? null : Border.all(color: c.subtleBorder),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.subtleBorder, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,52 +121,65 @@ class MileageTrendCard extends StatelessWidget {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: c.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Last ${recent.length} full-tank cycles',
-                      style: TextStyle(fontSize: 12, color: c.textSecondary),
+                      'Last ${recent.length} cycles • AVG ${avgY.toStringAsFixed(1)} km/L',
+                      style: AppTextStyles.mono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: c.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: c.mileageGreen.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(20),
+                  color: activeLine.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: activeLine.withOpacity(0.35)),
                 ),
                 child: Text(
                   Formatters.mileage(latest.calculatedMileage),
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: AppTextStyles.mono(
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: c.mileageGreen,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: activeLine,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           SizedBox(
             height: chartHeight,
             child: LineChart(
               LineChartData(
                 minY: chartMinY,
                 maxY: chartMaxY,
+                extraLinesData: ExtraLinesData(
+                  horizontalLines: [
+                    HorizontalLine(
+                      y: avgY,
+                      color: c.textMuted.withOpacity(0.7),
+                      strokeWidth: 1,
+                      dashArray: [4, 4],
+                    ),
+                  ],
+                ),
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: false,
                   horizontalInterval: math.max(1.0, (chartMaxY - chartMinY) / 3),
                   getDrawingHorizontalLine: (_) => FlLine(
-                    color: c.subtleBorder.withOpacity(0.6),
+                    color: c.subtleBorder.withOpacity(0.7),
                     strokeWidth: 1,
-                    dashArray: [4, 4],
                   ),
                 ),
                 borderData: FlBorderData(show: false),
@@ -168,14 +189,14 @@ class MileageTrendCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 36,
+                      reservedSize: 34,
                       interval: math.max(1.0, (chartMaxY - chartMinY) / 3),
                       getTitlesWidget: (val, _) => Text(
                         val.toStringAsFixed(0),
-                        style: TextStyle(
+                        style: AppTextStyles.mono(
                           fontSize: 10,
+                          fontWeight: FontWeight.w500,
                           color: c.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -193,10 +214,10 @@ class MileageTrendCard extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
                             '#${recent[idx].runId}',
-                            style: TextStyle(
+                            style: AppTextStyles.mono(
                               fontSize: 10,
+                              fontWeight: FontWeight.w500,
                               color: c.textMuted,
-                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         );
@@ -212,10 +233,10 @@ class MileageTrendCard extends StatelessWidget {
                         final idx = spot.x.round().clamp(0, recent.length - 1);
                         final row = recent[idx];
                         return LineTooltipItem(
-                          'Entry #${row.runId}\n${row.calculatedMileage.toStringAsFixed(2)} km/l',
-                          TextStyle(
+                          '#${row.runId}\n${row.calculatedMileage.toStringAsFixed(2)} km/L',
+                          AppTextStyles.mono(
                             color: c.textPrimary,
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
                         );
@@ -227,18 +248,21 @@ class MileageTrendCard extends StatelessWidget {
                   LineChartBarData(
                     spots: spots,
                     isCurved: true,
-                    curveSmoothness: 0.28,
-                    color: c.mileageGreen,
-                    barWidth: 3,
+                    curveSmoothness: 0.25,
+                    color: activeLine,
+                    barWidth: 2.5,
                     isStrokeCapRound: true,
                     dotData: FlDotData(
                       show: true,
-                      getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
-                        radius: 3.5,
-                        color: c.mileageGreen,
-                        strokeWidth: 1.5,
-                        strokeColor: c.surfaceCard,
-                      ),
+                      getDotPainter: (spot, _, __, idx) {
+                        final isLast = idx == spots.length - 1;
+                        return FlDotCirclePainter(
+                          radius: isLast ? 4.5 : 2.5,
+                          color: activeLine,
+                          strokeWidth: isLast ? 2 : 1,
+                          strokeColor: c.surfaceCard,
+                        );
+                      },
                     ),
                     belowBarData: BarAreaData(
                       show: true,
@@ -246,8 +270,8 @@ class MileageTrendCard extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          c.mileageGreen.withOpacity(0.24),
-                          c.mileageGreen.withOpacity(0.0),
+                          activeLine.withOpacity(0.18),
+                          activeLine.withOpacity(0.0),
                         ],
                       ),
                     ),

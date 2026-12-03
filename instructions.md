@@ -1,23 +1,23 @@
-# Fuel Logger — Flutter Native Android App
+# Tadren (formerly Fuel Logger) — Flutter Native Android App
 ## Project Instructions, Roadmap & Test Reviews Log
 
 ---
 
 ## 1. Project Overview
 
-**Fuel Logger** is a 100% native **Flutter** application for Android (specifically optimized for high-refresh-rate displays like the **Samsung Galaxy S24 Ultra** at 120 Hz). It provides seamless vehicle fuel logging, comprehensive 16-column real-world telemetry calculations (exact cycle math matching the original Python engine), local caching, and instant cloud sync with **Supabase PostgreSQL**.
+**Tadren** is a 100% native **Flutter** application for Android (specifically optimized for high-refresh-rate displays like the **Samsung Galaxy S24 Ultra** at 120 Hz). It provides seamless vehicle fuel logging, comprehensive 16-column real-world telemetry calculations (exact cycle math matching the original Python engine), local caching, and instant cloud sync with **Supabase PostgreSQL**.
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Fuel Logger - 3.2.1 (27)` (`feat/v3-dev` branch; `main` frozen at `Version - 2.17.2 (Build 23)`)
-- **Design System**: Light Theme (`#F5F7FB`) + AMOLED Dark Theme (`#111318`) with `ThemeProvider` (`System` / `Light` / `Dark`) and `AppSemanticColors` `ThemeExtension`
+- **Current DEV Version**: `Tadren - 3.4.0 (29)` (`feat/v3-dev` branch; `main` stays isolated at `v2.17.3+24`)
+- **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
 - **Charts & Scheduling**: `fl_chart` (mileage trend charts), `flutter_local_notifications` + `timezone` (`inexactAllowWhileIdle`), `workmanager` (12h background announcement sync)
 - **Local Persistence**: `shared_preferences` for vehicle preferences, customization, service log cache, notifications inbox, theme mode, and instant startup cache
 - **Flavors**:
-  - **Dev**: Package `com.fuellogger.app.dev`, App Name `"Fuel Logger (DEV)"`
-  - **Prod**: Package `com.fuellogger.app`, App Name `"Fuel Logger"`
+  - **Dev**: Package `com.fuellogger.app.dev`, App Name `"Tadren (DEV)"`
+  - **Prod**: Package `com.fuellogger.app`, App Name `"Tadren"`
 - **CI/CD Build Automation**: GitHub Actions (`.github/workflows/build_apk.yml`) building both flavor APKs on every push
 
 ---
@@ -446,6 +446,19 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
     - [x] **Animated `ModeToggleBar` & Form Upgrades (`P8.4`)**: Replaced stock `SegmentedButton` with shared sliding `ModeToggleBar` on `UploadView`, `CalculationsView`, and `LogsView`; replaced Fuel dropdown `'Add Custom Fuel Type...'` item with a side **Manage Fuel Types** modal button (Add / Recolor / Delete); removed Service `'Add Service Type...'` dropdown item and added optional `Service Name` field (`service_logs.service_name`).
     - [x] **Utilities 5-Card Hub (`P8.5`), Insurance (`F11`), Vehicle FC (`F12`) & Reports (`F13`)**: Expanded `UtilitiesView` to 5 hub cards; built `InsuranceView` (`VehicleInsurance`, `public.vehicle_insurances`, multi-policy CRUD + `<= 15d` reminders), `VehicleFcView` (optional `Valid From`, `Valid To`, clearable `1/2/5/15 Yr` chips + `<= 30d` reminders), and `ReportsView` + `ReportService` (moved Data Backup CSV tools + `This Month` / `Last Month` / `From – To` filtered `.csv` and `.pdf` export via pure-Dart `pdf`).
     - [x] **SQL Migration (`007`) & Verification**: Applied `supabase_migrations/007_v3_insurance_fc_service_name.sql` on DEV Supabase, updated `PRIVACY_POLICY.md`, bumped to `3.3.0+28`, verified `dart analyze lib test`, `flutter test`, and foreground DEV APK build (`app-dev-release.apk`).
+
+### Completed in Version 3.4.0 (Build 29 — DEV Branch `feat/v3-dev` Milestones 9 & 10):
+
+46. **Milestone 9 — Brand & Logo Rebrand (`Fuel Logger` -> `Tadren`) & Staged Sample 19A Assets (`3.4.0+29`)**:
+    - [x] **Promoted Staged Sample 19A Visual Pack**: Copied `assets/`, `android/app/src/main/res/` (`mipmap-anydpi-v26` adaptive icon layers & `launch_background.xml`), and `store_assets/` (`icon_512.png`, `feature_graphic_1024x500.png`, 1024 masters).
+    - [x] **Tadren Identity & Compatibility Invariants**: Updated labels (`"Tadren (DEV)"` / `"Tadren"`), version string (`"Tadren - 3.4.0 (29)"`), notifications, PDF reports (`ReportService`), User Guide, and `PRIVACY_POLICY.md` while keeping `com.fuellogger.app`/`.dev`, OAuth schemes (`fuellogger://`, `com.fuellogger.app://`, `com.fuellogger.app.dev://`), and DB/cache identifiers unchanged.
+
+47. **Milestone 10 — Handcrafted Cockpit UI/UX Overhaul & Minimalist 1A Onboarding (`3.4.0+29`)**:
+    - [x] **Cockpit Dark & Swiss Light Design System + Offline Fonts**: Configured Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) & Swiss Light (`#F4F4F0` / `#FFFFFF` / `1px #DCDCD8`) with `#E63946` / `#D62839` Racing Red, bundled `SpaceGrotesk` & `JetBrainsMono` `.ttf` fonts cleanly offline, and migrated all icons across screens/widgets to `phosphoricons_flutter`.
+    - [x] **Minimalist 1A Onboarding (`LoginView`)**: Track diagonal curve & subtle `TAD/REN` watermark backdrop canvas, Sample 19A mark + `"Every run leaves a mark."`, zero copy blurbs or version footer on welcome stage, cream Google & Email CTAs (Email Sign-In / Sign-Up / Forgot Password in bottom sheet), dark hairline `"Continue as Guest (Offline)"`, and crimson `"Create account"`.
+    - [x] **Core Cockpit Overhaul (`MainShell`, `HomeView`, `UploadView`, `LogsView`, `CalculationsView`, `UtilitiesView`, `SettingsView`)**: Modal sheet `+ Log` workflow on `MainShell` hosting one-handed `UploadView` with thumb-zone custom keypad + `System`/`Cockpit` keyboard toggle and collapsible `Optional:` drawer; borderless hero mileage + sparkline & 2x2 instrument grid on `HomeView`; `All | Fuel | Service` vertical timeline rail + `[PDF]` AppBar trigger on `LogsView`; divided hairline spec grids on `CalculationsView`; Matte primary card wallet gauge + 5-row Glovebox Bay on `UtilitiesView`; `Cockpit | Swiss Light | System` visual picker on `SettingsView`.
+    - [x] **DEV SQL & Verification (`3.4.0+29`)**: Applied `supabase_migrations/008_v3_tadren_app_config_3_4.sql` on DEV Supabase (`qjwuajdcyrdlnjplvtsr`), added `test/milestone9_10_test.dart`, verified `dart analyze lib test` (`No issues found!`) and `flutter test` (`+54: All tests passed!`), and built DEV release APK.
+
 
 
 

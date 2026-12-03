@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../models/vehicle.dart';
 import '../../providers/garage_provider.dart';
@@ -191,25 +192,25 @@ class _VehicleFcViewState extends State<VehicleFcView> {
           'Valid (${remDays ?? 0} days left)',
           'Valid until ${Formatters.shortDate(previewVehicle.fcValidTo!)}',
           c.mileageGreen,
-          Icons.assignment_turned_in_rounded,
+          PhosphorIconsRegular.checkCircle,
         ),
       FcStatus.expiringSoon => (
           remDays == 0 ? 'Expires Today' : 'Expiring Soon ($remDays days left)',
           'Fitness Certificate due on ${Formatters.shortDate(previewVehicle.fcValidTo!)}',
           c.costAmber,
-          Icons.warning_amber_rounded,
+          PhosphorIconsRegular.warningCircle,
         ),
       FcStatus.expired => (
           'Expired (${(remDays ?? 0).abs()} days ago)',
           'Expired on ${Formatters.shortDate(previewVehicle.fcValidTo!)} — renewal required.',
           c.accentPrimary,
-          Icons.gpp_bad_outlined,
+          PhosphorIconsRegular.warningCircle,
         ),
       FcStatus.notSet => (
           'Vehicle FC Not Set',
           'Set Valid To date to track Fitness Certificate renewal alerts.',
           c.textMuted,
-          Icons.assignment_turned_in_outlined,
+          PhosphorIconsRegular.checkCircle,
         ),
     };
 
@@ -313,13 +314,13 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                               labelText: 'Valid From (Optional)',
                               hintText: 'Select issue or start date',
                               prefixIcon: const Icon(
-                                Icons.calendar_today_outlined,
-                                size: 19,
+                                PhosphorIconsRegular.calendar,
+                                size: 18,
                               ),
                               suffixIcon: _validFromCtrl.text.isNotEmpty
                                   ? IconButton(
                                       tooltip: 'Clear Valid From',
-                                      icon: const Icon(Icons.clear, size: 18),
+                                      icon: const Icon(PhosphorIconsRegular.xCircle, size: 18),
                                       onPressed: () {
                                         setState(() => _validFromCtrl.clear());
                                       },
@@ -337,13 +338,13 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                               labelText: 'Valid To',
                               hintText: 'Select FC expiry date',
                               prefixIcon: const Icon(
-                                Icons.event_available_outlined,
-                                size: 19,
+                                PhosphorIconsRegular.calendar,
+                                size: 18,
                               ),
                               suffixIcon: _validToCtrl.text.isNotEmpty
                                   ? IconButton(
                                       tooltip: 'Clear Valid To',
-                                      icon: const Icon(Icons.clear, size: 18),
+                                      icon: const Icon(PhosphorIconsRegular.xCircle, size: 18),
                                       onPressed: () {
                                         setState(() => _validToCtrl.clear());
                                       },
@@ -402,7 +403,7 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                               child: OutlinedButton.icon(
                                 onPressed: _isSaving ? null : _renewFc,
                                 icon: Icon(
-                                  Icons.autorenew_rounded,
+                                  PhosphorIconsRegular.arrowsClockwise,
                                   size: 18,
                                   color: c.mileageGreen,
                                 ),
@@ -442,9 +443,9 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                                   onPressed: _isSaving ? null : () => _saveFc(),
                                   icon: Icon(
                                     _isSaving
-                                        ? Icons.hourglass_top
-                                        : Icons.check_rounded,
-                                    size: 18,
+                                        ? PhosphorIconsRegular.clock
+                                        : PhosphorIconsBold.check,
+                                    size: 17,
                                   ),
                                   label: Text(
                                     _isSaving

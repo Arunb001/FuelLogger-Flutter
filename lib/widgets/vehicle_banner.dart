@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../models/vehicle.dart';
 import '../providers/garage_provider.dart';
@@ -19,7 +20,7 @@ class VehicleBanner extends StatelessWidget {
     final iconKey = vehicle?.iconKey ?? 'bike';
 
     final gradientColors = AppTheme.vehicleGradients[colorKey] ?? AppTheme.vehicleGradients['red']!;
-    final iconData = AppTheme.vehicleIcons[iconKey] ?? Icons.two_wheeler;
+    final iconData = AppTheme.vehicleIcons[iconKey] ?? PhosphorIconsRegular.motorcycle;
     final latestOdo = garage.summary.latestOdometer;
     final subtitleText = latestOdo > 0
         ? '${Formatters.odometer(latestOdo)} • Tap to switch'
@@ -80,7 +81,7 @@ class VehicleBanner extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70, size: 22),
+                          const Icon(PhosphorIconsRegular.caretDown, color: Colors.white70, size: 18),
                         ],
                       ),
                       const SizedBox(height: 3),
@@ -97,7 +98,7 @@ class VehicleBanner extends StatelessWidget {
                 ),
                 if (onSettingsTap != null)
                   IconButton(
-                    icon: const Icon(Icons.tune_rounded, color: Colors.white70),
+                    icon: const Icon(PhosphorIconsRegular.slidersHorizontal, color: Colors.white70),
                     tooltip: 'Vehicle Settings',
                     onPressed: onSettingsTap,
                   ),
@@ -119,7 +120,7 @@ class VehicleBanner extends StatelessWidget {
           backgroundColor: c.surfaceCard,
           title: Row(
             children: [
-              Icon(Icons.add_circle_outline, color: c.mileageGreen, size: 22),
+              Icon(PhosphorIconsRegular.plusCircle, color: c.mileageGreen, size: 22),
               const SizedBox(width: 8),
               Text('Add New Vehicle', style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary)),
             ],
@@ -131,7 +132,7 @@ class VehicleBanner extends StatelessWidget {
             decoration: const InputDecoration(
               labelText: 'Vehicle Name',
               hintText: 'e.g. Honda City',
-              prefixIcon: Icon(Icons.directions_car, size: 18),
+              prefixIcon: Icon(PhosphorIconsRegular.car, size: 18),
             ),
           ),
           actions: [
@@ -179,13 +180,13 @@ class VehicleBanner extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.garage_outlined, color: c.accentPrimary, size: 22),
+                  Icon(PhosphorIconsRegular.car, color: c.accentPrimary, size: 22),
                   const SizedBox(width: 10),
                   Text('Your Garage', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary)),
                 ],
               ),
               IconButton(
-                icon: Icon(Icons.add_circle, color: c.mileageGreen, size: 24),
+                icon: Icon(PhosphorIconsRegular.plusCircle, color: c.mileageGreen, size: 22),
                 tooltip: 'Add Vehicle',
                 onPressed: () {
                   Navigator.pop(ctx);
@@ -203,7 +204,7 @@ class VehicleBanner extends StatelessWidget {
                   ...vehicles.map((v) {
                     final isSelected = v.id == garage.activeVehicle?.id ||
                         (v.id.isEmpty && v.name == garage.activeVehicleName);
-                    final vIcon = AppTheme.vehicleIcons[v.iconKey] ?? Icons.two_wheeler;
+                    final vIcon = AppTheme.vehicleIcons[v.iconKey] ?? PhosphorIconsRegular.motorcycle;
                     final vColor = AppTheme.vehiclePrimaryColors[v.colorKey] ?? c.accentPrimary;
 
                     return Container(
@@ -225,7 +226,7 @@ class VehicleBanner extends StatelessWidget {
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           ),
                         ),
-                        trailing: isSelected ? Icon(Icons.check_circle, color: vColor, size: 20) : null,
+                        trailing: isSelected ? Icon(PhosphorIconsRegular.checkCircle, color: vColor, size: 20) : null,
                         onTap: () {
                           garage.switchVehicle(v);
                           Navigator.pop(ctx);
@@ -239,7 +240,7 @@ class VehicleBanner extends StatelessWidget {
                       Navigator.pop(ctx);
                       _showAddVehicleDialog(context, garage);
                     },
-                    icon: Icon(Icons.add_rounded, size: 18, color: c.mileageGreen),
+                    icon: Icon(PhosphorIconsRegular.plus, size: 17, color: c.mileageGreen),
                     label: Text(
                       'Add New Vehicle',
                       style: TextStyle(color: c.mileageGreen, fontWeight: FontWeight.bold),

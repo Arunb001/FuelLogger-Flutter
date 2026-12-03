@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../models/fuel_card.dart';
 import '../../models/vehicle.dart';
 import '../../models/vehicle_insurance.dart';
 import '../../providers/garage_provider.dart';
@@ -12,8 +14,8 @@ import 'pollution_certificate_view.dart';
 import 'reports_view.dart';
 import 'vehicle_fc_view.dart';
 
-/// Utilities 5-option hub linking to [FuelCardsView], [PollutionCertificateView],
-/// [InsuranceView], [VehicleFcView], and [ReportsView] (P8.5).
+/// Utilities Cockpit Glovebox Bay hub linking to [FuelCardsView],
+/// [PollutionCertificateView], [InsuranceView], [VehicleFcView], and [ReportsView].
 class UtilitiesView extends StatelessWidget {
   const UtilitiesView({super.key});
 
@@ -41,7 +43,8 @@ class UtilitiesView extends StatelessWidget {
           '${cards.length} ${cards.length == 1 ? 'card' : 'cards'} • ${primaryCard.cardName} $remStr left';
       cardsBadgeColor = primaryCard.balanceStatus.color(c);
     } else {
-      cardsStatus = '${cards.length} ${cards.length == 1 ? 'card' : 'cards'} • No primary set';
+      cardsStatus =
+          '${cards.length} ${cards.length == 1 ? 'card' : 'cards'} • No primary set';
       cardsBadgeColor = c.distanceBlue;
     }
 
@@ -89,10 +92,6 @@ class UtilitiesView extends StatelessWidget {
         ? '$vLabel: Ready for CSV / PDF'
         : '$vLabel: $totalLogs records • CSV / PDF';
 
-    final fuelCardAccent = context.isDarkTheme
-        ? const Color(0xFFAB47BC)
-        : const Color(0xFF8E24AA);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Utilities'),
@@ -103,7 +102,7 @@ class UtilitiesView extends StatelessWidget {
         backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -111,92 +110,144 @@ class UtilitiesView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _UtilityHubCard(
-                    icon: Icons.credit_card_rounded,
-                    iconColor: fuelCardAccent,
-                    title: 'Fuel Cards',
-                    subtitle: 'Manage monthly card limits & auto-resets',
-                    badgeText: cardsStatus,
-                    badgeColor: cardsBadgeColor,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const FuelCardsView()),
-                      );
-                    },
+                  Text(
+                    'GLOVEBOX BAY',
+                    style: AppTextStyles.sectionHeader(c),
                   ),
-                  const SizedBox(height: 12),
-                  _UtilityHubCard(
-                    icon: Icons.verified_user_outlined,
-                    iconColor: pucStatus == PucStatus.notSet
-                        ? c.distanceBlue
-                        : pucColor,
-                    title: 'Pollution Certificate',
-                    subtitle: 'Track vehicle PUC expiry & renewal cycle',
-                    badgeText: pucStatusText,
-                    badgeColor: pucColor,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const PollutionCertificateView(),
-                        ),
-                      );
-                    },
+                  const SizedBox(height: 10),
+
+                  // Matte-carbon Primary Fuel Card Gauge Strip
+                  if (primaryCard != null) ...[
+                    _MatteFuelCardGauge(
+                      card: primaryCard,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const FuelCardsView(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
+                  // 5-Row Hairline Divided Glovebox List
+                  Container(
+                    decoration: BoxDecoration(
+                      color: c.surfaceCard,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.subtleBorder, width: 1),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Column(
+                        children: [
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.creditCard,
+                            iconColor: primaryCard != null
+                                ? primaryCard.balanceStatus.color(c)
+                                : c.accentPrimary,
+                            title: 'Fuel Cards',
+                            subtitle: 'Manage monthly limits & auto-resets',
+                            badgeText: cardsStatus,
+                            badgeColor: cardsBadgeColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const FuelCardsView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.certificate,
+                            iconColor: pucStatus == PucStatus.notSet
+                                ? c.distanceBlue
+                                : pucColor,
+                            title: 'Pollution Certificate',
+                            subtitle: 'Track vehicle PUC expiry & renewal cycle',
+                            badgeText: pucStatusText,
+                            badgeColor: pucColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      const PollutionCertificateView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.shieldCheck,
+                            iconColor:
+                                policies.isEmpty ? c.distanceBlue : insColor,
+                            title: 'Insurance',
+                            subtitle: 'Manage motor policies & renewal deadlines',
+                            badgeText: insStatusText,
+                            badgeColor: insColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const InsuranceView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.checkCircle,
+                            iconColor: fcStatus == FcStatus.notSet
+                                ? c.costAmber
+                                : fcColor,
+                            title: 'Vehicle FC',
+                            subtitle:
+                                'Track Fitness Certificate validity & renewals',
+                            badgeText: fcStatusText,
+                            badgeColor: fcColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const VehicleFcView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.filePdf,
+                            iconColor: c.mileageGreen,
+                            title: 'Reports',
+                            subtitle:
+                                'CSV backups & monthly Fuel / Service PDF reports',
+                            badgeText: reportsBadge,
+                            badgeColor:
+                                totalLogs == 0 ? c.textMuted : c.mileageGreen,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const ReportsView(),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  _UtilityHubCard(
-                    icon: Icons.shield_outlined,
-                    iconColor: policies.isEmpty ? c.distanceBlue : insColor,
-                    title: 'Insurance',
-                    subtitle: 'Manage motor policies & renewal deadlines',
-                    badgeText: insStatusText,
-                    badgeColor: insColor,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const InsuranceView()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _UtilityHubCard(
-                    icon: Icons.assignment_turned_in_outlined,
-                    iconColor: fcStatus == FcStatus.notSet
-                        ? c.costAmber
-                        : fcColor,
-                    title: 'Vehicle FC',
-                    subtitle: 'Track Fitness Certificate validity & renewals',
-                    badgeText: fcStatusText,
-                    badgeColor: fcColor,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const VehicleFcView()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _UtilityHubCard(
-                    icon: Icons.assessment_outlined,
-                    iconColor: c.mileageGreen,
-                    title: 'Reports',
-                    subtitle: 'CSV backups & monthly Fuel / Service PDF reports',
-                    badgeText: reportsBadge,
-                    badgeColor: totalLogs == 0 ? c.textMuted : c.mileageGreen,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ReportsView()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -228,9 +279,7 @@ class UtilitiesView extends StatelessWidget {
     if (soon.isNotEmpty) {
       final d = soon.first.remainingDays() ?? 0;
       return (
-        d == 0
-            ? '$vLabel: Expires today'
-            : '$vLabel: Expiring in ${d}d',
+        d == 0 ? '$vLabel: Expires today' : '$vLabel: Expiring in ${d}d',
         c.costAmber,
       );
     }
@@ -245,7 +294,135 @@ class UtilitiesView extends StatelessWidget {
   }
 }
 
-class _UtilityHubCard extends StatelessWidget {
+class _MatteFuelCardGauge extends StatelessWidget {
+  final FuelCard card;
+  final VoidCallback onTap;
+
+  const _MatteFuelCardGauge({
+    required this.card,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final statusColor = card.balanceStatus.color(c);
+    final remText = card.cardLimit > 0 && card.remaining <= 0
+        ? '₹0'
+        : Formatters.currency(
+            card.remaining,
+            decimals: card.remaining % 1 != 0,
+          );
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1D1D22), Color(0xFF111114)],
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: statusColor.withOpacity(0.45),
+              width: 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    PhosphorIconsRegular.creditCard,
+                    size: 16,
+                    color: Color(0xFF9A9AA0),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      card.cardName.toUpperCase(),
+                      style: AppTextStyles.mono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.1,
+                        color: const Color(0xFFF4F4F2),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      'PRIMARY',
+                      style: AppTextStyles.mono(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: statusColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    remText,
+                    style: AppTextStyles.mono(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'left of ${Formatters.currency(card.cardLimit)} • resets ${card.resetDayOrdinal}',
+                      style: AppTextStyles.mono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF9A9AA0),
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: card.remainingPercent,
+                  minHeight: 3,
+                  backgroundColor: const Color(0xFF2B2B31),
+                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GloveboxRow extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String title;
@@ -254,7 +431,7 @@ class _UtilityHubCard extends StatelessWidget {
   final Color badgeColor;
   final VoidCallback onTap;
 
-  const _UtilityHubCard({
+  const _GloveboxRow({
     required this.icon,
     required this.iconColor,
     required this.title,
@@ -267,72 +444,76 @@ class _UtilityHubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-
-    return Card(
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(icon, color: iconColor, size: 23),
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: c.surfaceElevated,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.subtleBorder, width: 1),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: c.textPrimary,
-                      ),
+              child: Icon(icon, color: iconColor, size: 19),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 12.5, color: c.textSecondary),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        badgeText,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(fontSize: 12, color: c.textSecondary),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
                           color: badgeColor,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                          shape: BoxShape.circle,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          badgeText,
+                          style: AppTextStyles.mono(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: badgeColor,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right_rounded, color: c.textMuted, size: 22),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              PhosphorIconsRegular.caretRight,
+              color: c.textMuted,
+              size: 16,
+            ),
+          ],
         ),
       ),
     );

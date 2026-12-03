@@ -190,12 +190,12 @@ void main() {
       final garage = GarageProvider();
       await tester.pumpWidget(_wrapWithProviders(garage: garage, child: const HomeView()));
 
-      expect(find.text('Fuel Card Limit'), findsOneWidget);
+      expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
       expect(find.text('₹3,000'), findsOneWidget);
-      expect(find.text('Service Due'), findsOneWidget);
-      expect(find.text('Latest Service'), findsOneWidget);
+      expect(find.text('SERVICE DUE'), findsOneWidget);
+      expect(find.text('LATEST SERVICE'), findsOneWidget);
       expect(find.text('Oil Change'), findsOneWidget);
-      expect(find.text('TVS Service'), findsOneWidget);
+      expect(find.textContaining('TVS Service'), findsOneWidget);
     });
 
     testWidgets('MainShell bottom bar has Home, Insights, Log, Logs, Utilities in order',

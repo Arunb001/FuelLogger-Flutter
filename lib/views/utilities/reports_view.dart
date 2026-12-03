@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/report_service.dart';
@@ -232,8 +233,8 @@ class _ReportsViewState extends State<ReportsView> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.import_export_rounded,
-                                color: c.distanceBlue, size: 22),
+                            Icon(PhosphorIconsRegular.export,
+                                color: c.distanceBlue, size: 21),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -263,8 +264,8 @@ class _ReportsViewState extends State<ReportsView> {
                             ElevatedButton.icon(
                               onPressed: () => CsvImportSheet.show(context),
                               icon: const Icon(
-                                Icons.file_upload_outlined,
-                                size: 18,
+                                PhosphorIconsRegular.uploadSimple,
+                                size: 17,
                                 color: Colors.white,
                               ),
                               label: const Text(
@@ -286,8 +287,8 @@ class _ReportsViewState extends State<ReportsView> {
                             OutlinedButton.icon(
                               onPressed: () => _downloadFullBackupCsv(garage),
                               icon: Icon(
-                                Icons.download_rounded,
-                                size: 18,
+                                PhosphorIconsRegular.download,
+                                size: 17,
                                 color: c.mileageGreen,
                               ),
                               label: Text(
@@ -323,8 +324,8 @@ class _ReportsViewState extends State<ReportsView> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.assessment_outlined,
-                                color: c.accentPrimary, size: 22),
+                            Icon(PhosphorIconsRegular.filePdf,
+                                color: c.accentPrimary, size: 21),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -385,7 +386,7 @@ class _ReportsViewState extends State<ReportsView> {
                                   onPressed: () =>
                                       _pickCustomDate(isStart: true),
                                   icon: const Icon(
-                                    Icons.calendar_today_outlined,
+                                    PhosphorIconsRegular.calendar,
                                     size: 16,
                                   ),
                                   label: Text(
@@ -400,7 +401,7 @@ class _ReportsViewState extends State<ReportsView> {
                                   onPressed: () =>
                                       _pickCustomDate(isStart: false),
                                   icon: const Icon(
-                                    Icons.event_available_outlined,
+                                    PhosphorIconsRegular.calendar,
                                     size: 16,
                                   ),
                                   label: Text(
@@ -465,7 +466,7 @@ class _ReportsViewState extends State<ReportsView> {
                           children: [
                             Expanded(
                               child: _FormatChipCard(
-                                icon: Icons.picture_as_pdf_rounded,
+                                icon: PhosphorIconsRegular.filePdf,
                                 label: 'PDF Report (.pdf)',
                                 selected: _format == ReportFormat.pdf,
                                 accent: c.accentPrimary,
@@ -476,7 +477,7 @@ class _ReportsViewState extends State<ReportsView> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: _FormatChipCard(
-                                icon: Icons.table_chart_outlined,
+                                icon: PhosphorIconsRegular.fileCsv,
                                 label: 'CSV Sheet (.csv)',
                                 selected: _format == ReportFormat.csv,
                                 accent: c.mileageGreen,
@@ -499,7 +500,7 @@ class _ReportsViewState extends State<ReportsView> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.date_range_rounded,
+                              Icon(PhosphorIconsRegular.calendar,
                                   size: 16, color: c.distanceBlue),
                               const SizedBox(width: 8),
                               Expanded(
@@ -531,9 +532,9 @@ class _ReportsViewState extends State<ReportsView> {
                                   ),
                           icon: Icon(
                             _isGenerating
-                                ? Icons.hourglass_top
-                                : Icons.download_for_offline_rounded,
-                            size: 19,
+                                ? PhosphorIconsRegular.clock
+                                : PhosphorIconsRegular.download,
+                            size: 18,
                           ),
                           label: Text(
                             _isGenerating

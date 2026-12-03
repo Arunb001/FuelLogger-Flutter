@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/csv_service.dart';
@@ -170,7 +171,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
                   color: c.accentPrimary.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.file_upload_outlined, color: c.accentPrimary, size: 24),
+                child: Icon(PhosphorIconsRegular.uploadSimple, color: c.accentPrimary, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -194,7 +195,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: Icon(Icons.close, color: c.textSecondary),
+                icon: Icon(PhosphorIconsRegular.xCircle, color: c.textSecondary),
               ),
             ],
           ),
@@ -205,7 +206,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: _isLoading ? null : _pickFile,
-                  icon: const Icon(Icons.upload_file, size: 18, color: Colors.white),
+                  icon: const Icon(PhosphorIconsRegular.fileCsv, size: 18, color: Colors.white),
                   label: const Text(
                     'Upload .csv',
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -222,7 +223,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _downloadSampleCsv,
-                  icon: Icon(Icons.download, size: 18, color: c.distanceBlue),
+                  icon: Icon(PhosphorIconsRegular.download, size: 18, color: c.distanceBlue),
                   label: Text(
                     'Sample .csv',
                     style: TextStyle(color: c.distanceBlue, fontWeight: FontWeight.bold),
@@ -249,7 +250,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.check_circle, color: c.mileageGreen, size: 20),
+                  Icon(PhosphorIconsRegular.checkCircle, color: c.mileageGreen, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

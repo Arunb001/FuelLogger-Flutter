@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../models/vehicle.dart';
 import '../providers/garage_provider.dart';
@@ -7,7 +8,7 @@ import '../theme/app_theme.dart';
 import 'custom_snackbar.dart';
 
 /// Shared top-left AppBar title displaying `[title] • [Active Vehicle ▾]`
-/// with an inline switcher modal across all vehicle-dependent pages (P8.1).
+/// with an inline Cockpit vehicle switcher sheet across all vehicle-dependent pages.
 class VehicleAppBarTitle extends StatelessWidget {
   final String title;
   final ValueChanged<Vehicle>? onSwitched;
@@ -30,25 +31,30 @@ class VehicleAppBarTitle extends StatelessWidget {
     }
 
     final vColor = AppTheme.vehiclePrimaryColors[active.colorKey] ?? c.accentPrimary;
-    final vIcon = AppTheme.vehicleIcons[active.iconKey] ?? Icons.directions_car_rounded;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: c.textPrimary,
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: AppTextStyles.displayFontFamily,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: c.textPrimary,
+              letterSpacing: -0.25,
+            ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 7),
           child: Text(
             '•',
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w700,
               color: c.textMuted,
             ),
@@ -56,27 +62,35 @@ class VehicleAppBarTitle extends StatelessWidget {
         ),
         Flexible(
           child: Material(
-            color: c.surfaceElevated,
-            borderRadius: BorderRadius.circular(20),
+            color: c.surfaceCard,
+            borderRadius: BorderRadius.circular(18),
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => _showVehiclePicker(context, garage, vehicles, active),
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => showVehiclePickerSheet(
+                context,
+                garage: garage,
+                vehicles: vehicles,
+                active: active,
+                onSwitched: onSwitched,
+              ),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 34, maxWidth: 185),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                constraints: const BoxConstraints(minHeight: 30, maxWidth: 165),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: context.isDarkTheme
-                        ? vColor.withOpacity(0.28)
-                        : c.subtleBorder,
-                    width: 0.9,
-                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: c.subtleBorder, width: 1),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(vIcon, size: 15, color: vColor),
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: vColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
@@ -85,15 +99,15 @@ class VehicleAppBarTitle extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: c.textPrimary,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: 3),
                     Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
+                      PhosphorIconsRegular.caretDown,
+                      size: 13,
                       color: c.textSecondary,
                     ),
                   ],
@@ -106,12 +120,13 @@ class VehicleAppBarTitle extends StatelessWidget {
     );
   }
 
-  Future<void> _showVehiclePicker(
-    BuildContext context,
-    GarageProvider garage,
-    List<Vehicle> vehicles,
-    Vehicle active,
-  ) async {
+  static Future<void> showVehiclePickerSheet(
+    BuildContext context, {
+    required GarageProvider garage,
+    required List<Vehicle> vehicles,
+    required Vehicle active,
+    ValueChanged<Vehicle>? onSwitched,
+  }) async {
     HapticFeedback.selectionClick();
     final c = context.appColors;
 
@@ -119,7 +134,7 @@ class VehicleAppBarTitle extends StatelessWidget {
       context: context,
       backgroundColor: c.surfaceCard,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetCtx) {
         return SafeArea(
@@ -147,7 +162,7 @@ class VehicleAppBarTitle extends StatelessWidget {
                         'Select Active Vehicle',
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: c.textPrimary,
                         ),
                       ),
@@ -155,9 +170,9 @@ class VehicleAppBarTitle extends StatelessWidget {
                     TextButton.icon(
                       onPressed: () {
                         Navigator.pop(sheetCtx);
-                        _showQuickAddDialog(context, garage);
+                        _showQuickAddDialog(context, garage, onSwitched: onSwitched);
                       },
-                      icon: const Icon(Icons.add_rounded, size: 18),
+                      icon: const Icon(PhosphorIconsRegular.plus, size: 16),
                       label: const Text('Add Vehicle'),
                     ),
                   ],
@@ -171,18 +186,18 @@ class VehicleAppBarTitle extends StatelessWidget {
                     itemBuilder: (_, idx) {
                       final v = vehicles[idx];
                       final isSelected = v.id == active.id;
-                      final color = AppTheme.vehiclePrimaryColors[v.colorKey] ??
-                          c.accentPrimary;
+                      final color =
+                          AppTheme.vehiclePrimaryColors[v.colorKey] ?? c.accentPrimary;
                       final icon = AppTheme.vehicleIcons[v.iconKey] ??
-                          Icons.directions_car_rounded;
+                          PhosphorIconsRegular.car;
 
                       return Material(
                         color: isSelected
-                            ? color.withOpacity(0.12)
+                            ? color.withOpacity(0.10)
                             : c.surfaceElevated,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                           onTap: () async {
                             HapticFeedback.selectionClick();
                             Navigator.pop(sheetCtx);
@@ -197,24 +212,24 @@ class VehicleAppBarTitle extends StatelessWidget {
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected
-                                    ? color.withOpacity(0.55)
+                                    ? color.withOpacity(0.65)
                                     : c.subtleBorder,
-                                width: isSelected ? 1.3 : 0.8,
+                                width: isSelected ? 1.2 : 1.0,
                               ),
                             ),
                             child: Row(
                               children: [
                                 Container(
-                                  width: 36,
-                                  height: 36,
+                                  width: 34,
+                                  height: 34,
                                   decoration: BoxDecoration(
-                                    color: color.withOpacity(0.16),
-                                    borderRadius: BorderRadius.circular(10),
+                                    color: color.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(9),
                                   ),
-                                  child: Icon(icon, size: 19, color: color),
+                                  child: Icon(icon, size: 18, color: color),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -225,7 +240,7 @@ class VehicleAppBarTitle extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: isSelected
-                                          ? FontWeight.w800
+                                          ? FontWeight.w700
                                           : FontWeight.w600,
                                       color: c.textPrimary,
                                     ),
@@ -233,9 +248,9 @@ class VehicleAppBarTitle extends StatelessWidget {
                                 ),
                                 if (isSelected)
                                   Icon(
-                                    Icons.check_circle_rounded,
+                                    PhosphorIconsRegular.checkCircle,
                                     color: color,
-                                    size: 20,
+                                    size: 19,
                                   ),
                               ],
                             ),
@@ -253,20 +268,20 @@ class VehicleAppBarTitle extends StatelessWidget {
     );
   }
 
-  Future<void> _showQuickAddDialog(
+  static Future<void> _showQuickAddDialog(
     BuildContext context,
-    GarageProvider garage,
-  ) async {
+    GarageProvider garage, {
+    ValueChanged<Vehicle>? onSwitched,
+  }) async {
     final c = context.appColors;
     final ctrl = TextEditingController();
     final createdName = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: c.surfaceCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           'Add Vehicle',
-          style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
+          style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary),
         ),
         content: TextField(
           controller: ctrl,

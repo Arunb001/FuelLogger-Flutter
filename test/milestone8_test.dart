@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.3.0 (28)', () {
-      expect(AppVersion.appVersion, '3.3.0');
-      expect(AppVersion.buildNumber, 28);
-      expect(AppVersion.display, 'Fuel Logger - 3.3.0 (28)');
+    test('AppVersion targets 3.4.0 (29)', () {
+      expect(AppVersion.appVersion, '3.4.0');
+      expect(AppVersion.buildNumber, 29);
+      expect(AppVersion.display, 'Tadren - 3.4.0 (29)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {
@@ -298,7 +298,7 @@ void main() {
       // 1st system back from Insights jumps back to Home
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Fuel Card Limit'), findsOneWidget);
+      expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
       expect(find.text('Press back again to exit'), findsNothing);
 
       // Next system back on Home surfaces 2-tap exit prompt instead of immediate close
@@ -368,7 +368,7 @@ void main() {
       expect(find.text('500 km | 5 days'), findsOneWidget);
       expect(find.textContaining('Due at'), findsNothing);
       expect(find.text('Brake Overhaul'), findsOneWidget);
-      expect(find.text('See all'), findsNWidgets(2));
+      expect(find.text('See all'), findsOneWidget);
     });
 
     testWidgets('P8.3 & P8.4 Settings omits subtitle/moved cards and UploadView uses ModeToggleBar + Manage Fuel Types',
@@ -381,15 +381,15 @@ void main() {
       await tester.pumpWidget(_wrapM8(garage: garage, child: const SettingsView()));
       expect(find.textContaining('follow your phone system theme'), findsNothing);
       expect(find.text('System'), findsOneWidget);
-      expect(find.text('Light'), findsOneWidget);
-      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('Swiss Light'), findsOneWidget);
+      expect(find.text('Cockpit'), findsOneWidget);
       expect(find.text('Inbox'), findsNothing);
 
       await tester.pumpWidget(_wrapM8(garage: garage, child: const UploadView()));
       expect(find.byType(ModeToggleBar), findsOneWidget);
-      expect(find.byTooltip('Manage fuel types'), findsOneWidget);
+      expect(find.byTooltip('Manage Fuel Types'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Manage fuel types'));
+      await tester.tap(find.byTooltip('Manage Fuel Types'));
       await tester.pumpAndSettle();
       expect(find.text('Manage Fuel Types'), findsOneWidget);
     });

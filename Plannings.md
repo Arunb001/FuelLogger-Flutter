@@ -1,6 +1,6 @@
-# Fuel Logger — Master Product & Engineering Plannings
+# Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–8 Built on `feat/v3-dev` (`3.3.0+28` • DEV SQL `001`–`007` Verified • Pending Real-Device QA)  
+> **Status:** Milestones 1–10 Built on `feat/v3-dev` (`Tadren 3.4.0+29` • DEV SQL `001`–`008` Verified • Tested DEV APK) | Track A PROD stays isolated on `main` (`v2.17.3+24`) until cutover gates pass.  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
 > **Current Production Baseline:** `Version - 2.17.3 (Build 24)` (`main` commit `ca08f25`, tag `v2.17.3-build24`)  
 > **Play Store Closed Testing Window:** Started `2026-11-24` (21 opted-in testers) • Target Production Apply Date: `~2026-12-08`  
@@ -36,7 +36,7 @@
      - DEV connects strictly to DEV Supabase (`https://qjwuajdcyrdlnjplvtsr.supabase.co`, package `com.fuellogger.app.dev`, name `"Fuel Logger (DEV)"`).
      - **NEVER** build PROD (`--flavor prod`, `com.fuellogger.app`, `https://hjprefmnofrqyjocihto.supabase.co`) or compile `.aab` bundles from `feat/v3-dev` unless explicitly told *"proceed with production"*.
 3. **Always Maintain SemVer + Build Number (`Fuel Logger - #.#.# (#)`):**
-   - Every code iteration, bugfix, or feature build **MUST** increment and synchronize [`lib/config/version.dart`](lib/config/version.dart) (`appVersion`, `buildNumber`) and [`pubspec.yaml`](pubspec.yaml) (`version: X.Y.Z+N`) before building or pushing (respecting the Track A vs. Track B `versionCode` guard in Rule #2). UI footer strings use `AppVersion.display` formatted as `"Fuel Logger - #.#.# (#)"` (updated from `"Version - #.#.# (Build #)"` in M7).
+   - Every code iteration, bugfix, or feature build **MUST** increment and synchronize [`lib/config/version.dart`](lib/config/version.dart) (`appVersion`, `buildNumber`) and [`pubspec.yaml`](pubspec.yaml) (`version: X.Y.Z+N`) before building or pushing (respecting the Track A vs. Track B `versionCode` guard in Rule #2). UI footer strings use `AppVersion.display` formatted as `"Fuel Logger - #.#.# (#)"` (updated from `"Version - #.#.# (Build #)"` in M7; once post-publish **Milestone 9 / Change #1** is executed, this updates to `"Tadren - #.#.# (#)"` and `"Tadren (DEV)"` / `"Tadren"` while preserving `com.fuellogger.app.dev` / `com.fuellogger.app`).
 4. **Test Everything First $\rightarrow$ Synchronous Foreground Build $\rightarrow$ GitHub Push:**
    - **Step A (Verify First):** Run `dart analyze lib`, unit tests (`flutter test`), and check all affected flows (Light/Dark/System themes, offline cache, Supabase sync) **before** starting an APK build.
    - **Step B (Foreground Build Monitoring):** Never leave an APK/AAB build running unmonitored in the background. Wait and check build progress until compilation completes and confirm success before finishing your turn.
@@ -352,7 +352,7 @@ Because [`.gitignore`](.gitignore) excludes `*.jks`, `*.keystore`, `key.properti
 
 ---
 
-## 6. Future Paid Application Strategy (`Fuel Logger Pro`) & Separate Chat Workflow
+## 6. Future Paid Application Strategy (`Tadren Pro`, formerly `Fuel Logger Pro`) & Separate Chat Workflow
 
 ### 6.1 Architectural Strategy: ONE App + Play Billing IAP (`feat/pro-billing`) + Separate Chat
 - **Why ONE Play Store App (`com.fuellogger.app`) instead of a separate paid APK (`com.fuellogger.app.pro`):**
@@ -362,10 +362,10 @@ Because [`.gitignore`](.gitignore) excludes `*.jks`, `*.keystore`, `key.properti
 - **How Separate Chat Maintenance Works Cleanly:**
   1. **Shared Contract:** Both the **Free Core Chat** and the future **Paid/Pro Chat** read this `Plannings.md`.
   2. **Branch Isolation:** Free updates build on `feat/v3-dev` $\rightarrow$ `main`; Paid/Pro work runs in a **separate Paid Chat** on branch **`feat/pro-billing`** (using `in_app_purchase`, `user_entitlements` table in Supabase, and Play Console Billing).
-  3. **Pricing Direction:** One-time Lifetime **Fuel Logger Pro** unlock (e.g., ₹199–₹349 / \$3.99–\$4.99) and/or optional low annual plan for cloud-storage features — **ZERO ads**.
+  3. **Pricing Direction:** One-time Lifetime **Tadren Pro** unlock (e.g., ₹199–₹349 / \$3.99–\$4.99) and/or optional low annual plan for cloud-storage features — **ZERO ads**.
 
 ### 6.2 Free vs. Paid Feature Separation Matrix *(Everything Core Free First — Updated 2026-11-30)*
-| Feature Area | **FREE** *(Build Everything Free First in DEV)* | **FUTURE PAID — `Fuel Logger Pro`** *(Separate Paid Chat Later)* |
+| Feature Area | **FREE** *(Build Everything Free First in DEV)* | **FUTURE PAID — `Tadren Pro`** *(Separate Paid Chat Later)* |
 | :--- | :--- | :--- |
 | **Vehicles** | **Unlimited Vehicles** (Free for all users) | Family/Fleet Shared Garage |
 | **Fuel & EV Logging** | Unlimited logs, Station & Remarks, Manage Logs Popup, Manage Fuel Types on Upload, CSV Import/Export | **Receipt / Bill Photo Attachments + OCR Auto-Fill** *(covers Storage/AI costs)* |
@@ -391,10 +391,13 @@ flowchart LR
     M5 --> M6["Milestone 6 (DEV)<br/>v3.1.0+25: Nav + Fuel Cards"]
     M6 --> M7["Milestone 7 (DEV)<br/>v3.2.1+27: UI Polish +<br/>Service Types + PUC Page"]
     M7 --> M8["Milestone 8 (DEV)<br/>v3.3.0+28: UX Upgrade, Back Guard,<br/>Insurance, Vehicle FC & Reports"]
-    M8 --> QAGate["Gate 2: All DEV Features<br/>Developed & Tested"]
-    PlayDec8["Gate 1 (~Dec 8, 2026):<br/>Google Approves Production"] --> ProdV3["Prod v3.x.0 Release<br/>(Only After Both Gates + User OK)"]
+    M8 --> M9["Milestone 9 (DEV • Post-Publish)<br/>Change #1: Tadren Rebrand & Sample 19A"]
+    M9 --> M10["Milestone 10 (DEV • Post-Publish)<br/>Change #2: Cockpit UI/UX & Onboarding"]
+    M10 --> QAGate["Gate 2: All DEV Features<br/>Developed & Tested"]
+    PlayDec8["Gate 1 (~Dec 8, 2026):<br/>Google Approves Production"] --> M9
+    PlayDec8 --> ProdV3["Prod v3.x.0 Release<br/>(Only After Both Gates + User OK)"]
     QAGate --> ProdV3
-    ProdV3 --> PaidChat["Separate Paid Chat<br/>Play Billing + Fuel Logger Pro"]
+    ProdV3 --> PaidChat["Separate Paid Chat<br/>Play Billing + Tadren Pro"]
 ```
 
 ### Ordered Development Milestones (DEV Only)
@@ -451,7 +454,131 @@ flowchart LR
    - [x] **SQL:** Created `supabase_migrations/007_v3_insurance_fc_service_name.sql` (`service_logs.service_name`, `vehicles.fc_valid_from/fc_valid_to/fc_renewal_months`, `public.vehicle_insurances` table + RLS/GRANTs + `app_config` `3.3.0+28`) and verified on DEV Supabase.
    - [x] **QA:** Bumped version to `3.3.0+28` (`version.dart` + `pubspec.yaml`), updated `instructions.md` & `PRIVACY_POLICY.md`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`test/milestone8_test.dart` + full suite), foreground DEV APK build (`--flavor dev`), and push to `origin/feat/v3-dev`.
    - **Full Specification:** See [`milestone8_review_plan.md`](../../../.gemini/antigravity/brain/2a38ddad-6bda-483c-8101-61aa3489783a/milestone8_review_plan.md)
-10. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
+10. **Milestone 9 — Brand & Logo Rebrand (`Fuel Logger` $\rightarrow$ `Tadren` • Change #1):** `[DONE on feat/v3-dev • 3.4.0+29 • Pending Gate 1/2 PROD Cutover]`
+    - [x] Pre-staged assets promoted on `feat/v3-dev` cleanly (Track A `main` remains untouched until Play Store Production gate passes).
+    - [x] Applied staged **Sample 19A** image pack from [`store_assets/tadren_rebrand_assets/`](store_assets/tadren_rebrand_assets/) into `assets/`, `android/app/src/main/res/` (true `mipmap-anydpi-v26` Adaptive Icons & `launch_background.xml`), and `store_assets/`.
+    - [x] Updated app labels (`"Tadren (DEV)"` / `"Tadren"`), slogans, copy, PDFs (`ReportService`), notifications (`NotificationService`), `PRIVACY_POLICY.md`, and `AppVersion.display` (`"Tadren - 3.4.0 (29)"`) per **Section 8 (Change #1)** while preserving `com.fuellogger.app`/`.dev` and existing OAuth redirect schemes.
+11. **Milestone 10 — Handcrafted Cockpit UI/UX Overhaul (Change #2):** `[DONE on feat/v3-dev • 3.4.0+29 • Tested via 54 Passing Unit/Widget Tests]`
+    - [x] Implemented **Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629` + Option A)** and **Swiss Light (`#F4F4F0` / `#FFFFFF` / `1px #DCDCD8` Option C)** themes in [`lib/theme/app_theme.dart`](lib/theme/app_theme.dart) paired with `#E63946` / `#D62839` Racing Red accent.
+    - [x] Bundled offline `Space Grotesk` + `JetBrains Mono` `.ttf` fonts in `assets/fonts/` (`FontFeature.tabularFigures()`) and migrated Material icons to `phosphoricons_flutter` (`1.1.1`).
+    - [x] Rebuilt Onboarding (`LoginView` **1A** minimalist watermark stage without copy/pills/footer version), Borderless Hero Home (`HomeView`), One-Handed Fill-Up Sheet (`UploadView` modal w/ custom big-key keypad + `System`/`Cockpit` keyboard toggle), Unified `"All | Fuel | Service"` Vertical Timeline (`LogsView` tab labeled `Logs` w/ AppBar PDF trigger), and Spec/Glovebox styling (`CalculationsView`, `UtilitiesView`, `SettingsView`, `MainShell`) per **Section 8 (Change #2)**.
+12. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
     - [ ] **Gate 1:** Google Play approves Production access for `com.fuellogger.app`.
-    - [ ] **Gate 2:** All planned v3 features are fully implemented and signed off on DEV (`com.fuellogger.app.dev`). *(Meanwhile, any urgent live-user issue on `v2.17.3+24` is fixed strictly via Track A `hotfix/v2.17.x` from `main`.)*
-    - [ ] Take a fresh pre-cutover PROD Supabase backup, confirm `AppVersion.buildNumber > latest PROD buildNumber`, apply `supabase_migrations/` (`001`–`007+`) idempotently on PROD Supabase, update Play Console / Privacy Policy if needed, build PROD `.aab` (`--obfuscate --split-debug-info=symbols/`), then hand off Section 6 to the dedicated Paid Chat on `feat/pro-billing`.
+    - [ ] **Gate 2:** All planned v3 & post-publish features (Section 8+) are fully implemented and signed off on DEV (`com.fuellogger.app.dev`). *(Meanwhile, any urgent live-user issue on `v2.17.3+24` is fixed strictly via Track A `hotfix/v2.17.x` from `main`.)*
+    - [ ] Take a fresh pre-cutover PROD Supabase backup, confirm `AppVersion.buildNumber > latest PROD buildNumber`, apply `supabase_migrations/` (`001`–`007+`) idempotently on PROD Supabase, update Play Console store listing + Supabase Auth templates (`Tadren`), build PROD `.aab` (`--obfuscate --split-debug-info=symbols/`), then hand off Section 6 to the dedicated Paid Chat on `feat/pro-billing`.
+
+---
+
+## 8. Post-Publish Changes Queue (`Tadren` Track — Execute After Play Production Approval)
+
+### Change #1 — Brand, Metadata & Logo Rebrand (`Fuel Logger` $\rightarrow$ `Tadren` • Sample 19A) `[APPROVED & LOCKED — 2026-12-03]`
+
+> [!IMPORTANT]
+> **Timing & Protection Rule:** Current Play Store Closed Testing (`Version - 2.17.3 (Build 24)` on `main`, started `2026-11-24`) MUST remain **100% untouched** under `"Fuel Logger"` until Google Play approves Production access. Do **NOT** copy staged Tadren assets over live `assets/` / `android/res/` or change the Play listing early.
+
+#### 8.1 Approved Brand Identity & Google Play Store Metadata
+| Field | Final Approved Value | Notes / Implementation Target |
+| :--- | :--- | :--- |
+| **Home Screen Label (PROD)** | `Tadren` | Clean 6-char launcher label — [`android/app/build.gradle.kts`](android/app/build.gradle.kts), [`android/app/src/main/res/values/strings.xml`](android/app/src/main/res/values/strings.xml), [`lib/config/env_prod.dart`](lib/config/env_prod.dart) |
+| **Home Screen Label (DEV)** | `Tadren (DEV)` | DEV flavor override — [`android/app/build.gradle.kts`](android/app/build.gradle.kts), [`lib/config/env_dev.dart`](lib/config/env_dev.dart) |
+| **Play Store Title Tag** | `Tadren: Bike, Car & Fleet Log` | **29 / 30 chars** — Update in Play Console after Production approval |
+| **Brand Slogan** | `Every run leaves a mark.` | Login screen (replacing `"Mileage Tracker"`), `UserGuideSheet`, [`assets/splash.png`](store_assets/tadren_rebrand_assets/assets/splash.png), & Play Store banners |
+| **Short Description** | `Track real mileage, fuel costs, and vehicle care for bikes, cars & fleets.` | **74 / 80 chars** — Update in Play Console |
+| **Primary Category** | `Auto & Vehicles` | Google Play Store Console category |
+| **Play Console Tags** | `Auto & Vehicles`, `Productivity`, `Tools`, `Finance` | Pick closest matching predefined tags in Play Console (max 5 system tags allowed; `Auto & Vehicles` is primary category) |
+| **Handles & Domain** | `@tadren.app` / `tadren.app` | **External Action:** Register domain (`.app` enforces HTTPS), social handle, HTTPS Privacy URL, & `support@tadren.app` before switching away from `arunbaalajiabs@gmail.com` |
+
+#### 8.2 Locked Logo Specification — **Sample 19A ("4-in-1 Track/Road/Fuel/Wrench T")**
+- **Palette:** Matte Carbon `#121212` background (`ic_launcher_background`), Crisp Off-White `#F5F5F3` geometric letterform, and **Signal Red `#E63946`** solid filled fuel droplet (zero drop shadows, zero glossy gradients, zero reflection highlights inside the drop).
+- **Shape Architecture:**
+  - **Top Left / Crossbar (`Tyre Mark + Road Rails`):** Smooth curved upper-left nose, twin parallel horizontal speed rails separated by a crisp center gap, sliced by **two perfectly straight, unbroken collinear diagonal stripes (`//`)** across both rails cleanly without jogging at the horizontal channel.
+  - **Top Right (`Fuel`):** Tailored C-cradle pocket embracing a **100% solid Signal Red (`#E63946`) fuel droplet** aligned with the crossbar height (`Sample 19A`).
+  - **Stem & Foot (`Road + Maintenance`):** Tapered italic highway lane stem centered with 3 clean dashed road stripes flowing seamlessly into an open-end hexagonal mechanic wrench jaw.
+- **Legibility & Adaptive Icon Verification:** Scaled strictly within the `66dp / 108dp` Android Adaptive Icon radial safe circle (`max_r <= 28.5%` canvas) and verified crisp down to `48×48 px` across Pixel Circle, Samsung Squircle, and dark banners.
+
+#### 8.3 Pre-Generated Staged Image Assets (`store_assets/tadren_rebrand_assets/`)
+All 28 production-ready image & Android XML assets for **Sample 19A** are already generated and staged inside [`store_assets/tadren_rebrand_assets/`](store_assets/tadren_rebrand_assets/) *(excluded from live `pubspec.yaml` APK bundle until Milestone 9 executes)*:
+- **Flutter `assets/` drop-in replacements** ([`store_assets/tadren_rebrand_assets/assets/`](store_assets/tadren_rebrand_assets/assets/)):
+  - `logo.png` (`512×512` squircle RGBA for [`lib/views/auth/login_view.dart`](lib/views/auth/login_view.dart))
+  - `icon.png` (`512×512` squircle RGBA)
+  - `adaptive-icon.png` (`512×512` transparent-background foreground RGBA)
+  - `splash.png` (`1024×1024` Matte Carbon splash w/ **Sample 19A**, **`TADREN`**, and **`Every run leaves a mark.`**)
+- **Android `android/app/src/main/res/` drop-in replacements** ([`store_assets/tadren_rebrand_assets/android_res/`](store_assets/tadren_rebrand_assets/android_res/)):
+  - `mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml` (true Android Adaptive Icon declarations)
+  - `values/colors.xml` (`<color name="ic_launcher_background">#121212</color>`)
+  - `drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png` (`108 / 162 / 216 / 324 / 432 px` transparent RGBA foreground)
+  - `drawable/launch_background.xml` & `drawable-v21/launch_background.xml` (`#121212` launch window + centered `@drawable/ic_launcher_foreground`)
+  - Legacy `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png` & `ic_launcher_round.png` (`48 / 72 / 96 / 144 / 192 px`)
+- **Play Store & Brand Masters** ([`store_assets/tadren_rebrand_assets/store_assets/`](store_assets/tadren_rebrand_assets/store_assets/)):
+  - `icon_512.png` (`512×512` full-bleed square Matte Carbon `#121212` Play Console Store Icon)
+  - `feature_graphic_1024x500.png` (`1024×500` flat editorial Play Store banner featuring Sample 19A + `Tadren` + `Every run leaves a mark.` + padded badges)
+  - `master_1024_fullbleed.png` & `master_1024_transparent_foreground.png` (`1024×1024` social/web masters)
+
+#### 8.4 Do-Not-Change / Backwards-Compatibility Invariants (Ignored Impossible Changes)
+1. **Keep Android Package IDs Locked:** Retain `namespace = "com.fuellogger.app"` and `applicationId = "com.fuellogger.app"` (`com.fuellogger.app.dev` on DEV) in [`android/app/build.gradle.kts`](android/app/build.gradle.kts) & [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml) so existing Play Store listing continuity, closed testing history, upgrade delivery, Google OAuth SHA-1 Android clients, and Play links in [`lib/models/app_update_config.dart`](lib/models/app_update_config.dart) / [`lib/widgets/update_dialog.dart`](lib/widgets/update_dialog.dart) do **not** break.
+2. **Keep Legacy Auth Deep-Link Schemes:** Retain `fuellogger://`, `com.fuellogger.app://`, and `com.fuellogger.app.dev://` in [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml) and [`lib/services/supabase_service.dart`](lib/services/supabase_service.dart) (`tadren://auth` may optionally be *added alongside* later, never replacing active schemes).
+3. **Keep Internal DB & Cache Identifiers:** Never rename Supabase table/column names, SQL migrations, or `SharedPreferences` keys (`FuelLoggerApp` class/internal `fuel_logger` pubspec identifier optional/non-breaking).
+
+#### 8.5 Milestone 9 Implementation Checklist (For DEV Chat Post-Publish)
+1. **Copy Staged Assets:** Copy all files from [`store_assets/tadren_rebrand_assets/assets/`](store_assets/tadren_rebrand_assets/assets/) $\rightarrow$ `assets/`, [`store_assets/tadren_rebrand_assets/android_res/`](store_assets/tadren_rebrand_assets/android_res/) $\rightarrow$ `android/app/src/main/res/`, and `icon_512.png` + `feature_graphic_1024x500.png` $\rightarrow$ `store_assets/` (also update [`store_assets/make_screenshots.py`](store_assets/make_screenshots.py) & screenshots for v3 UI + Tadren branding).
+2. **Android & App Config Strings:**
+   - Update [`android/app/build.gradle.kts`](android/app/build.gradle.kts) (`"Tadren (DEV)"` / `"Tadren"`), [`android/app/src/main/res/values/strings.xml`](android/app/src/main/res/values/strings.xml) (`Tadren`), [`lib/config/env_dev.dart`](lib/config/env_dev.dart), and [`lib/config/env_prod.dart`](lib/config/env_prod.dart).
+   - Update [`lib/config/version.dart`](lib/config/version.dart): `display` / `fullDisplay` $\rightarrow$ `"Tadren - $appVersion ($buildNumber)"`.
+3. **In-App Brand UI, Services & Legal Copy:**
+   - [`lib/views/auth/login_view.dart`](lib/views/auth/login_view.dart): Title `"Tadren"`, subtitle `"Every run leaves a mark."` (replacing `"Mileage Tracker"`), CTA `"New to Tadren? Create account"`, welcome snackbars (`"Welcome to Tadren!"`, `"Email verified! Welcome to Tadren."`).
+   - [`lib/views/settings/settings_view.dart`](lib/views/settings/settings_view.dart): Sign-out confirmation `"Are you sure you want to sign out of Tadren?"`, support subject `"Tadren: Support & Feedback"` (keep `arunbaalajiabs@gmail.com` until `tadren.app` mailbox is live).
+   - [`lib/views/settings/user_guide_sheet.dart`](lib/views/settings/user_guide_sheet.dart): Replace `"Fuel Logger"` references with `"Tadren"`.
+   - [`lib/services/notification_service.dart`](lib/services/notification_service.dart): Channel description (`"Mileage milestones, seasonal wishes, and Tadren announcements."`), welcome title (`"Welcome to Tadren"`), milestone body (`"in Tadren"`).
+   - [`lib/services/report_service.dart`](lib/services/report_service.dart): PDF document title/author/header/footer $\rightarrow$ `"Tadren Report - $vehicleName"`, `"Tadren"`, `"Tadren Report"`, `"Generated by Tadren"`.
+   - [`lib/services/csv_service.dart`](lib/services/csv_service.dart) comments, [`lib/providers/auth_provider.dart`](lib/providers/auth_provider.dart) / [`lib/services/supabase_service.dart`](lib/services/supabase_service.dart) local fallback guest label (`guest@fuellogger.app` $\rightarrow$ `guest@tadren.app` if desired), and [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) (`Fuel Logger` $\rightarrow$ `Tadren`).
+4. **External Updates (Developer / Owner):** Update Supabase Auth email templates & site display name (`Fuel Logger` $\rightarrow$ `Tadren`) in DEV & PROD Supabase Dashboards; update Play Console Store Listing (`Tadren: Bike, Car & Fleet Log`, Short/Full Description, Category `Auto & Vehicles`, Tags, `icon_512.png`, `feature_graphic_1024x500.png`, screenshots) post-Production approval.
+
+---
+
+### Change #2 — Handcrafted Cockpit UI/UX Overhaul (Milestone 10) `[APPROVED & LOCKED — 2026-12-03]`
+
+#### 8.6 Locked Visual & Token System ([`lib/theme/app_theme.dart`](lib/theme/app_theme.dart))
+- **Dark Mode — Cockpit (Option A: Matte Hardware + Restrained Data Tints):**
+  - `canvasBg`: `#0B0B0C` (deep matte cockpit void)
+  - `surfaceCard`: `#151517` with mandatory **`1px` `#262629` crisp border** (`elevation: 0`, no navy tint or drop shadows)
+  - `surfaceElevated`: `#1C1C1F` · `navBarBg`: `#101012` (`1px #262629` top hairline)
+  - `textPrimary`: `#F4F4F2` · `textSecondary`: `#B2B2B6` · `textMuted`: `#8A8A8E`
+  - `accentPrimary`: **`#E63946`** (Signal / Racing Red, aligned 1:1 with Sample 19A — `+ Log` CTA, active pills/tabs, trend curve, critical alerts)
+  - **Restrained Telemetry Tints:** `#3DDC84` (mileage gain / healthy Fuel Card balance), `#FFB020` (Service Due warning / partial indicator / due soon), `#F4F4F2` (neutral odometer / distance)
+- **Light Mode — Swiss Light (Option C):**
+  - `canvasBg`: `#F4F4F0` (archival warm paper) · `surfaceCard`: `#FFFFFF` (`1px #DCDCD8` crisp hairline border, `elevation: 0`) · `surfaceElevated`: `#EAEAE4`
+  - `textPrimary`: `#121212` · `textSecondary`: `#4E4E52` · `textMuted`: `#747478`
+  - `accentPrimary`: **`#D62839`** · Restrained tints: `#0E8A4D` (healthy), `#B26A00` (warning)
+  - **System Mode:** Automatically follows Android Light/Dark setting (`ThemeMode.system`).
+- **Offline Typography & Font Alignment ([`pubspec.yaml`](pubspec.yaml)):**
+  - **Headings & UI Copy:** Pre-bundled `Space Grotesk` `.ttf` in `assets/fonts/` (`Plus Jakarta Sans` optional for multi-line copy); uppercase `10.5–11px` with wide letter spacing (`+1.25`) for instrument micro-labels (`AVG MILEAGE`, `LAST TANK`, `COST / KM`, `SERVICE DUE`).
+  - **All Numbers:** Pre-bundled `JetBrains Mono` `.ttf` in `assets/fonts/` paired with `FontFeature.tabularFigures()` via shared `AppTextStyles.mono(...)` helper for KPI readouts, `km/L`, odometer digits, `₹` values, trend axes, and custom keypad keys (works 100% offline).
+- **Iconography Package:** Replace default Material rounded icons across nav, `AppTheme.vehicleIcons`, dashboards, forms, and utilities with Phosphor icons (`phosphoricons_flutter: ^1.1.1` recommended Dart 3.x safe wrapper exposing `PhosphorIconsRegular` / `PhosphorIconsBold` / `PhosphorIconsFill`; bold active / regular inactive).
+
+#### 8.7 Locked Screen-by-Screen UX Blueprint ([`tadren_ui_samples.md`](../../../.gemini/antigravity/brain/2a38ddad-6bda-483c-8101-61aa3489783a/tadren_ui_samples.md))
+1. **Onboarding & Sign-In (`LoginView` — Minimalist 1A Approved):**
+   - Matte `#0B0B0C` stage featuring faint cropped `TAD / REN` typographic watermark + 2 subtle skewed diagonal track lines.
+   - Clean lockup: **Sample 19A icon + `Tadren` + `BIKE • CAR • FLEET`** + bold **`Every run leaves a mark.`** display headline.
+   - **Zero descriptive paragraph text, zero feature pills (`5S LOGGING / OFFLINE FIRST / ZERO ADS`), and zero version footer on onboarding** *(version string stays in Settings & Developer Support)*.
+   - **Action Stack:** Cream (`#F4F4F0`) **`Continue with Google`** pill, Cream **`Continue with Email`** pill (opens clean Email Sign-In / Forgot Password modal sheet), dark hairline (`#151517` + `1px #262629`) **`Continue as Guest (Offline)`** pill, and red **`Create account`** trigger at bottom (opens Email Account Creation sheet).
+2. **Hero Cockpit Dashboard ([`lib/views/home/home_view.dart`](lib/views/home/home_view.dart)):**
+   - Compact header with Sample 19A badge + `Tadren` + notification unread dot + Settings gear.
+   - Replace heavy gradient [`VehicleBanner`](lib/widgets/vehicle_banner.dart) box with horizontally scrollable **1-tap vehicle switcher pills** (`[● Interceptor 350 ▾]` · `[City ZX]` · `[Van]`), preserving vehicle `colorKey` dot and `iconKey` icon.
+   - Borderless **`44px JetBrains Mono` Mileage Hero** directly on canvas (`AVG MILEAGE` + `ODO` micro header + `LAST` mileage + `COST/KM` readout) followed by an **edge-to-edge minimal sparkline curve** (`fl_chart` / `CustomPainter`) with Racing Red `#E63946` terminal dot and horizontal average baseline (`AVG` placed cleanly left of curve).
+   - Tight **2×2 hairline instrument grid** (`DISTANCE DRIVEN`, `FUEL CARD LIMIT` w/ `2px` balance progress bar, `SERVICE DUE` `km | days` + LED indicator, `LAST FILL-UP`) + structured **Latest Service** list row cleanly below.
+3. **One-Handed 5-Second Fill-Up Sheet ([`lib/views/upload/upload_view.dart`](lib/views/upload/upload_view.dart)):**
+   - Tapping `+ Log` in [`MainShell`](lib/views/shell/main_shell.dart) launches a tall (`~90%` height) draggable modal bottom sheet optimized for one-handed fuel-station entry:
+     - Top bar: `[Vehicle ▾]` switcher, `[Fuel | Service]` switch, `[Full Tank | Partial]` toggle, optional `[Fuel Card ▾]`, `[Date]` selector.
+     - **1-tap horizontal Fuel Grade chips** (`● Standard Petrol`, `● XP95`, + gear chip launching Manage Fuel Types dialog).
+     - **3 Digital Readout Fields (`COST ₹`, `LITRES L`, `ODOMETER km`)** featuring `PREV ODO` hint + live trip/rate telemetry bar (`₹/L` • `+Trip km` • `Est. km/L`).
+     - Collapsible **`Optional: Station, Density, Remark (#N)`** accordion keeping optional inputs out of the critical path.
+     - **Custom Thumb-Zone Numeric Pad (`1–9`, `.`, `0`, `⌫`)** with hairline keys, haptic taps, `⌨` system-keyboard fallback button, and **`Mark Fill-Up`** `#E63946` primary CTA (shared seamlessly with Service Mode for `Cost` & `Odometer`).
+4. **Resale & Fleet Timeline ([`lib/views/logs/logs_view.dart`](lib/views/logs/logs_view.dart) & [`lib/services/report_service.dart`](lib/services/report_service.dart)):**
+   - Tab name in bottom nav stays **`Logs`** *(replacing mockup placeholder `"Marks"`; can be switched between `Logs`/`History`/`Logbook` in 1 constant)*.
+   - **3-way hairline filter (`All | Fuel | Service`)** rendering entries on a chronological **left vertical timeline rail (`1px #262629` + color-coded event nodes)** grouped by month (`NOVEMBER 2026` · total `km` & `₹` summary) to visualize *"Every run leaves a mark"*.
+   - AppBar right **Export (`PDF`)** button links straight to [`ReportsView`](lib/views/utilities/reports_view.dart) for generating clean Tadren Resale/Fleet PDF & CSV summaries.
+5. **Supporting Cockpit Screens (`CalculationsView`, `UtilitiesView`, `SettingsView`, `MainShell`):**
+   - [`MainShell`](lib/views/shell/main_shell.dart): Matte `#101012` / `#FFFFFF` bottom nav (`1px` top hairline, Phosphor icons, `#E63946` center `+ Log` button, retaining existing `PopScope` exit guard).
+   - [`CalculationsView`](lib/views/calculations/calculations_view.dart): `1px` divided hairline telemetry spec table + horizontal Fuel/Service breakdown bars.
+   - [`UtilitiesView`](lib/views/utilities/utilities_view.dart): Top matte-carbon Primary Fuel Card gauge wallet strip + 5 hairline Glovebox rows with live status LED text.
+   - [`SettingsView`](lib/views/settings/settings_view.dart): Preserves exact 6-card order with visual **Cockpit / Swiss Light / System** Theme Mode picker and dot/icon vehicle customization.

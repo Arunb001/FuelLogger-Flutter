@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../../theme/app_theme.dart';
 
 class UserGuideSheet extends StatelessWidget {
@@ -49,7 +50,7 @@ class UserGuideSheet extends StatelessWidget {
                         color: c.mileageGreen.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.menu_book_outlined, color: c.mileageGreen, size: 22),
+                      child: Icon(PhosphorIconsRegular.bookOpenText, color: c.mileageGreen, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -61,14 +62,14 @@ class UserGuideSheet extends StatelessWidget {
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
                           ),
                           Text(
-                            'How Fuel Logger tracks fills, cycles & service',
+                            'How Tadren tracks fills, cycles & service',
                             style: TextStyle(fontSize: 12, color: c.textSecondary),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close, color: c.textSecondary, size: 22),
+                      icon: Icon(PhosphorIconsRegular.xCircle, color: c.textSecondary, size: 22),
                       onPressed: () => Navigator.pop(context),
                       tooltip: 'Close',
                     ),
@@ -87,7 +88,7 @@ class UserGuideSheet extends StatelessWidget {
                 children: [
                   _buildSectionHeader(
                     context,
-                    icon: Icons.local_gas_station_outlined,
+                    icon: PhosphorIconsRegular.gasPump,
                     iconColor: c.accentPrimary,
                     title: '1. Full Tank vs. Half Tank (Partial Fill)',
                   ),
@@ -98,7 +99,7 @@ class UserGuideSheet extends StatelessWidget {
                     titleColor: c.mileageGreen,
                     content:
                         '• Fill all the way to the brim and enter your odometer reading.\n'
-                        '• When your next Full Tank is logged, Fuel Logger pairs your trip interval and fuel volume to calculate exact mileage.\n'
+                        '• When your next Full Tank is logged, Tadren pairs your trip interval and fuel volume to calculate exact mileage.\n'
                         '• Active Entry: Your newest fill shows In Tank until the next Full Tank refill.',
                   ),
                   const SizedBox(height: 10),
@@ -116,7 +117,7 @@ class UserGuideSheet extends StatelessWidget {
 
                   _buildSectionHeader(
                     context,
-                    icon: Icons.repeat,
+                    icon: PhosphorIconsRegular.arrowsClockwise,
                     iconColor: c.distanceBlue,
                     title: '2. Entry Sequence & Progression',
                   ),
@@ -133,7 +134,7 @@ class UserGuideSheet extends StatelessWidget {
 
                   _buildSectionHeader(
                     context,
-                    icon: Icons.edit_calendar_outlined,
+                    icon: PhosphorIconsRegular.pencilSimple,
                     iconColor: c.costAmber,
                     title: '3. Viewing, Editing & Deleting Logs',
                   ),
@@ -151,7 +152,7 @@ class UserGuideSheet extends StatelessWidget {
 
                   _buildSectionHeader(
                     context,
-                    icon: Icons.import_export,
+                    icon: PhosphorIconsRegular.fileCsv,
                     iconColor: c.mileageGreen,
                     title: '4. Backup & CSV Import/Export',
                   ),
@@ -169,7 +170,7 @@ class UserGuideSheet extends StatelessWidget {
 
                   _buildSectionHeader(
                     context,
-                    icon: Icons.cloud_sync_outlined,
+                    icon: PhosphorIconsRegular.globe,
                     iconColor: c.distanceBlue,
                     title: '5. Account & Offline Support',
                   ),

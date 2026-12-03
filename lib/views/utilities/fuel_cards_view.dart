@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../models/fuel_card.dart';
 import '../../providers/garage_provider.dart';
@@ -48,7 +49,7 @@ class FuelCardsView extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
-                          Icons.credit_card_rounded,
+                          PhosphorIconsRegular.creditCard,
                           color: context.isDarkTheme
                               ? const Color(0xFFAB47BC)
                               : const Color(0xFF8E24AA),
@@ -109,7 +110,7 @@ class FuelCardsView extends StatelessWidget {
                     const SizedBox(height: 4),
                     OutlinedButton.icon(
                       onPressed: () => showCardEditorSheet(context),
-                      icon: const Icon(Icons.add_card_rounded, size: 18),
+                      icon: const Icon(PhosphorIconsRegular.plus, size: 17),
                       label: const Text('Add Fuel Card'),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -219,7 +220,7 @@ class _FuelCardItem extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          Icons.credit_card_rounded,
+                          PhosphorIconsRegular.creditCard,
                           size: 18,
                           color: card.isPrimary ? c.costAmber : c.textSecondary,
                         ),
@@ -248,7 +249,7 @@ class _FuelCardItem extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.star_rounded, size: 13, color: c.costAmber),
+                          Icon(PhosphorIconsRegular.checkCircle, size: 13, color: c.costAmber),
                           const SizedBox(width: 3),
                           Text(
                             'PRIMARY',
@@ -270,7 +271,7 @@ class _FuelCardItem extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.star_outline_rounded, size: 15, color: c.textMuted),
+                            Icon(PhosphorIconsRegular.sparkle, size: 14, color: c.textMuted),
                             const SizedBox(width: 3),
                             Text(
                               'Set primary',
@@ -354,7 +355,7 @@ class _FuelCardItem extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  Icon(Icons.autorenew_rounded, size: 13, color: c.textMuted),
+                  Icon(PhosphorIconsRegular.arrowsClockwise, size: 13, color: c.textMuted),
                   const SizedBox(width: 4),
                   Text(
                     'Resets ${card.resetDayOrdinal} • Next $nextResetStr',
@@ -391,7 +392,7 @@ class _EmptyFuelCardsState extends StatelessWidget {
                 color: c.costAmber.withOpacity(0.14),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.credit_card_outlined, size: 28, color: c.costAmber),
+              child: Icon(PhosphorIconsRegular.creditCard, size: 26, color: c.costAmber),
             ),
             const SizedBox(height: 14),
             Text(
@@ -415,7 +416,7 @@ class _EmptyFuelCardsState extends StatelessWidget {
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: onAddTap,
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(PhosphorIconsRegular.plus, size: 17),
               label: const Text('Add Fuel Card'),
             ),
           ],
@@ -558,7 +559,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                   decoration: const InputDecoration(
                     labelText: 'Card Name *',
                     hintText: 'e.g. HPCL Card, BPCL Petro',
-                    prefixIcon: Icon(Icons.credit_card_outlined, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.creditCard, size: 18),
                   ),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? 'Card name is required' : null,
@@ -577,7 +578,6 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Monthly Limit (₹) *',
                           hintText: 'e.g. 5000',
-                          prefixIcon: Icon(Icons.currency_rupee_rounded, size: 18),
                         ),
                         validator: (v) {
                           final val = double.tryParse((v ?? '').trim());
@@ -596,7 +596,6 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                         ],
                         decoration: const InputDecoration(
                           labelText: 'Already Used (₹)',
-                          prefixIcon: Icon(Icons.payments_outlined, size: 18),
                         ),
                         validator: (v) {
                           if (v == null || v.trim().isEmpty) return null;
@@ -637,7 +636,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                   value: _resetDay,
                   decoration: const InputDecoration(
                     labelText: 'Exact Reset Day (1–31)',
-                    prefixIcon: Icon(Icons.event_repeat_rounded, size: 18),
+                    prefixIcon: Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
                   ),
                   items: List.generate(31, (i) => i + 1)
                       .map(
@@ -684,7 +683,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                                     widget.existing!,
                                   );
                                 },
-                          icon: Icon(Icons.delete_outline, size: 18, color: c.accentPrimary),
+                          icon: Icon(PhosphorIconsRegular.trashSimple, size: 17, color: c.accentPrimary),
                           label: Text(
                             'Delete',
                             style: TextStyle(

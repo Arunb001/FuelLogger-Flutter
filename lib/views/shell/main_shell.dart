@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/notification_service.dart';
@@ -143,11 +144,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _openLogFillUp({bool initialIsService = false}) async {
     HapticFeedback.lightImpact();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => UploadView(initialIsService: initialIsService),
+    final c = context.appColors;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: c.canvasBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
       ),
+      builder: (sheetCtx) {
+        return FractionallySizedBox(
+          heightFactor: 0.92,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            child: UploadView(
+              initialIsService: initialIsService,
+              isModalSheet: true,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -210,29 +228,29 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           backgroundColor: c.accentPrimary,
                           foregroundColor: Colors.white,
                           onPressed: () => _openLogFillUp(),
-                          icon: const Icon(Icons.add_rounded),
+                          icon: const Icon(PhosphorIconsBold.plus),
                           label: const Text('Log'),
                         ),
                       ),
                       destinations: const [
                         NavigationRailDestination(
-                          icon: Icon(Icons.home_outlined),
-                          selectedIcon: Icon(Icons.home_rounded),
+                          icon: Icon(PhosphorIconsRegular.house),
+                          selectedIcon: Icon(PhosphorIconsFill.house),
                           label: Text('Home'),
                         ),
                         NavigationRailDestination(
-                          icon: Icon(Icons.insights_outlined),
-                          selectedIcon: Icon(Icons.insights_rounded),
+                          icon: Icon(PhosphorIconsRegular.chartBar),
+                          selectedIcon: Icon(PhosphorIconsFill.chartBar),
                           label: Text('Insights'),
                         ),
                         NavigationRailDestination(
-                          icon: Icon(Icons.receipt_long_outlined),
-                          selectedIcon: Icon(Icons.receipt_long_rounded),
+                          icon: Icon(PhosphorIconsRegular.gasPump),
+                          selectedIcon: Icon(PhosphorIconsFill.gasPump),
                           label: Text('Logs'),
                         ),
                         NavigationRailDestination(
-                          icon: Icon(Icons.handyman_outlined),
-                          selectedIcon: Icon(Icons.handyman_rounded),
+                          icon: Icon(PhosphorIconsRegular.wrench),
+                          selectedIcon: Icon(PhosphorIconsFill.wrench),
                           label: Text('Utilities'),
                         ),
                       ],
@@ -250,21 +268,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   decoration: BoxDecoration(
                     color: c.navBarBg,
                     border: Border(
-                      top: BorderSide(
-                          color: c.subtleBorder.withOpacity(0.75), width: 0.8),
+                      top: BorderSide(color: c.subtleBorder, width: 1),
                     ),
                   ),
                   child: SafeArea(
                     top: false,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 8),
+                        horizontal: 6,
+                        vertical: 7,
+                      ),
                       child: Row(
                         children: [
                           Expanded(
                             child: _NavItem(
-                              icon: Icons.home_outlined,
-                              activeIcon: Icons.home_rounded,
+                              icon: PhosphorIconsRegular.house,
+                              activeIcon: PhosphorIconsFill.house,
                               label: 'Home',
                               selected: _currentIndex == 0,
                               onTap: () => _selectTab(0),
@@ -272,8 +291,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                           Expanded(
                             child: _NavItem(
-                              icon: Icons.insights_outlined,
-                              activeIcon: Icons.insights_rounded,
+                              icon: PhosphorIconsRegular.chartBar,
+                              activeIcon: PhosphorIconsFill.chartBar,
                               label: 'Insights',
                               selected: _currentIndex == 1,
                               onTap: () => _selectTab(1),
@@ -282,12 +301,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: GestureDetector(
-                              onTapDown: (_) =>
-                                  setState(() => _logPressed = true),
-                              onTapUp: (_) =>
-                                  setState(() => _logPressed = false),
-                              onTapCancel: () =>
-                                  setState(() => _logPressed = false),
+                              onTapDown: (_) => setState(() => _logPressed = true),
+                              onTapUp: (_) => setState(() => _logPressed = false),
+                              onTapCancel: () => setState(() => _logPressed = false),
                               onTap: () => _openLogFillUp(),
                               child: AnimatedScale(
                                 scale: _logPressed ? 0.94 : 1.0,
@@ -295,25 +311,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 curve: Curves.easeOut,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 10),
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: c.accentPrimary,
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color:
-                                            c.accentPrimary.withOpacity(0.28),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.add_rounded,
-                                          color: Colors.white, size: 19),
-                                      SizedBox(width: 4),
+                                      Icon(
+                                        PhosphorIconsBold.plus,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                      SizedBox(width: 5),
                                       Text(
                                         'Log',
                                         style: TextStyle(
@@ -330,8 +343,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                           Expanded(
                             child: _NavItem(
-                              icon: Icons.receipt_long_outlined,
-                              activeIcon: Icons.receipt_long_rounded,
+                              icon: PhosphorIconsRegular.gasPump,
+                              activeIcon: PhosphorIconsFill.gasPump,
                               label: 'Logs',
                               selected: _currentIndex == 2,
                               onTap: () => _openLogsTab(serviceMode: false),
@@ -339,8 +352,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                           Expanded(
                             child: _NavItem(
-                              icon: Icons.handyman_outlined,
-                              activeIcon: Icons.handyman_rounded,
+                              icon: PhosphorIconsRegular.wrench,
+                              activeIcon: PhosphorIconsFill.wrench,
                               label: 'Utilities',
                               selected: _currentIndex == 3,
                               onTap: () => _selectTab(3),
@@ -385,50 +398,38 @@ class _NavItem extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               padding: EdgeInsets.symmetric(
-                horizontal: selected ? 11 : 6,
+                horizontal: selected ? 10 : 6,
                 vertical: 3,
               ),
               decoration: BoxDecoration(
                 color: selected
                     ? c.accentPrimary.withOpacity(0.12)
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: AnimatedScale(
-                scale: selected ? 1.12 : 1.0,
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutBack,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  transitionBuilder: (child, anim) => ScaleTransition(
-                    scale: anim,
-                    child: FadeTransition(opacity: anim, child: child),
-                  ),
-                  child: Icon(
-                    selected ? activeIcon : icon,
-                    key: ValueKey<bool>(selected),
-                    color: color,
-                    size: 21,
-                  ),
-                ),
+              child: Icon(
+                selected ? activeIcon : icon,
+                color: color,
+                size: 20,
               ),
             ),
             const SizedBox(height: 2),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
+                duration: const Duration(milliseconds: 180),
                 style: TextStyle(
+                  fontFamily: AppTextStyles.displayFontFamily,
                   fontSize: 11,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: color,

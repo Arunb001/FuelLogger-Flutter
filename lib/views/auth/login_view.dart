@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
-import '../../config/version.dart';
-import '../../config/env.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/update_dialog.dart';
 import '../shell/main_shell.dart';
@@ -20,9 +19,6 @@ class LoginView extends StatefulWidget {
 class _LoginViewState extends State<LoginView> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-
-  bool _isSignUpMode = false;
-  bool _obscurePassword = true;
   bool _navigated = false;
 
   @override
@@ -50,44 +46,6 @@ class _LoginViewState extends State<LoginView> {
     );
   }
 
-  Future<void> _handlePasswordAction() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      showCustomSnackBar(context, 'Please enter a valid email address.', isError: true);
-      return;
-    }
-
-    final password = _passwordController.text.trim();
-    if (password.length < 6) {
-      showCustomSnackBar(context, 'Password must be at least 6 characters.', isError: true);
-      return;
-    }
-
-    final auth = context.read<AuthProvider>();
-
-    final success = _isSignUpMode
-        ? await auth.signUpWithPassword(email, password)
-        : await auth.signInWithPassword(email, password);
-
-    if (!mounted) return;
-
-    if (success) {
-      showCustomSnackBar(context, 'Welcome to Fuel Logger!');
-      _onSuccess();
-    } else {
-      final isPendingConfirmation =
-          auth.errorMessage.startsWith('Account created!');
-      if (isPendingConfirmation) {
-        setState(() => _isSignUpMode = false);
-      }
-      showCustomSnackBar(
-        context,
-        auth.errorMessage,
-        isError: !isPendingConfirmation,
-      );
-    }
-  }
-
   Future<void> _handleGoogleSignIn() async {
     final auth = context.read<AuthProvider>();
     final success = await auth.signInWithGoogle();
@@ -100,6 +58,275 @@ class _LoginViewState extends State<LoginView> {
     } else if (auth.errorMessage.isNotEmpty) {
       showCustomSnackBar(context, auth.errorMessage, isError: true);
     }
+  }
+
+  Future<void> _handleEmailAction({
+    required bool isSignUpMode,
+    required StateSetter setSheetState,
+    required void Function(String msg, {bool isError}) setStatus,
+  }) async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      setStatus('Please enter a valid email address.', isError: true);
+      return;
+    }
+
+    final password = _passwordController.text.trim();
+    if (password.length < 6) {
+      setStatus('Password must be at least 6 characters.', isError: true);
+      return;
+    }
+
+    final auth = context.read<AuthProvider>();
+    final success = isSignUpMode
+        ? await auth.signUpWithPassword(email, password)
+        : await auth.signInWithPassword(email, password);
+
+    if (!mounted) return;
+
+    if (success) {
+      Navigator.pop(context);
+      showCustomSnackBar(context, 'Welcome to Tadren!');
+      _onSuccess();
+    } else {
+      final isPendingConfirmation =
+          auth.errorMessage.startsWith('Account created!');
+      setStatus(auth.errorMessage, isError: !isPendingConfirmation);
+      setSheetState(() {});
+    }
+  }
+
+  Future<void> _showEmailAuthSheet({required bool initialSignUp}) async {
+    final c = context.appColors;
+    bool isSignUpMode = initialSignUp;
+    bool obscurePassword = true;
+    String statusMsg = '';
+    bool statusError = true;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final auth = context.watch<AuthProvider>();
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                14,
+                20,
+                24 + MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          color: c.subtleBorder,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: c.accentPrimary.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            isSignUpMode
+                                ? PhosphorIconsRegular.user
+                                : PhosphorIconsRegular.envelope,
+                            color: c.accentPrimary,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isSignUpMode
+                                    ? 'Create Account'
+                                    : 'Sign In with Email',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                isSignUpMode
+                                    ? 'Use your email and a 6+ character password.'
+                                    : 'Enter your Tadren account credentials.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    TextField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Address',
+                        hintText: 'name@gmail.com',
+                        prefixIcon: Icon(PhosphorIconsRegular.envelope, size: 19),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: obscurePassword,
+                      decoration: InputDecoration(
+                        labelText:
+                            isSignUpMode ? 'Create Password' : 'Password',
+                        hintText: '••••••••',
+                        prefixIcon:
+                            const Icon(PhosphorIconsRegular.lock, size: 19),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscurePassword
+                                ? PhosphorIconsRegular.eyeSlash
+                                : PhosphorIconsRegular.eye,
+                            size: 19,
+                          ),
+                          onPressed: () => setSheetState(
+                            () => obscurePassword = !obscurePassword,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!isSignUpMode) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _showForgotPasswordDialog();
+                          },
+                          child: Text(
+                            'Forgot password?',
+                            style: TextStyle(
+                              color: c.distanceBlue,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else
+                      const SizedBox(height: 14),
+                    if (statusMsg.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (statusError
+                                  ? c.accentPrimary
+                                  : c.mileageGreen)
+                              .withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: (statusError
+                                    ? c.accentPrimary
+                                    : c.mileageGreen)
+                                .withOpacity(0.4),
+                          ),
+                        ),
+                        child: Text(
+                          statusMsg,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: statusError
+                                ? c.accentPrimary
+                                : c.mileageGreen,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: auth.isLoading
+                            ? null
+                            : () => _handleEmailAction(
+                                  isSignUpMode: isSignUpMode,
+                                  setSheetState: setSheetState,
+                                  setStatus: (msg, {bool isError = true}) {
+                                    setSheetState(() {
+                                      statusMsg = msg;
+                                      statusError = isError;
+                                    });
+                                  },
+                                ),
+                        child: auth.isLoading
+                            ? const SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(
+                                isSignUpMode
+                                    ? 'Create Account & Sign In'
+                                    : 'Sign In',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: TextButton(
+                        onPressed: () => setSheetState(() {
+                          isSignUpMode = !isSignUpMode;
+                          statusMsg = '';
+                        }),
+                        child: Text(
+                          isSignUpMode
+                              ? 'Already have an account? Sign In'
+                              : 'New to Tadren? Create account',
+                          style: TextStyle(
+                            color: c.accentPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showForgotPasswordDialog() {
@@ -120,12 +347,18 @@ class _LoginViewState extends State<LoginView> {
           builder: (context, setDialogState) {
             return AlertDialog(
               backgroundColor: c.surfaceCard,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: c.subtleBorder),
+              ),
               title: Row(
                 children: [
-                  Icon(Icons.lock_reset, color: c.costAmber, size: 24),
+                  Icon(PhosphorIconsRegular.key, color: c.costAmber, size: 22),
                   const SizedBox(width: 8),
-                  const Text('Reset Password', style: TextStyle(fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Reset Password',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
               content: SingleChildScrollView(
@@ -135,7 +368,7 @@ class _LoginViewState extends State<LoginView> {
                   children: [
                     if (!emailSent) ...[
                       Text(
-                        'Enter your email to receive a password reset link from Supabase.',
+                        'Enter your email to receive a recovery code or reset link.',
                         style: TextStyle(fontSize: 13, color: c.textSecondary),
                       ),
                       const SizedBox(height: 14),
@@ -145,7 +378,8 @@ class _LoginViewState extends State<LoginView> {
                         enabled: !isWorking,
                         decoration: const InputDecoration(
                           labelText: 'Email Address *',
-                          prefixIcon: Icon(Icons.email_outlined, size: 20),
+                          prefixIcon:
+                              Icon(PhosphorIconsRegular.envelope, size: 19),
                         ),
                       ),
                     ] else if (!useCodeMode) ...[
@@ -161,15 +395,21 @@ class _LoginViewState extends State<LoginView> {
                           children: [
                             Text(
                               'How to reset using the link:',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: c.costAmber),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                color: c.costAmber,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '• If you clicked the email link and Chrome showed "localhost:3000":\n'
-                              '  Copy the URL from Chrome\'s address bar (localhost:3000/#access_token=...) and paste it below.\n'
-                              '• If copying directly from email:\n'
-                              '  Long-press "Reset password" -> "Copy link address" and paste below without opening in browser first.',
-                              style: TextStyle(fontSize: 11, color: c.textSecondary, height: 1.3),
+                              '• If your browser opened on localhost:3000, copy that full URL from the address bar and paste below.\n'
+                              '• Or long-press "Reset password" in email -> Copy link address.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: c.textSecondary,
+                                height: 1.35,
+                              ),
                             ),
                           ],
                         ),
@@ -181,21 +421,26 @@ class _LoginViewState extends State<LoginView> {
                             child: TextField(
                               controller: linkCtrl,
                               maxLines: 2,
-                              style: const TextStyle(fontSize: 12),
+                              style: AppTextStyles.mono(fontSize: 11.5),
                               decoration: const InputDecoration(
-                                labelText: 'Paste Reset Link or Chrome URL *',
-                                hintText: 'https://... or localhost:3000/#access_token=...',
-                                prefixIcon: Icon(Icons.link, size: 20),
+                                labelText: 'Paste Reset Link *',
+                                hintText: 'https://... or localhost:3000/#...',
                               ),
                             ),
                           ),
                           const SizedBox(width: 6),
                           IconButton(
-                            icon: Icon(Icons.paste, color: c.distanceBlue),
+                            icon: Icon(
+                              PhosphorIconsRegular.copy,
+                              color: c.distanceBlue,
+                            ),
                             tooltip: 'Paste from clipboard',
                             onPressed: () async {
-                              final data = await Clipboard.getData(Clipboard.kTextPlain);
-                              if (data?.text != null && data!.text!.isNotEmpty) {
+                              final data = await Clipboard.getData(
+                                Clipboard.kTextPlain,
+                              );
+                              if (data?.text != null &&
+                                  data!.text!.isNotEmpty) {
                                 setDialogState(() {
                                   linkCtrl.text = data.text!;
                                 });
@@ -210,7 +455,7 @@ class _LoginViewState extends State<LoginView> {
                         obscureText: true,
                         decoration: const InputDecoration(
                           labelText: 'New Password (min 6 chars) *',
-                          prefixIcon: Icon(Icons.lock_outline, size: 20),
+                          prefixIcon: Icon(PhosphorIconsRegular.lock, size: 19),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -219,14 +464,18 @@ class _LoginViewState extends State<LoginView> {
                         child: GestureDetector(
                           onTap: () => setDialogState(() => useCodeMode = true),
                           child: Text(
-                            'Received a 6-digit code instead? Tap to enter code',
-                            style: TextStyle(color: c.distanceBlue, fontSize: 11, decoration: TextDecoration.underline),
+                            'Received a 6-digit code instead?',
+                            style: TextStyle(
+                              color: c.distanceBlue,
+                              fontSize: 11,
+                              decoration: TextDecoration.underline,
+                            ),
                           ),
                         ),
                       ),
                     ] else ...[
                       Text(
-                        'Enter the 6-digit recovery code sent to ${resetCtrl.text.trim()} and your new password.',
+                        'Enter the 6-digit code sent to ${resetCtrl.text.trim()} and your new password.',
                         style: TextStyle(fontSize: 13, color: c.textSecondary),
                       ),
                       const SizedBox(height: 12),
@@ -235,11 +484,14 @@ class _LoginViewState extends State<LoginView> {
                         keyboardType: TextInputType.number,
                         maxLength: 6,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(letterSpacing: 4, fontWeight: FontWeight.bold, fontSize: 18),
+                        style: AppTextStyles.mono(
+                          letterSpacing: 4,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 18,
+                        ),
                         decoration: const InputDecoration(
                           labelText: '6-Digit Recovery Code *',
                           hintText: '123456',
-                          prefixIcon: Icon(Icons.pin, size: 20),
                           counterText: '',
                         ),
                       ),
@@ -249,17 +501,22 @@ class _LoginViewState extends State<LoginView> {
                         obscureText: true,
                         decoration: const InputDecoration(
                           labelText: 'New Password (min 6 chars) *',
-                          prefixIcon: Icon(Icons.lock_outline, size: 20),
+                          prefixIcon: Icon(PhosphorIconsRegular.lock, size: 19),
                         ),
                       ),
                       const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerRight,
                         child: GestureDetector(
-                          onTap: () => setDialogState(() => useCodeMode = false),
+                          onTap: () =>
+                              setDialogState(() => useCodeMode = false),
                           child: Text(
-                            'Received an email link instead? Tap to paste link',
-                            style: TextStyle(color: c.distanceBlue, fontSize: 11, decoration: TextDecoration.underline),
+                            'Received an email link instead?',
+                            style: TextStyle(
+                              color: c.distanceBlue,
+                              fontSize: 11,
+                              decoration: TextDecoration.underline,
+                            ),
                           ),
                         ),
                       ),
@@ -270,7 +527,10 @@ class _LoginViewState extends State<LoginView> {
                         statusMsg,
                         style: TextStyle(
                           fontSize: 12,
-                          color: statusMsg.contains('Error') || statusMsg.contains('Failed') || statusMsg.contains('Invalid') || statusMsg.contains('Could not')
+                          color: statusMsg.contains('Error') ||
+                                  statusMsg.contains('Failed') ||
+                                  statusMsg.contains('Invalid') ||
+                                  statusMsg.contains('Could not')
                               ? c.accentPrimary
                               : c.mileageGreen,
                         ),
@@ -282,7 +542,8 @@ class _LoginViewState extends State<LoginView> {
               actions: [
                 TextButton(
                   onPressed: isWorking ? null : () => Navigator.pop(ctx),
-                  child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+                  child:
+                      Text('Cancel', style: TextStyle(color: c.textSecondary)),
                 ),
                 if (!emailSent)
                   ElevatedButton(
@@ -291,25 +552,29 @@ class _LoginViewState extends State<LoginView> {
                         : () async {
                             final email = resetCtrl.text.trim();
                             if (email.isEmpty || !email.contains('@')) {
-                              setDialogState(() => statusMsg = 'Please enter a valid email address.');
+                              setDialogState(() =>
+                                  statusMsg = 'Please enter a valid email.');
                               return;
                             }
                             setDialogState(() {
                               isWorking = true;
                               statusMsg = 'Sending reset email...';
                             });
-                            final ok = await context.read<AuthProvider>().resetPassword(email);
+                            final ok = await context
+                                .read<AuthProvider>()
+                                .resetPassword(email);
                             setDialogState(() {
                               isWorking = false;
                               if (ok) {
                                 emailSent = true;
-                                statusMsg = 'Reset email sent! Please check your inbox.';
+                                statusMsg =
+                                    'Reset email sent! Check your inbox.';
                               } else {
-                                statusMsg = context.read<AuthProvider>().errorMessage;
+                                statusMsg =
+                                    context.read<AuthProvider>().errorMessage;
                               }
                             });
                           },
-                    style: ElevatedButton.styleFrom(backgroundColor: c.accentPrimary, foregroundColor: Colors.white),
                     child: Text(isWorking ? 'Sending...' : 'Send Reset Email'),
                   )
                 else if (!useCodeMode)
@@ -320,37 +585,44 @@ class _LoginViewState extends State<LoginView> {
                             final rawUrl = linkCtrl.text.trim();
                             final newPass = newPassCtrl.text.trim();
                             if (rawUrl.isEmpty) {
-                              setDialogState(() => statusMsg = 'Please paste the reset link or browser URL.');
+                              setDialogState(() =>
+                                  statusMsg = 'Please paste the reset link.');
                               return;
                             }
                             if (newPass.length < 6) {
-                              setDialogState(() => statusMsg = 'Password must be at least 6 characters.');
+                              setDialogState(() => statusMsg =
+                                  'Password must be at least 6 characters.');
                               return;
                             }
                             setDialogState(() {
                               isWorking = true;
-                              statusMsg = 'Validating link and setting new password...';
+                              statusMsg = 'Validating link...';
                             });
-                            final ok = await context.read<AuthProvider>().resetPasswordWithPastedLink(
+                            final ok = await context
+                                .read<AuthProvider>()
+                                .resetPasswordWithPastedLink(
                                   rawUrl: rawUrl,
                                   newPassword: newPass,
                                 );
                             if (ok) {
                               Navigator.pop(ctx);
-                              showCustomSnackBar(context, 'Password updated successfully! Welcome.');
+                              showCustomSnackBar(
+                                  context, 'Password updated! Welcome.');
                               _onSuccess();
                             } else {
                               setDialogState(() {
                                 isWorking = false;
-                                statusMsg = context.read<AuthProvider>().errorMessage;
+                                statusMsg =
+                                    context.read<AuthProvider>().errorMessage;
                               });
                             }
                           },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: c.mileageGreen,
-                      foregroundColor: context.isDarkTheme ? Colors.black : Colors.white,
+                      foregroundColor:
+                          context.isDarkTheme ? Colors.black : Colors.white,
                     ),
-                    child: Text(isWorking ? 'Updating...' : 'Set Password & Log In', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(isWorking ? 'Updating...' : 'Set Password'),
                   )
                 else
                   ElevatedButton(
@@ -360,38 +632,45 @@ class _LoginViewState extends State<LoginView> {
                             final code = codeCtrl.text.trim();
                             final newPass = newPassCtrl.text.trim();
                             if (code.length < 6) {
-                              setDialogState(() => statusMsg = 'Please enter the 6-digit code.');
+                              setDialogState(() =>
+                                  statusMsg = 'Please enter the 6-digit code.');
                               return;
                             }
                             if (newPass.length < 6) {
-                              setDialogState(() => statusMsg = 'Password must be at least 6 characters.');
+                              setDialogState(() => statusMsg =
+                                  'Password must be at least 6 characters.');
                               return;
                             }
                             setDialogState(() {
                               isWorking = true;
-                              statusMsg = 'Verifying and updating password...';
+                              statusMsg = 'Verifying and updating...';
                             });
-                            final ok = await context.read<AuthProvider>().verifyOtpAndSetPassword(
+                            final ok = await context
+                                .read<AuthProvider>()
+                                .verifyOtpAndSetPassword(
                                   email: resetCtrl.text.trim(),
                                   token: code,
                                   newPassword: newPass,
                                 );
                             if (ok) {
                               Navigator.pop(ctx);
-                              showCustomSnackBar(context, 'Password reset successfully! Logged in.');
+                              showCustomSnackBar(
+                                  context, 'Password reset! Logged in.');
                               _onSuccess();
                             } else {
                               setDialogState(() {
                                 isWorking = false;
-                                statusMsg = context.read<AuthProvider>().errorMessage;
+                                statusMsg =
+                                    context.read<AuthProvider>().errorMessage;
                               });
                             }
                           },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: c.mileageGreen,
-                      foregroundColor: context.isDarkTheme ? Colors.black : Colors.white,
+                      foregroundColor:
+                          context.isDarkTheme ? Colors.black : Colors.white,
                     ),
-                    child: Text(isWorking ? 'Updating...' : 'Set Password & Log In', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(isWorking ? 'Updating...' : 'Set Password'),
                   ),
               ],
             );
@@ -414,237 +693,319 @@ class _LoginViewState extends State<LoginView> {
     } else if (auth.isAuthenticated && !_navigated) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _navigated) return;
-        showCustomSnackBar(context, 'Email verified! Welcome to Fuel Logger.');
+        showCustomSnackBar(context, 'Email verified! Welcome to Tadren.');
         _onSuccess();
       });
     }
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: c.accentPrimary.withOpacity(0.28),
-                        blurRadius: 15,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Image.asset(
-                      'assets/logo.png',
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        padding: const EdgeInsets.all(16),
-                        color: c.surfaceElevated,
-                        child: Icon(Icons.local_gas_station, size: 48, color: c.accentPrimary),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Fuel Logger',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -0.3, color: c.textPrimary),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Mileage Tracker',
-                  style: TextStyle(fontSize: 13, color: c.textSecondary),
-                ),
-                const SizedBox(height: 28),
-
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ElevatedButton(
-                          onPressed: auth.isLoading ? null : _handleGoogleSignIn,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: context.isDarkTheme ? Colors.white : c.surfaceElevated,
-                            foregroundColor: Colors.black87,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: context.isDarkTheme ? BorderSide.none : BorderSide(color: c.subtleBorder),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Sign in with Google',
-                              style: TextStyle(
-                                color: context.isDarkTheme ? Colors.black87 : c.textPrimary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-
-                        Row(
-                          children: [
-                            Expanded(child: Divider(color: c.subtleBorder)),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text('OR', style: TextStyle(color: c.textMuted, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ),
-                            Expanded(child: Divider(color: c.subtleBorder)),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-
-                        Row(
-                          children: [
-                            Icon(Icons.lock_outline, color: c.accentPrimary, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              _isSignUpMode ? 'Create Account' : 'Sign In with Password',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _isSignUpMode
-                              ? 'Enter your email and create a password (min 6 chars).'
-                              : 'Enter your credentials to log in.',
-                          style: TextStyle(fontSize: 12, color: c.textSecondary),
-                        ),
-                        const SizedBox(height: 18),
-
-                        TextField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'Email Address',
-                            hintText: 'name@gmail.com',
-                            prefixIcon: Icon(Icons.email_outlined, size: 20),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        TextField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          decoration: InputDecoration(
-                            labelText: _isSignUpMode ? 'Create Password' : 'Password',
-                            hintText: '••••••••',
-                            prefixIcon: const Icon(Icons.lock_outline, size: 20),
-                            suffixIcon: IconButton(
-                              icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, size: 20),
-                              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-
-                        if (!_isSignUpMode) ...[
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: _showForgotPasswordDialog,
-                              child: Text(
-                                'Forgot password?',
-                                style: TextStyle(color: c.distanceBlue, fontSize: 12),
-                              ),
-                            ),
-                          ),
-                        ] else ...[
-                          const SizedBox(height: 10),
-                        ],
-
-                        ElevatedButton(
-                          onPressed: auth.isLoading ? null : _handlePasswordAction,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: c.accentPrimary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: auth.isLoading
-                              ? const SizedBox(
-                                  height: 20,
-                                  width: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      _isSignUpMode ? Icons.person_add : Icons.login,
-                                      size: 18,
-                                      color: Colors.white,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      _isSignUpMode ? 'Create Account & Sign In' : 'Sign In with Password',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        TextButton(
-                          onPressed: () => setState(() => _isSignUpMode = !_isSignUpMode),
-                          child: Text(
-                            _isSignUpMode
-                                ? 'Already have an account? Sign In'
-                                : 'New to Fuel Logger? Create account',
-                            style: TextStyle(color: c.costAmber, fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                if (AppConfig.isDev) ...[
-                  const SizedBox(height: 14),
-                  TextButton(
-                    onPressed: () {
-                      auth.continueAsGuest();
-                      _onSuccess();
-                    },
-                    child: Text(
-                      'Continue as Guest (Offline Mode)',
-                      style: TextStyle(color: c.textSecondary, fontSize: 13),
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 28),
-                Text(
-                  AppVersion.display,
-                  style: TextStyle(color: c.textMuted, fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-              ],
+      backgroundColor: c.canvasBg,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(
+            painter: _MinimalTelemetryPainter(
+              lineColor: c.subtleBorder,
+              accentColor: c.accentPrimary,
+              watermarkColor: c.textPrimary,
             ),
           ),
-        ),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 28,
+                      ),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (constraints.maxHeight - 56)
+                              .clamp(0.0, double.infinity),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Top Brand Lockup & Headline (Minimalist 1A)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Image.asset(
+                                          'assets/logo.png',
+                                          width: 48,
+                                          height: 48,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
+                                            width: 48,
+                                            height: 48,
+                                            color: c.surfaceCard,
+                                            child: Icon(
+                                              PhosphorIconsRegular.gasPump,
+                                              color: c.accentPrimary,
+                                              size: 24,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Tadren',
+                                            style: TextStyle(
+                                              fontFamily: AppTextStyles
+                                                  .displayFontFamily,
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -0.6,
+                                              color: c.textPrimary,
+                                              height: 1.05,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            'BIKE • CAR • FLEET',
+                                            style: AppTextStyles.mono(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w500,
+                                              letterSpacing: 1.5,
+                                              color: c.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 42),
+                                  Text(
+                                    'Every run\nleaves a mark.',
+                                    style: TextStyle(
+                                      fontFamily:
+                                          AppTextStyles.displayFontFamily,
+                                      fontSize: 38,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -1.1,
+                                      height: 1.05,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 36),
+
+                            // Bottom CTA Stack
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(
+                                  height: 52,
+                                  child: ElevatedButton.icon(
+                                    onPressed: auth.isLoading
+                                        ? null
+                                        : _handleGoogleSignIn,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: c.textPrimary,
+                                      foregroundColor: c.canvasBg,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
+                                    ),
+                                    icon: Text(
+                                      'G',
+                                      style: TextStyle(
+                                        fontFamily:
+                                            AppTextStyles.displayFontFamily,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.accentPrimary,
+                                      ),
+                                    ),
+                                    label: const Text(
+                                      'Continue with Google',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 52,
+                                  child: ElevatedButton.icon(
+                                    onPressed: auth.isLoading
+                                        ? null
+                                        : () => _showEmailAuthSheet(
+                                            initialSignUp: false),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: c.textPrimary,
+                                      foregroundColor: c.canvasBg,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
+                                    ),
+                                    icon: Icon(
+                                      PhosphorIconsRegular.envelope,
+                                      size: 18,
+                                      color: c.canvasBg,
+                                    ),
+                                    label: const Text(
+                                      'Continue with Email',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton(
+                                    onPressed: auth.isLoading
+                                        ? null
+                                        : () {
+                                            HapticFeedback.selectionClick();
+                                            auth.continueAsGuest();
+                                            _onSuccess();
+                                          },
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: c.surfaceCard,
+                                      foregroundColor: c.textSecondary,
+                                      side: BorderSide(
+                                        color: c.subtleBorder,
+                                        width: 1,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Continue as Guest (Offline)',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Center(
+                                  child: TextButton(
+                                    onPressed: auth.isLoading
+                                        ? null
+                                        : () => _showEmailAuthSheet(
+                                            initialSignUp: true),
+                                    child: Text(
+                                      'Create account',
+                                      style: TextStyle(
+                                        color: c.accentPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
+  }
+}
+
+class _MinimalTelemetryPainter extends CustomPainter {
+  final Color lineColor;
+  final Color accentColor;
+  final Color watermarkColor;
+
+  const _MinimalTelemetryPainter({
+    required this.lineColor,
+    required this.accentColor,
+    required this.watermarkColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bgLinePaint = Paint()
+      ..color = lineColor.withOpacity(0.55)
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
+
+    final accentLinePaint = Paint()
+      ..color = accentColor.withOpacity(0.18)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+
+    // Subtle track diagonal curves behind hero headline
+    final track1 = Path()
+      ..moveTo(-20, size.height * 0.42)
+      ..quadraticBezierTo(
+        size.width * 0.45,
+        size.height * 0.31,
+        size.width + 20,
+        size.height * 0.22,
+      );
+    canvas.drawPath(track1, bgLinePaint);
+
+    final track2 = Path()
+      ..moveTo(-20, size.height * 0.48)
+      ..quadraticBezierTo(
+        size.width * 0.52,
+        size.height * 0.38,
+        size.width + 20,
+        size.height * 0.30,
+      );
+    canvas.drawPath(track2, accentLinePaint);
+
+    // Subtle architectural watermark text
+    final tp = TextPainter(
+      text: TextSpan(
+        text: 'TAD\nREN',
+        style: TextStyle(
+          fontFamily: AppTextStyles.displayFontFamily,
+          fontSize: 118,
+          fontWeight: FontWeight.w700,
+          height: 0.86,
+          letterSpacing: -5,
+          color: watermarkColor.withOpacity(0.03),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset(18, size.height * 0.28));
+  }
+
+  @override
+  bool shouldRepaint(covariant _MinimalTelemetryPainter oldDelegate) {
+    return oldDelegate.lineColor != lineColor ||
+        oldDelegate.accentColor != accentColor ||
+        oldDelegate.watermarkColor != watermarkColor;
   }
 }

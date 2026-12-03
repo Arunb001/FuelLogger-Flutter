@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../models/vehicle_insurance.dart';
 import '../../providers/garage_provider.dart';
@@ -49,7 +50,7 @@ class InsuranceView extends StatelessWidget {
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
-                                Icons.shield_outlined,
+                                PhosphorIconsRegular.shieldCheck,
                                 size: 32,
                                 color: c.distanceBlue,
                               ),
@@ -76,7 +77,7 @@ class InsuranceView extends StatelessWidget {
                             const SizedBox(height: 18),
                             ElevatedButton.icon(
                               onPressed: () => _showPolicyEditor(context),
-                              icon: const Icon(Icons.add_rounded, size: 18),
+                              icon: const Icon(PhosphorIconsRegular.plus, size: 17),
                               label: const Text('Add Insurance'),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: c.accentPrimary,
@@ -130,7 +131,7 @@ class InsuranceView extends StatelessWidget {
                           width: double.infinity,
                           child: ElevatedButton.icon(
                             onPressed: () => _showPolicyEditor(context),
-                            icon: const Icon(Icons.add_rounded, size: 19),
+                            icon: const Icon(PhosphorIconsRegular.plus, size: 18),
                             label: const Text('Add Insurance Policy'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: c.accentPrimary,
@@ -285,7 +286,7 @@ class InsuranceView extends StatelessWidget {
                           decoration: const InputDecoration(
                             labelText: 'Insurance Name *',
                             hintText: 'e.g. HDFC ERGO Comprehensive',
-                            prefixIcon: Icon(Icons.shield_outlined, size: 19),
+                            prefixIcon: Icon(PhosphorIconsRegular.shieldCheck, size: 19),
                           ),
                           validator: (v) =>
                               (v == null || v.trim().isEmpty)
@@ -305,7 +306,7 @@ class InsuranceView extends StatelessWidget {
                                 decoration: const InputDecoration(
                                   labelText: 'Valid From *',
                                   prefixIcon: Icon(
-                                    Icons.calendar_today_outlined,
+                                    PhosphorIconsRegular.calendar,
                                     size: 18,
                                   ),
                                 ),
@@ -325,7 +326,7 @@ class InsuranceView extends StatelessWidget {
                                 decoration: const InputDecoration(
                                   labelText: 'Valid To *',
                                   prefixIcon: Icon(
-                                    Icons.event_available_outlined,
+                                    PhosphorIconsRegular.calendar,
                                     size: 18,
                                   ),
                                 ),
@@ -388,9 +389,9 @@ class InsuranceView extends StatelessWidget {
                                 },
                           icon: Icon(
                             saving
-                                ? Icons.hourglass_top
-                                : Icons.check_rounded,
-                            size: 18,
+                                ? PhosphorIconsRegular.clock
+                                : PhosphorIconsBold.check,
+                            size: 17,
                           ),
                           label: Text(
                             saving
@@ -492,7 +493,7 @@ class _InsurancePolicyCard extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     onPressed: onEdit,
                     icon: Icon(
-                      Icons.edit_outlined,
+                      PhosphorIconsRegular.pencilSimple,
                       size: 18,
                       color: c.textSecondary,
                     ),
@@ -501,10 +502,10 @@ class _InsurancePolicyCard extends StatelessWidget {
                     tooltip: 'Delete policy',
                     visualDensity: VisualDensity.compact,
                     onPressed: onDelete,
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
+                    icon: Icon(
+                      PhosphorIconsRegular.trashSimple,
                       size: 18,
-                      color: Colors.redAccent,
+                      color: c.accentPrimary,
                     ),
                   ),
                 ],

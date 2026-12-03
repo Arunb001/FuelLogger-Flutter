@@ -168,7 +168,7 @@ class NotificationService {
       isReminder ? _reminderChannelName : _updatesChannelName,
       channelDescription: isReminder
           ? 'Reminders for scheduled vehicle maintenance and overdue fill-up check-ins.'
-          : 'Mileage milestones, seasonal wishes, and Fuel Logger announcements.',
+          : 'Mileage milestones, seasonal wishes, and Tadren announcements.',
       importance: isReminder ? Importance.high : Importance.defaultImportance,
       priority: isReminder ? Priority.high : Priority.defaultPriority,
       icon: '@mipmap/ic_launcher',
@@ -311,7 +311,7 @@ class NotificationService {
     if (uid.isEmpty || CacheService.wasWelcomeNotificationShown(uid)) return;
     await CacheService.markWelcomeNotificationShown(uid);
 
-    const title = 'Welcome to Fuel Logger';
+    const title = 'Welcome to Tadren';
     const body =
         'Track fill-ups, monitor service intervals, and view efficiency trends in one place.';
     await _showNow(
@@ -841,7 +841,7 @@ class NotificationService {
         inboxId: key,
         title: 'Distance Milestone: $highestReached km!',
         body:
-            '${vehicle.name} has crossed $highestReached km of tracked distance in Fuel Logger.',
+            '${vehicle.name} has crossed $highestReached km of tracked distance in Tadren.',
         type: AppNotificationType.milestone,
         isReminder: false,
         payload: 'home',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../models/fuel_log.dart';
 import '../../models/service_log.dart';
@@ -13,6 +14,9 @@ import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 import '../upload/upload_view.dart';
+import '../utilities/reports_view.dart';
+
+enum _LogFilter { all, fuel, service }
 
 class LogsView extends StatefulWidget {
   final ValueNotifier<bool>? serviceModeNotifier;
@@ -24,12 +28,14 @@ class LogsView extends StatefulWidget {
 }
 
 class _LogsViewState extends State<LogsView> {
-  late bool _isServiceMode;
+  late _LogFilter _filter;
 
   @override
   void initState() {
     super.initState();
-    _isServiceMode = widget.serviceModeNotifier?.value ?? false;
+    _filter = (widget.serviceModeNotifier?.value ?? false)
+        ? _LogFilter.service
+        : _LogFilter.all;
     widget.serviceModeNotifier?.addListener(_onExternalModeChange);
   }
 
@@ -38,7 +44,9 @@ class _LogsViewState extends State<LogsView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.serviceModeNotifier != widget.serviceModeNotifier) {
       oldWidget.serviceModeNotifier?.removeListener(_onExternalModeChange);
-      _isServiceMode = widget.serviceModeNotifier?.value ?? _isServiceMode;
+      if (widget.serviceModeNotifier?.value == true) {
+        _filter = _LogFilter.service;
+      }
       widget.serviceModeNotifier?.addListener(_onExternalModeChange);
     }
   }
@@ -50,20 +58,47 @@ class _LogsViewState extends State<LogsView> {
   }
 
   void _onExternalModeChange() {
-    final next = widget.serviceModeNotifier?.value ?? false;
-    if (mounted && next != _isServiceMode) {
-      setState(() => _isServiceMode = next);
+    final serviceOn = widget.serviceModeNotifier?.value ?? false;
+    final next = serviceOn ? _LogFilter.service : _LogFilter.all;
+    if (mounted && next != _filter) {
+      setState(() => _filter = next);
     }
   }
 
-  void _setMode(bool serviceMode) {
-    if (_isServiceMode == serviceMode) return;
+  void _setFilter(_LogFilter next) {
+    if (_filter == next) return;
     HapticFeedback.selectionClick();
-    setState(() => _isServiceMode = serviceMode);
-    if (widget.serviceModeNotifier != null &&
-        widget.serviceModeNotifier!.value != serviceMode) {
-      widget.serviceModeNotifier!.value = serviceMode;
+    setState(() => _filter = next);
+    if (widget.serviceModeNotifier != null) {
+      final wantService = next == _LogFilter.service;
+      if (widget.serviceModeNotifier!.value != wantService) {
+        widget.serviceModeNotifier!.value = wantService;
+      }
     }
+  }
+
+  void _openLogModal(BuildContext context, {bool initialIsService = false}) {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: c.canvasBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.92,
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          child: UploadView(
+            initialIsService: initialIsService,
+            isModalSheet: true,
+          ),
+        ),
+      ),
+    );
   }
 
   void _showDeleteDialog(BuildContext context, FuelLog log) {
@@ -73,11 +108,18 @@ class _LogsViewState extends State<LogsView> {
       builder: (ctx) {
         return AlertDialog(
           backgroundColor: c.surfaceCard,
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.delete_outline, color: Colors.redAccent, size: 22),
-              SizedBox(width: 8),
-              Text('Delete Log?', style: TextStyle(fontWeight: FontWeight.bold)),
+              Icon(
+                PhosphorIconsRegular.trashSimple,
+                color: c.accentPrimary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Delete Log?',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ],
           ),
           content: Text(
@@ -92,20 +134,25 @@ class _LogsViewState extends State<LogsView> {
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(ctx);
-                final ok = await context.read<GarageProvider>().deleteFuelLog(log.id);
+                final ok =
+                    await context.read<GarageProvider>().deleteFuelLog(log.id);
                 if (context.mounted) {
                   if (ok) {
                     showCustomSnackBar(context, 'Entry #${log.runId} deleted.');
                   } else {
-                    showCustomSnackBar(context, 'Failed to delete log.', isError: true);
+                    showCustomSnackBar(
+                      context,
+                      'Failed to delete log.',
+                      isError: true,
+                    );
                   }
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade900,
+                backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text('Delete'),
             ),
           ],
         );
@@ -144,9 +191,16 @@ class _LogsViewState extends State<LogsView> {
               backgroundColor: c.surfaceCard,
               title: Row(
                 children: [
-                  Icon(Icons.edit_note, color: c.accentPrimary, size: 22),
+                  Icon(
+                    PhosphorIconsRegular.pencilSimple,
+                    color: c.accentPrimary,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
-                  Text('Edit Entry #${log.runId}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  Text(
+                    'Edit Entry #${log.runId}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ],
               ),
               content: SingleChildScrollView(
@@ -156,7 +210,8 @@ class _LogsViewState extends State<LogsView> {
                   children: [
                     InkWell(
                       onTap: () async {
-                        final initial = DateTime.tryParse(editDate) ?? DateTime.now();
+                        final initial =
+                            DateTime.tryParse(editDate) ?? DateTime.now();
                         final picked = await showDatePicker(
                           context: dialogCtx,
                           initialDate: initial,
@@ -173,10 +228,12 @@ class _LogsViewState extends State<LogsView> {
                       child: IgnorePointer(
                         child: TextField(
                           controller: dateCtrl,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText: 'Date (YYYY-MM-DD)',
-                            prefixIcon: const Icon(Icons.calendar_today, size: 18),
-                            suffixIcon: Icon(Icons.edit_calendar, size: 18, color: c.accentPrimary),
+                            prefixIcon: Icon(
+                              PhosphorIconsRegular.calendar,
+                              size: 18,
+                            ),
                           ),
                         ),
                       ),
@@ -184,16 +241,24 @@ class _LogsViewState extends State<LogsView> {
                     const SizedBox(height: 10),
                     if (garage.fuelTypes.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
-                        value: garage.fuelTypes.contains(editFuelType) ? editFuelType : garage.fuelTypes.first,
+                        value: garage.fuelTypes.contains(editFuelType)
+                            ? editFuelType
+                            : garage.fuelTypes.first,
                         decoration: const InputDecoration(
                           labelText: 'Fuel Type',
-                          prefixIcon: Icon(Icons.local_gas_station_outlined, size: 18),
+                          prefixIcon: Icon(
+                            PhosphorIconsRegular.gasPump,
+                            size: 18,
+                          ),
                         ),
                         items: garage.fuelTypes
-                            .map((ft) => DropdownMenuItem(value: ft, child: Text(ft)))
+                            .map((ft) =>
+                                DropdownMenuItem(value: ft, child: Text(ft)))
                             .toList(),
                         onChanged: (val) {
-                          if (val != null) setDialogState(() => editFuelType = val);
+                          if (val != null) {
+                            setDialogState(() => editFuelType = val);
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
@@ -204,7 +269,10 @@ class _LogsViewState extends State<LogsView> {
                         value: editCardId,
                         decoration: const InputDecoration(
                           labelText: 'Fuel Card (Optional)',
-                          prefixIcon: Icon(Icons.credit_card_outlined, size: 18),
+                          prefixIcon: Icon(
+                            PhosphorIconsRegular.creditCard,
+                            size: 18,
+                          ),
                         ),
                         items: [
                           const DropdownMenuItem<String?>(
@@ -221,34 +289,37 @@ class _LogsViewState extends State<LogsView> {
                             ),
                           ),
                         ],
-                        onChanged: (val) => setDialogState(() => editCardId = val),
+                        onChanged: (val) =>
+                            setDialogState(() => editCardId = val),
                       ),
                       const SizedBox(height: 10),
                     ],
                     TextField(
                       controller: costCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
                         labelText: 'Total Cost (₹)',
-                        prefixIcon: Icon(Icons.currency_rupee, size: 18),
                       ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: litersCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
                         labelText: 'Litres Filled (L)',
-                        prefixIcon: Icon(Icons.water_drop_outlined, size: 18),
+                        prefixIcon: Icon(PhosphorIconsRegular.drop, size: 18),
                       ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: odoCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: const InputDecoration(
                         labelText: 'Odometer (km)',
-                        prefixIcon: Icon(Icons.speed, size: 18),
+                        prefixIcon: Icon(PhosphorIconsRegular.gauge, size: 18),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -257,7 +328,7 @@ class _LogsViewState extends State<LogsView> {
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
                         labelText: 'Fuel Station (Optional)',
-                        prefixIcon: Icon(Icons.storefront_outlined, size: 18),
+                        prefixIcon: Icon(PhosphorIconsRegular.mapPin, size: 18),
                       ),
                     ),
                     if (stations.isNotEmpty) ...[
@@ -266,11 +337,13 @@ class _LogsViewState extends State<LogsView> {
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: stations.map((st) {
-                            final sel = stationCtrl.text.trim().toLowerCase() == st.toLowerCase();
+                            final sel = stationCtrl.text.trim().toLowerCase() ==
+                                st.toLowerCase();
                             return Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: ChoiceChip(
-                                label: Text(st, style: const TextStyle(fontSize: 11)),
+                                label:
+                                    Text(st, style: const TextStyle(fontSize: 11)),
                                 selected: sel,
                                 visualDensity: VisualDensity.compact,
                                 onSelected: (_) => setDialogState(() {
@@ -289,7 +362,7 @@ class _LogsViewState extends State<LogsView> {
                       maxLength: 160,
                       decoration: const InputDecoration(
                         labelText: 'Remark (Optional)',
-                        prefixIcon: Icon(Icons.notes_rounded, size: 18),
+                        prefixIcon: Icon(PhosphorIconsRegular.note, size: 18),
                         counterText: '',
                       ),
                     ),
@@ -303,29 +376,45 @@ class _LogsViewState extends State<LogsView> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
-                    final newCost = double.tryParse(costCtrl.text.trim()) ?? log.fuelCost;
-                    final newLiters = double.tryParse(litersCtrl.text.trim()) ?? log.litersToFill;
-                    final newOdo = double.tryParse(odoCtrl.text.trim()) ?? log.fromOdometer;
+                    final newCost =
+                        double.tryParse(costCtrl.text.trim()) ?? log.fuelCost;
+                    final newLiters =
+                        double.tryParse(litersCtrl.text.trim()) ??
+                            log.litersToFill;
+                    final newOdo =
+                        double.tryParse(odoCtrl.text.trim()) ?? log.fromOdometer;
                     final cleanStation = stationCtrl.text.trim();
                     final cleanRemark = remarkCtrl.text.trim();
 
                     Navigator.pop(ctx);
-                    final ok = await context.read<GarageProvider>().updateFuelLog(log.id, {
-                      'date': editDate,
-                      'fuel_type': editFuelType,
-                      'fuel_cost': newCost,
-                      'liters_to_fill': newLiters,
-                      'from_odometer': newOdo,
-                      'station_name': cleanStation.isNotEmpty ? cleanStation : null,
-                      'remark': cleanRemark.isNotEmpty ? cleanRemark : null,
-                      'fuel_card_id': editCardId,
-                    });
+                    final ok =
+                        await context.read<GarageProvider>().updateFuelLog(
+                      log.id,
+                      {
+                        'date': editDate,
+                        'fuel_type': editFuelType,
+                        'fuel_cost': newCost,
+                        'liters_to_fill': newLiters,
+                        'from_odometer': newOdo,
+                        'station_name':
+                            cleanStation.isNotEmpty ? cleanStation : null,
+                        'remark': cleanRemark.isNotEmpty ? cleanRemark : null,
+                        'fuel_card_id': editCardId,
+                      },
+                    );
 
                     if (context.mounted) {
                       if (ok) {
-                        showCustomSnackBar(context, 'Entry #${log.runId} updated!');
+                        showCustomSnackBar(
+                          context,
+                          'Entry #${log.runId} updated!',
+                        );
                       } else {
-                        showCustomSnackBar(context, 'Failed to update log.', isError: true);
+                        showCustomSnackBar(
+                          context,
+                          'Failed to update log.',
+                          isError: true,
+                        );
                       }
                     }
                   },
@@ -339,15 +428,19 @@ class _LogsViewState extends State<LogsView> {
     );
   }
 
-  /// F4 Option A: Tap card to open full Log Detail Pop-Up (user inputs + Mileage, keeping fuel_consumed/distance hidden)
+  /// F4 Option A: Tap card to open Log Detail Pop-Up
+  /// (user inputs + Mileage only, keeping fuel_consumed/distance/cost_per_km hidden)
   void _showLogDetailSheet(BuildContext context, FuelLog log) {
     final c = context.appColors;
     final garage = context.read<GarageProvider>();
-    final fuelColor = AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
+    final fuelColor =
+        AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
     final linkedCard = garage.fuelCardById(log.fuelCardId);
     final String mileageText = log.isPartial
         ? 'Partial Fill (Cycle Open)'
-        : (log.calculatedMileage > 0 ? Formatters.mileage(log.calculatedMileage) : 'In Tank (Active)');
+        : (log.calculatedMileage > 0
+            ? Formatters.mileage(log.calculatedMileage)
+            : 'In Tank (Active)');
 
     showModalBottomSheet(
       context: context,
@@ -358,7 +451,8 @@ class _LogsViewState extends State<LogsView> {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           decoration: BoxDecoration(
             color: c.surfaceCard,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border(top: BorderSide(color: c.subtleBorder, width: 1)),
           ),
           child: SafeArea(
             top: false,
@@ -369,7 +463,7 @@ class _LogsViewState extends State<LogsView> {
                 children: [
                   Center(
                     child: Container(
-                      width: 40,
+                      width: 38,
                       height: 4,
                       decoration: BoxDecoration(
                         color: c.subtleBorder,
@@ -382,60 +476,85 @@ class _LogsViewState extends State<LogsView> {
                     children: [
                       Text(
                         'Entry #${log.runId}',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary),
+                        style: AppTextStyles.mono(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: (log.isPartial ? c.costAmber : c.mileageGreen).withOpacity(0.14),
-                          borderRadius: BorderRadius.circular(8),
+                          color: (log.isPartial ? c.costAmber : c.mileageGreen)
+                              .withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           log.isPartial ? 'PARTIAL' : 'FULL TANK',
                           style: TextStyle(
-                            color: log.isPartial ? c.costAmber : c.mileageGreen,
+                            color:
+                                log.isPartial ? c.costAmber : c.mileageGreen,
                             fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
                       const Spacer(),
                       IconButton(
-                        icon: Icon(Icons.close, color: c.textSecondary),
+                        icon: Icon(
+                          PhosphorIconsRegular.xCircle,
+                          color: c.textSecondary,
+                        ),
                         onPressed: () => Navigator.pop(sheetCtx),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: c.surfaceElevated,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.subtleBorder),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.speed_rounded, color: c.mileageGreen, size: 20),
+                        Icon(
+                          PhosphorIconsRegular.gauge,
+                          color: c.mileageGreen,
+                          size: 19,
+                        ),
                         const SizedBox(width: 10),
-                        Text('Mileage', style: TextStyle(fontSize: 13, color: c.textSecondary)),
+                        Text(
+                          'Mileage',
+                          style: TextStyle(fontSize: 13, color: c.textSecondary),
+                        ),
                         const Spacer(),
                         Text(
                           mileageText,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: (!log.isPartial && log.calculatedMileage > 0) ? c.mileageGreen : c.textSecondary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                          style: AppTextStyles.mono(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: (!log.isPartial && log.calculatedMileage > 0)
+                                ? c.mileageGreen
+                                : c.textSecondary,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 14),
-
-                  _DetailRow(label: 'Date', value: Formatters.shortDate(log.date)),
+                  _DetailRow(
+                    label: 'Date',
+                    value: Formatters.shortDate(log.date),
+                  ),
                   _DetailRow(
                     label: 'Fuel Type',
                     value: log.fuelType,
@@ -445,13 +564,28 @@ class _LogsViewState extends State<LogsView> {
                     _DetailRow(label: 'Fuel Station', value: log.stationName!),
                   if (linkedCard != null)
                     _DetailRow(label: 'Fuel Card', value: linkedCard.cardName),
-                  _DetailRow(label: 'Total Cost', value: Formatters.currency(log.fuelCost, decimals: true)),
-                  _DetailRow(label: 'Volume Filled', value: Formatters.liters(log.litersToFill, compact: false)),
+                  _DetailRow(
+                    label: 'Total Cost',
+                    value: Formatters.currency(log.fuelCost, decimals: true),
+                  ),
+                  _DetailRow(
+                    label: 'Volume Filled',
+                    value: Formatters.liters(log.litersToFill, compact: false),
+                  ),
                   if (log.costPerLtr > 0)
-                    _DetailRow(label: 'Cost / Litre', value: Formatters.currencyPerLiter(log.costPerLtr)),
-                  _DetailRow(label: 'Odometer', value: Formatters.odometer(log.fromOdometer)),
+                    _DetailRow(
+                      label: 'Cost / Litre',
+                      value: Formatters.currencyPerLiter(log.costPerLtr),
+                    ),
+                  _DetailRow(
+                    label: 'Odometer',
+                    value: Formatters.odometer(log.fromOdometer),
+                  ),
                   if (log.fuelDensity > 0)
-                    _DetailRow(label: 'Fuel Density', value: '${log.fuelDensity.toStringAsFixed(1)} kg/m³'),
+                    _DetailRow(
+                      label: 'Fuel Density',
+                      value: '${log.fuelDensity.toStringAsFixed(1)} kg/m³',
+                    ),
                   if (log.remark != null && log.remark!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Container(
@@ -459,19 +593,29 @@ class _LogsViewState extends State<LogsView> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: c.surfaceElevated,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: c.subtleBorder),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Remark', style: TextStyle(fontSize: 11, color: c.textMuted)),
+                          Text(
+                            'Remark',
+                            style: TextStyle(fontSize: 11, color: c.textMuted),
+                          ),
                           const SizedBox(height: 4),
-                          Text(log.remark!, style: TextStyle(fontSize: 13, color: c.textPrimary, height: 1.35)),
+                          Text(
+                            log.remark!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textPrimary,
+                              height: 1.35,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ],
-
                   const SizedBox(height: 18),
                   Row(
                     children: [
@@ -481,10 +625,20 @@ class _LogsViewState extends State<LogsView> {
                             Navigator.pop(sheetCtx);
                             _showDeleteDialog(context, log);
                           },
-                          icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
-                          label: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                          icon: Icon(
+                            PhosphorIconsRegular.trashSimple,
+                            size: 17,
+                            color: c.accentPrimary,
+                          ),
+                          label: Text(
+                            'Delete',
+                            style: TextStyle(
+                              color: c.accentPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.redAccent),
+                            side: BorderSide(color: c.accentPrimary),
                             padding: const EdgeInsets.symmetric(vertical: 13),
                           ),
                         ),
@@ -497,7 +651,10 @@ class _LogsViewState extends State<LogsView> {
                             Navigator.pop(sheetCtx);
                             _showEditDialog(context, log);
                           },
-                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          icon: const Icon(
+                            PhosphorIconsRegular.pencilSimple,
+                            size: 17,
+                          ),
                           label: const Text('Edit Entry'),
                           style: ElevatedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 13),
@@ -515,16 +672,98 @@ class _LogsViewState extends State<LogsView> {
     );
   }
 
+  List<_TimelineEvent> _buildTimelineEvents(
+    List<FuelLog> fuelLogs,
+    List<ServiceLog> serviceLogs,
+  ) {
+    final events = <_TimelineEvent>[];
+    if (_filter == _LogFilter.all || _filter == _LogFilter.fuel) {
+      for (final f in fuelLogs) {
+        events.add(_TimelineEvent.fuel(f));
+      }
+    }
+    if (_filter == _LogFilter.all || _filter == _LogFilter.service) {
+      for (final s in serviceLogs) {
+        events.add(_TimelineEvent.service(s));
+      }
+    }
+    events.sort((a, b) {
+      final dc = b.date.compareTo(a.date);
+      if (dc != 0) return dc;
+      return b.sortOdo.compareTo(a.sortOdo);
+    });
+    return events;
+  }
+
+  String _monthKey(String dateStr) {
+    final parsed = DateTime.tryParse(dateStr.trim());
+    if (parsed != null) {
+      return DateFormat('yyyy-MM').format(parsed);
+    }
+    return dateStr.length >= 7 ? dateStr.substring(0, 7) : 'Unknown';
+  }
+
+  String _monthTitle(String ym) {
+    final parsed = DateTime.tryParse('$ym-01');
+    if (parsed != null) {
+      return DateFormat('MMMM yyyy').format(parsed).toUpperCase();
+    }
+    return ym.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
     final garage = context.watch<GarageProvider>();
     final fuelLogs = garage.fuelLogs;
     final serviceLogs = garage.serviceLogs;
+    final events = _buildTimelineEvents(fuelLogs, serviceLogs);
 
     return Scaffold(
       appBar: AppBar(
         title: const VehicleAppBarTitle(title: 'Logs'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(9),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ReportsView()),
+                );
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.surfaceCard,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: c.subtleBorder, width: 1),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      PhosphorIconsRegular.filePdf,
+                      size: 16,
+                      color: c.accentPrimary,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'PDF',
+                      style: AppTextStyles.mono(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -539,18 +778,34 @@ class _LogsViewState extends State<LogsView> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                  child: ModeToggleBar(
-                    isService: _isServiceMode,
-                    onChanged: _setMode,
+                  child: CockpitSegmentedBar<_LogFilter>(
+                    value: _filter,
+                    onChanged: _setFilter,
+                    segments: [
+                      CockpitSegment<_LogFilter>(
+                        value: _LogFilter.all,
+                        label: 'All',
+                        activeColor: c.accentPrimary,
+                      ),
+                      CockpitSegment<_LogFilter>(
+                        value: _LogFilter.fuel,
+                        label: 'Fuel',
+                        icon: PhosphorIconsRegular.gasPump,
+                        activeColor: c.accentPrimary,
+                      ),
+                      CockpitSegment<_LogFilter>(
+                        value: _LogFilter.service,
+                        label: 'Service',
+                        icon: PhosphorIconsRegular.wrench,
+                        activeColor: c.costAmber,
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(
-                  child: _isServiceMode
-                      ? _ServiceLogsTabContent(
-                          garage: garage,
-                          logs: serviceLogs,
-                        )
-                      : _buildFuelLogsList(context, garage, fuelLogs, c),
+                  child: events.isEmpty
+                      ? _buildEmptyState(context, garage, c)
+                      : _buildTimelineList(context, events, c),
                 ),
               ],
             ),
@@ -560,309 +815,443 @@ class _LogsViewState extends State<LogsView> {
     );
   }
 
-  Widget _buildFuelLogsList(
+  Widget _buildEmptyState(
     BuildContext context,
     GarageProvider garage,
-    List<FuelLog> logs,
     AppSemanticColors c,
   ) {
-    if (logs.isEmpty) {
-      return SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Container(
-          height: MediaQuery.sizeOf(context).height * 0.58,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.receipt_long, size: 60, color: c.textMuted),
-              const SizedBox(height: 16),
-              Text(
-                'No Fill-Up Logs Recorded',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
+    final bool isService = _filter == _LogFilter.service;
+    final bool isFuel = _filter == _LogFilter.fuel;
+    final String title = isService
+        ? 'No Service Logs Recorded'
+        : (isFuel ? 'No Fill-Up Logs Recorded' : 'No Fill-Up Logs Recorded');
+    final IconData emptyIcon = isService
+        ? PhosphorIconsRegular.wrench
+        : PhosphorIconsRegular.gasPump;
+    final String btnLabel = isService ? 'Log First Service' : 'Log First Fill-Up';
+
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: Container(
+        height: MediaQuery.sizeOf(context).height * 0.56,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(emptyIcon, size: 54, color: c.textMuted),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 17.5,
+                fontWeight: FontWeight.w700,
+                color: c.textPrimary,
               ),
-              const SizedBox(height: 6),
-              Text(
-                'No logs recorded for \'${garage.activeVehicleName}\' yet.\nLog your first fill-up to start tracking!',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: c.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'No logs recorded for \'${garage.activeVehicleName}\' yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: () =>
+                  _openLogModal(context, initialIsService: isService),
+              icon: Icon(emptyIcon, size: 17, color: Colors.white),
+              label: Text(btnLabel),
+              style: ElevatedButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
               ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const UploadView()));
-                },
-                icon: const Icon(Icons.local_gas_station, size: 18, color: Colors.white),
-                label: const Text('Log First Fill-Up'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
+
+  Widget _buildTimelineList(
+    BuildContext context,
+    List<_TimelineEvent> events,
+    AppSemanticColors c,
+  ) {
+    // Build grouped rows by month with pre-computed monthly totals
+    final List<String> months = [];
+    final Map<String, List<_TimelineEvent>> byMonth = {};
+    for (final e in events) {
+      final mk = _monthKey(e.date);
+      if (!byMonth.containsKey(mk)) {
+        months.add(mk);
+        byMonth[mk] = [];
+      }
+      byMonth[mk]!.add(e);
     }
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      itemCount: logs.length,
-      itemBuilder: (context, index) {
-        final log = logs[index];
-        final fuelColor = AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
-        final hasMileage = !log.isPartial && log.calculatedMileage > 0;
-        final String badgeText = log.isPartial
-            ? 'Partial'
-            : (hasMileage ? Formatters.mileage(log.calculatedMileage) : 'In Tank');
-        final Color badgeColor = hasMileage
-            ? c.mileageGreen
-            : (log.isPartial ? c.costAmber : c.textMuted);
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+      itemCount: months.length,
+      itemBuilder: (context, mIdx) {
+        final mk = months[mIdx];
+        final list = byMonth[mk]!;
+        final double totalSpend =
+            list.fold<double>(0.0, (sum, e) => sum + e.cost);
+        final int fuelCount = list.where((e) => !e.isService).length;
+        final int svcCount = list.where((e) => e.isService).length;
+        final countLabel = svcCount == 0
+            ? '$fuelCount ${fuelCount == 1 ? 'FILL' : 'FILLS'}'
+            : (fuelCount == 0
+                ? '$svcCount ${svcCount == 1 ? 'SERVICE' : 'SERVICES'}'
+                : '${list.length} ENTRIES');
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              _showLogDetailSheet(context, log);
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(15),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(4, mIdx == 0 ? 4 : 14, 4, 8),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Entry #${log.runId}',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: c.textPrimary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                  Expanded(
+                    child: Text(
+                      '${_monthTitle(mk)} — $countLabel',
+                      style: AppTextStyles.mono(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.9,
+                        color: c.textSecondary,
                       ),
-                      const SizedBox(width: 8),
-                      if (log.isPartial)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: c.costAmber.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'PARTIAL',
-                            style: TextStyle(
-                              color: c.costAmber,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: badgeColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          badgeText,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: badgeColor,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Text(
-                        Formatters.shortDate(log.date),
-                        style: TextStyle(color: c.textSecondary, fontSize: 12),
-                      ),
-                      if (log.stationName != null && log.stationName!.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Icon(Icons.storefront_outlined, size: 12, color: c.textMuted),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            log.stationName!,
-                            style: TextStyle(
-                              color: c.textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  Divider(height: 18, color: c.subtleBorder.withOpacity(0.6)),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Fuel Cost', style: TextStyle(color: c.textMuted, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Text(
-                            Formatters.currency(log.fuelCost),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              color: c.costAmber,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Volume', style: TextStyle(color: c.textMuted, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Text(
-                            Formatters.liters(log.litersToFill),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              color: c.distanceBlue,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Odometer', style: TextStyle(color: c.textMuted, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Text(
-                            Formatters.odometer(log.fromOdometer),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                              color: c.textPrimary,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('Fuel', style: TextStyle(color: c.textMuted, fontSize: 11)),
-                          const SizedBox(height: 2),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: fuelColor),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                log.fuelType,
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: c.textSecondary),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
+                  Text(
+                    Formatters.currency(totalSpend),
+                    style: AppTextStyles.mono(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
+            for (int i = 0; i < list.length; i++)
+              _TimelineRow(
+                isFirst: i == 0,
+                isLast: i == list.length - 1,
+                dotColor: list[i].nodeColor(c),
+                child: list[i].isService
+                    ? ServiceLogCard(
+                        log: list[i].serviceLog!,
+                        onTap: () => showServiceLogDetailModal(
+                          context,
+                          list[i].serviceLog!,
+                        ),
+                      )
+                    : _FuelTimelineCard(
+                        log: list[i].fuelLog!,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _showLogDetailSheet(context, list[i].fuelLog!);
+                        },
+                      ),
+              ),
+          ],
         );
       },
     );
   }
 }
 
-class _ServiceLogsTabContent extends StatelessWidget {
-  final GarageProvider garage;
-  final List<ServiceLog> logs;
+class _TimelineEvent {
+  final FuelLog? fuelLog;
+  final ServiceLog? serviceLog;
 
-  const _ServiceLogsTabContent({
-    required this.garage,
-    required this.logs,
+  _TimelineEvent.fuel(this.fuelLog) : serviceLog = null;
+  _TimelineEvent.service(this.serviceLog) : fuelLog = null;
+
+  bool get isService => serviceLog != null;
+  String get date => isService ? serviceLog!.serviceDate : fuelLog!.date;
+  double get cost => isService ? serviceLog!.totalCost : fuelLog!.fuelCost;
+  double get sortOdo =>
+      isService ? serviceLog!.odometer : fuelLog!.fromOdometer;
+
+  Color nodeColor(AppSemanticColors c) {
+    if (isService) return c.costAmber;
+    final log = fuelLog!;
+    if (log.isPartial) return c.costAmber;
+    if (log.calculatedMileage > 0) return c.mileageGreen;
+    return c.accentPrimary;
+  }
+}
+
+class _TimelineRow extends StatelessWidget {
+  final bool isFirst;
+  final bool isLast;
+  final Color dotColor;
+  final Widget child;
+
+  const _TimelineRow({
+    required this.isFirst,
+    required this.isLast,
+    required this.dotColor,
+    required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-
-    if (logs.isEmpty) {
-      return SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Container(
-          height: MediaQuery.sizeOf(context).height * 0.58,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.build_outlined, size: 60, color: c.textMuted),
-              const SizedBox(height: 16),
-              Text(
-                'No Service Logs Recorded',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'No logs recorded for \'${garage.activeVehicleName}\' yet.\nLog your first service to start tracking!',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: c.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const UploadView(initialIsService: true),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.build_outlined, size: 18, color: Colors.white),
-                label: const Text('Log First Service'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 22,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 18,
+                  child: isFirst
+                      ? null
+                      : VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: c.subtleBorder,
+                        ),
                 ),
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.canvasBg, width: 1.5),
+                  ),
+                ),
+                Expanded(
+                  child: isLast
+                      ? const SizedBox.shrink()
+                      : VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: c.subtleBorder,
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FuelTimelineCard extends StatelessWidget {
+  final FuelLog log;
+  final VoidCallback onTap;
+
+  const _FuelTimelineCard({
+    required this.log,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final fuelColor =
+        AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
+    final hasMileage = !log.isPartial && log.calculatedMileage > 0;
+    final String badgeText = log.isPartial
+        ? 'Partial'
+        : (hasMileage ? Formatters.mileage(log.calculatedMileage) : 'In Tank');
+    final Color badgeColor = hasMileage
+        ? c.mileageGreen
+        : (log.isPartial ? c.costAmber : c.textMuted);
+
+    return Material(
+      color: c.surfaceCard,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.subtleBorder, width: 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Entry #${log.runId}',
+                    style: AppTextStyles.mono(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  if (log.isPartial) ...[
+                    const SizedBox(width: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.costAmber.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        'PARTIAL',
+                        style: AppTextStyles.mono(
+                          color: c.costAmber,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      badgeText,
+                      style: AppTextStyles.mono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: badgeColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    Formatters.shortDate(log.date),
+                    style: TextStyle(color: c.textSecondary, fontSize: 11.5),
+                  ),
+                  if (log.stationName != null &&
+                      log.stationName!.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Icon(
+                      PhosphorIconsRegular.mapPin,
+                      size: 11.5,
+                      color: c.textMuted,
+                    ),
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        log.stationName!,
+                        style: TextStyle(
+                          color: c.textSecondary,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              Divider(height: 16, color: c.subtleBorder),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _CardStat(
+                    label: 'Cost',
+                    value: Formatters.currency(log.fuelCost),
+                    color: c.costAmber,
+                  ),
+                  _CardStat(
+                    label: 'Volume',
+                    value: Formatters.liters(log.litersToFill),
+                    color: c.distanceBlue,
+                  ),
+                  _CardStat(
+                    label: 'Odo',
+                    value: Formatters.odometer(log.fromOdometer),
+                    color: c.textPrimary,
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: fuelColor,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        log.fuelType,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
+}
 
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      itemCount: logs.length,
-      itemBuilder: (context, index) {
-        final log = logs[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: ServiceLogCard(
-            log: log,
-            onTap: () => showServiceLogDetailModal(context, log),
+class _CardStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _CardStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(color: c.textMuted, fontSize: 10.5)),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: AppTextStyles.mono(
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            color: color,
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -891,7 +1280,8 @@ class _DetailRow extends StatelessWidget {
             Container(
               width: 8,
               height: 8,
-              decoration: BoxDecoration(color: leadingDotColor, shape: BoxShape.circle),
+              decoration:
+                  BoxDecoration(color: leadingDotColor, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
           ],
@@ -899,11 +1289,10 @@ class _DetailRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: TextStyle(
+              style: AppTextStyles.mono(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: c.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../../models/app_notification.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
@@ -35,7 +36,7 @@ class NotificationsView extends StatelessWidget {
                     ),
                   IconButton(
                     tooltip: 'Clear all',
-                    icon: Icon(Icons.delete_sweep_outlined, color: c.textSecondary),
+                    icon: Icon(PhosphorIconsRegular.trashSimple, color: c.textSecondary),
                     onPressed: () async {
                       final confirm = await showDialog<bool>(
                         context: context,
@@ -89,7 +90,7 @@ class NotificationsView extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.notifications_none_rounded,
+                        PhosphorIconsRegular.bell,
                         size: 32,
                         color: c.distanceBlue,
                       ),
@@ -266,23 +267,23 @@ class _NotificationCard extends StatelessWidget {
   (IconData, Color) _styleFor(AppNotificationType type, AppSemanticColors c) {
     switch (type) {
       case AppNotificationType.welcome:
-        return (Icons.waving_hand_rounded, c.mileageGreen);
+        return (PhosphorIconsRegular.sparkle, c.mileageGreen);
       case AppNotificationType.serviceDue:
-        return (Icons.build_circle_outlined, c.costAmber);
+        return (PhosphorIconsRegular.wrench, c.costAmber);
       case AppNotificationType.serviceOverdue:
-        return (Icons.warning_amber_rounded, c.accentPrimary);
+        return (PhosphorIconsRegular.warningCircle, c.accentPrimary);
       case AppNotificationType.pucDue:
-        return (Icons.verified_user_outlined, c.costAmber);
+        return (PhosphorIconsRegular.certificate, c.costAmber);
       case AppNotificationType.insuranceDue:
-        return (Icons.shield_outlined, c.costAmber);
+        return (PhosphorIconsRegular.shieldCheck, c.costAmber);
       case AppNotificationType.fcDue:
-        return (Icons.assignment_turned_in_outlined, c.costAmber);
+        return (PhosphorIconsRegular.checkCircle, c.costAmber);
       case AppNotificationType.fillUpNudge:
-        return (Icons.local_gas_station_rounded, c.distanceBlue);
+        return (PhosphorIconsRegular.gasPump, c.distanceBlue);
       case AppNotificationType.milestone:
-        return (Icons.emoji_events_rounded, c.mileageGreen);
+        return (PhosphorIconsRegular.sparkle, c.mileageGreen);
       case AppNotificationType.announcement:
-        return (Icons.campaign_rounded, c.distanceBlue);
+        return (PhosphorIconsRegular.bellRinging, c.distanceBlue);
     }
   }
 }

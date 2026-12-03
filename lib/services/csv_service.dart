@@ -212,7 +212,7 @@ class CsvService {
     return val;
   }
 
-  /// Exports user-entered fuel log fields to CSV matching Fuel Logger privacy policy
+  /// Exports user-entered fuel log fields to CSV matching Tadren privacy policy
   /// (derived per-run cycle pairing columns remain omitted).
   static String exportLogsToCsv(List<FuelLog> logs) {
     if (logs.isEmpty) return '';

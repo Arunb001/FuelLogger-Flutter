@@ -8,6 +8,9 @@ class MetricTile extends StatelessWidget {
   final Color? valueColor;
   final Color? iconColor;
   final IconData? icon;
+  final Color? statusDotColor;
+  final double? progress;
+  final Color? progressColor;
   final VoidCallback? onTap;
 
   const MetricTile({
@@ -18,6 +21,9 @@ class MetricTile extends StatelessWidget {
     this.valueColor,
     this.iconColor,
     this.icon,
+    this.statusDotColor,
+    this.progress,
+    this.progressColor,
     this.onTap,
   });
 
@@ -28,13 +34,11 @@ class MetricTile extends StatelessWidget {
     final resolvedIconColor = iconColor ?? resolvedValueColor;
 
     final inner = Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: onTap != null ? Colors.transparent : c.surfaceCard,
-        borderRadius: BorderRadius.circular(18),
-        border: context.isDarkTheme
-            ? null
-            : Border.all(color: c.subtleBorder, width: 1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.subtleBorder, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -44,25 +48,31 @@ class MetricTile extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  label,
+                  label.toUpperCase(),
                   style: TextStyle(
                     color: c.textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (icon != null)
+              if (statusDotColor != null) ...[
+                const SizedBox(width: 6),
                 Container(
-                  padding: const EdgeInsets.all(5),
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
-                    color: resolvedIconColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    color: statusDotColor,
+                    shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, size: 14, color: resolvedIconColor),
                 ),
+              ] else if (icon != null) ...[
+                const SizedBox(width: 6),
+                Icon(icon, size: 15, color: resolvedIconColor),
+              ],
             ],
           ),
           const SizedBox(height: 10),
@@ -71,21 +81,38 @@ class MetricTile extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: TextStyle(
+              style: AppTextStyles.mono(
                 color: resolvedValueColor,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
                 letterSpacing: -0.3,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
               maxLines: 1,
             ),
           ),
+          if (progress != null) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(1),
+              child: LinearProgressIndicator(
+                value: progress!.clamp(0.0, 1.0),
+                minHeight: 2.5,
+                backgroundColor: c.subtleBorder,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  progressColor ?? resolvedValueColor,
+                ),
+              ),
+            ),
+          ],
           if (subtitle != null) ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Text(
               subtitle!,
-              style: TextStyle(color: c.textMuted, fontSize: 11),
+              style: AppTextStyles.mono(
+                color: c.textMuted,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w500,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -98,9 +125,9 @@ class MetricTile extends StatelessWidget {
 
     return Material(
       color: c.surfaceCard,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: inner,
       ),

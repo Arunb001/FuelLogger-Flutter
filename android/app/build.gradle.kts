@@ -48,11 +48,11 @@ android {
         create("dev") {
             dimension = "default"
             applicationIdSuffix = ".dev"
-            resValue("string", "app_name", "Fuel Logger (DEV)")
+            resValue("string", "app_name", "Tadren (DEV)")
         }
         create("prod") {
             dimension = "default"
-            resValue("string", "app_name", "Fuel Logger")
+            resValue("string", "app_name", "Tadren")
         }
     }
 

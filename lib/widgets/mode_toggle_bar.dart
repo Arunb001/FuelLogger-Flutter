@@ -1,9 +1,111 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import '../theme/app_theme.dart';
 
+/// Cockpit segmented bar supporting 2 or more segments with 1px hairline
+/// borders and crisp active thumb animation.
+class CockpitSegmentedBar<T> extends StatelessWidget {
+  final T value;
+  final List<CockpitSegment<T>> segments;
+  final ValueChanged<T> onChanged;
+  final double height;
+
+  const CockpitSegmentedBar({
+    super.key,
+    required this.value,
+    required this.segments,
+    required this.onChanged,
+    this.height = 42,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final activeIdx = segments.indexWhere((s) => s.value == value).clamp(0, segments.length - 1);
+    final activeSeg = segments[activeIdx];
+    final activeBg = activeSeg.activeColor ?? c.accentPrimary;
+    final isDark = context.isDarkTheme;
+    final defaultActiveFg = (activeBg == c.costAmber && isDark)
+        ? const Color(0xFF0B0B0C)
+        : Colors.white;
+
+    final alignmentX = segments.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * activeIdx / (segments.length - 1));
+
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: c.surfaceElevated,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.subtleBorder, width: 1),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final segWidth = constraints.maxWidth / segments.length;
+          return Stack(
+            children: [
+              AnimatedAlign(
+                alignment: Alignment(alignmentX, 0),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: Container(
+                  width: segWidth,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: activeBg,
+                    borderRadius: BorderRadius.circular(7.5),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final seg in segments)
+                    Expanded(
+                      child: _SegmentTile(
+                        icon: seg.icon,
+                        label: seg.label,
+                        selected: seg.value == value,
+                        activeForeground: seg.activeForeground ?? defaultActiveFg,
+                        inactiveForeground: c.textSecondary,
+                        onTap: () {
+                          if (seg.value != value) {
+                            HapticFeedback.selectionClick();
+                            onChanged(seg.value);
+                          }
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class CockpitSegment<T> {
+  final T value;
+  final String label;
+  final IconData? icon;
+  final Color? activeColor;
+  final Color? activeForeground;
+
+  const CockpitSegment({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.activeColor,
+    this.activeForeground,
+  });
+}
+
 /// Custom animated sliding pill switcher for toggling between Fuel and Service
-/// modes across Upload, Insights, and Logs screens (P8.4).
+/// modes across Upload, Insights, and Logs screens.
 class ModeToggleBar extends StatelessWidget {
   final bool isService;
   final ValueChanged<bool> onChanged;
@@ -21,100 +123,38 @@ class ModeToggleBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final activeColor = isService ? c.costAmber : c.accentPrimary;
-    final activeForeground = (isService && context.isDarkTheme)
-        ? const Color(0xFF14161C)
-        : Colors.white;
-
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: c.subtleBorder.withOpacity(context.isDarkTheme ? 0.8 : 1.0),
-          width: 0.9,
+    return CockpitSegmentedBar<bool>(
+      value: isService,
+      onChanged: onChanged,
+      height: 44,
+      segments: [
+        CockpitSegment<bool>(
+          value: false,
+          label: fuelLabel,
+          icon: PhosphorIconsRegular.gasPump,
+          activeColor: c.accentPrimary,
         ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segmentWidth = constraints.maxWidth / 2;
-          return Stack(
-            children: [
-              AnimatedAlign(
-                alignment:
-                    isService ? Alignment.centerRight : Alignment.centerLeft,
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                child: Container(
-                  width: segmentWidth,
-                  height: double.infinity,
-                  decoration: BoxDecoration(
-                    color: activeColor,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: activeColor.withOpacity(0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ToggleSegment(
-                      icon: Icons.local_gas_station_rounded,
-                      label: fuelLabel,
-                      selected: !isService,
-                      activeForeground: activeForeground,
-                      inactiveForeground: c.textSecondary,
-                      onTap: () {
-                        if (isService) {
-                          HapticFeedback.selectionClick();
-                          onChanged(false);
-                        }
-                      },
-                    ),
-                  ),
-                  Expanded(
-                    child: _ToggleSegment(
-                      icon: Icons.build_circle_outlined,
-                      label: serviceLabel,
-                      selected: isService,
-                      activeForeground: activeForeground,
-                      inactiveForeground: c.textSecondary,
-                      onTap: () {
-                        if (!isService) {
-                          HapticFeedback.selectionClick();
-                          onChanged(true);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
+        CockpitSegment<bool>(
+          value: true,
+          label: serviceLabel,
+          icon: PhosphorIconsRegular.wrench,
+          activeColor: c.costAmber,
+        ),
+      ],
     );
   }
 }
 
-class _ToggleSegment extends StatelessWidget {
-  final IconData icon;
+class _SegmentTile extends StatelessWidget {
+  final IconData? icon;
   final String label;
   final bool selected;
   final Color activeForeground;
   final Color inactiveForeground;
   final VoidCallback onTap;
 
-  const _ToggleSegment({
-    required this.icon,
+  const _SegmentTile({
+    this.icon,
     required this.label,
     required this.selected,
     required this.activeForeground,
@@ -131,25 +171,22 @@ class _ToggleSegment extends StatelessWidget {
       onTap: onTap,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AnimatedScale(
-                scale: selected ? 1.06 : 0.96,
-                duration: const Duration(milliseconds: 180),
-                child: Icon(icon, size: 17, color: fg),
-              ),
-              const SizedBox(width: 7),
+              if (icon != null) ...[
+                Icon(icon, size: 15.5, color: fg),
+                const SizedBox(width: 6),
+              ],
               Flexible(
                 child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 180),
+                  duration: const Duration(milliseconds: 160),
                   style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    fontFamily: AppTextStyles.displayFontFamily,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                     color: fg,
-                    fontFamily:
-                        Theme.of(context).textTheme.bodyMedium?.fontFamily,
                   ),
                   child: Text(
                     label,

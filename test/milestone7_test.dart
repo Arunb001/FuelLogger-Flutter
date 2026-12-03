@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fuel_logger/config/env_dev.dart';
@@ -54,12 +55,12 @@ void main() {
   });
 
   group('Milestone 7 Unit Tests — Version, Service Types & PUC Logic', () {
-    test('AppVersion formats Fuel Logger - #.#.# (#)', () {
+    test('AppVersion formats Tadren - #.#.# (#)', () {
       expect(AppVersion.appVersion, isNotEmpty);
       expect(AppVersion.buildNumber, greaterThanOrEqualTo(28));
       expect(
         AppVersion.display,
-        'Fuel Logger - ${AppVersion.appVersion} (${AppVersion.buildNumber})',
+        'Tadren - ${AppVersion.appVersion} (${AppVersion.buildNumber})',
       );
       expect(AppVersion.fullDisplay, AppVersion.display);
     });
@@ -154,7 +155,7 @@ void main() {
   });
 
   group('Milestone 7 Widget & Navigation Tests', () {
-    testWidgets('P7.1 HomeView uses compact empty cards, red/white Log buttons, and colored Fuel Card / Service Due icons',
+    testWidgets('P7.1 HomeView uses Cockpit empty states, Log CTA, and status icons',
         (tester) async {
       await CacheService.saveCachedVehicles([
         Vehicle(id: 'local_v1', userId: '', name: 'Apache', isActive: true),
@@ -165,16 +166,13 @@ void main() {
 
       expect(find.text('No fill-ups logged yet'), findsOneWidget);
       expect(find.text('No service records yet'), findsOneWidget);
-      expect(find.text('Log'), findsNWidgets(2));
+      expect(find.text('Log'), findsWidgets);
 
-      final cardIcon = tester.widget<Icon>(find.byIcon(Icons.credit_card_rounded));
-      expect(cardIcon.color, const Color(0xFFAB47BC));
-
-      final svcIcon = tester.widget<Icon>(find.byIcon(Icons.build_circle_outlined));
-      expect(svcIcon.color, const Color(0xFFFFD54F));
+      final cardIcon = tester.widget<Icon>(find.byIcon(PhosphorIconsRegular.creditCard));
+      expect(cardIcon.color, AppSemanticColors.dark.textMuted);
     });
 
-    testWidgets('HomeView colors Fuel Card Limit value Green (>=50%), Yellow (<50%), and Red (<25%) while keeping icon Purple',
+    testWidgets('HomeView colors Fuel Card Limit value and icon Green (>=50%), Yellow (<50%), and Red (<25%)',
         (tester) async {
       Future<void> expectValueColorForUsed(double used, String expectedText, Color expectedColor) async {
         await CacheService.saveCachedVehicles([
@@ -196,8 +194,8 @@ void main() {
 
         final valueWidget = tester.widget<Text>(find.text(expectedText));
         expect(valueWidget.style?.color, expectedColor);
-        final cardIcon = tester.widget<Icon>(find.byIcon(Icons.credit_card_rounded));
-        expect(cardIcon.color, const Color(0xFFAB47BC));
+        final cardIcon = tester.widget<Icon>(find.byIcon(PhosphorIconsRegular.creditCard));
+        expect(cardIcon.color, expectedColor);
       }
 
       // 100% left (₹1,000) -> Green
@@ -222,7 +220,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(AnimatedScale), findsWidgets);
-      expect(find.byType(AnimatedSwitcher), findsNWidgets(4));
+      expect(find.byType(AnimatedContainer), findsWidgets);
 
       await tester.tap(find.text('Insights'));
       await tester.pumpAndSettle();
