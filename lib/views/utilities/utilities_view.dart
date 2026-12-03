@@ -30,71 +30,64 @@ class UtilitiesView extends StatelessWidget {
     final String cardsStatus;
     final Color cardsBadgeColor;
     if (cards.isEmpty) {
-      cardsStatus = 'Not configured';
+      cardsStatus = 'ADD CARD';
       cardsBadgeColor = c.textMuted;
     } else if (primaryCard != null) {
-      final remStr = primaryCard.cardLimit > 0 && primaryCard.remaining <= 0
-          ? '₹0'
-          : Formatters.currency(
-              primaryCard.remaining,
-              decimals: primaryCard.remaining % 1 != 0,
-            );
-      cardsStatus =
-          '${cards.length} ${cards.length == 1 ? 'card' : 'cards'} • ${primaryCard.cardName} $remStr left';
+      cardsStatus = '${cards.length} ${cards.length == 1 ? 'CARD' : 'CARDS'}';
       cardsBadgeColor = primaryCard.balanceStatus.color(c);
     } else {
-      cardsStatus =
-          '${cards.length} ${cards.length == 1 ? 'card' : 'cards'} • No primary set';
-      cardsBadgeColor = c.distanceBlue;
+      cardsStatus = '${cards.length} ${cards.length == 1 ? 'CARD' : 'CARDS'}';
+      cardsBadgeColor = c.costAmber;
     }
 
     final pucStatus = vehicle?.pucStatus() ?? PucStatus.notSet;
     final pucDays = vehicle?.pucRemainingDays();
-    final vLabel = vehicle?.name ?? 'My Vehicle';
 
     final (String pucStatusText, Color pucColor) = switch (pucStatus) {
-      PucStatus.valid => ('$vLabel: ${pucDays ?? 0} days left', c.mileageGreen),
+      PucStatus.valid => ('${pucDays ?? 0}d OK', c.mileageGreen),
       PucStatus.expiringSoon => (
-          pucDays == 0 ? '$vLabel: Expires today' : '$vLabel: $pucDays days left',
+          pucDays == 0 ? 'TODAY' : '${pucDays ?? 0}d SOON',
           c.costAmber,
         ),
-      PucStatus.expired => (
-          '$vLabel: Expired ${(pucDays ?? 0).abs()}d ago',
-          c.accentPrimary,
-        ),
-      PucStatus.notSet => ('$vLabel: Not set', c.textMuted),
+      PucStatus.expired => ('EXP', c.accentPrimary),
+      PucStatus.notSet => ('SET NOW', c.textMuted),
     };
 
     final policies = garage.insurances;
-    final (String insStatusText, Color insColor) = _insuranceBadge(
-      vLabel,
-      policies,
-      c,
-    );
+    final (String insStatusText, Color insColor) = _insuranceBadge(policies, c);
 
     final fcStatus = vehicle?.fcStatus() ?? FcStatus.notSet;
     final fcDays = vehicle?.fcRemainingDays();
     final (String fcStatusText, Color fcColor) = switch (fcStatus) {
-      FcStatus.valid => ('$vLabel: ${fcDays ?? 0} days left', c.mileageGreen),
+      FcStatus.valid => ('${fcDays ?? 0}d OK', c.mileageGreen),
       FcStatus.expiringSoon => (
-          fcDays == 0 ? '$vLabel: Expires today' : '$vLabel: $fcDays days left',
+          fcDays == 0 ? 'TODAY' : '${fcDays ?? 0}d SOON',
           c.costAmber,
         ),
-      FcStatus.expired => (
-          '$vLabel: Expired ${(fcDays ?? 0).abs()}d ago',
-          c.accentPrimary,
-        ),
-      FcStatus.notSet => ('$vLabel: Not set', c.textMuted),
+      FcStatus.expired => ('EXP', c.accentPrimary),
+      FcStatus.notSet => ('SET NOW', c.textMuted),
     };
 
     final totalLogs = garage.fuelLogs.length + garage.serviceLogs.length;
-    final reportsBadge = totalLogs == 0
-        ? '$vLabel: Ready for CSV / PDF'
-        : '$vLabel: $totalLogs records • CSV / PDF';
+    final reportsBadge = totalLogs == 0 ? 'READY' : '$totalLogs LOGS';
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Utilities'),
+        title: Row(
+          children: [
+            const Text('Utilities'),
+            const Spacer(),
+            Text(
+              'GLOVEBOX BAY',
+              style: AppTextStyles.mono(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: c.textMuted,
+              ),
+            ),
+          ],
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -102,7 +95,7 @@ class UtilitiesView extends StatelessWidget {
         backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -110,12 +103,6 @@ class UtilitiesView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'GLOVEBOX BAY',
-                    style: AppTextStyles.sectionHeader(c),
-                  ),
-                  const SizedBox(height: 10),
-
                   // Matte-carbon Primary Fuel Card Gauge Strip
                   if (primaryCard != null) ...[
                     _MatteFuelCardGauge(
@@ -148,9 +135,9 @@ class UtilitiesView extends StatelessWidget {
                             icon: PhosphorIconsRegular.creditCard,
                             iconColor: primaryCard != null
                                 ? primaryCard.balanceStatus.color(c)
-                                : c.accentPrimary,
+                                : c.mileageGreen,
                             title: 'Fuel Cards',
-                            subtitle: 'Manage monthly limits & auto-resets',
+                            subtitle: 'Monthly limits & card resets',
                             badgeText: cardsStatus,
                             badgeColor: cardsBadgeColor,
                             onTap: () {
@@ -167,10 +154,10 @@ class UtilitiesView extends StatelessWidget {
                           _GloveboxRow(
                             icon: PhosphorIconsRegular.certificate,
                             iconColor: pucStatus == PucStatus.notSet
-                                ? c.distanceBlue
+                                ? c.textMuted
                                 : pucColor,
                             title: 'Pollution Certificate',
-                            subtitle: 'Track vehicle PUC expiry & renewal cycle',
+                            subtitle: 'PUC expiry & 6m renewal',
                             badgeText: pucStatusText,
                             badgeColor: pucColor,
                             onTap: () {
@@ -188,9 +175,9 @@ class UtilitiesView extends StatelessWidget {
                           _GloveboxRow(
                             icon: PhosphorIconsRegular.shieldCheck,
                             iconColor:
-                                policies.isEmpty ? c.distanceBlue : insColor,
-                            title: 'Insurance',
-                            subtitle: 'Manage motor policies & renewal deadlines',
+                                policies.isEmpty ? c.textMuted : insColor,
+                            title: 'Insurance Policies',
+                            subtitle: 'Multi-policy tracker',
                             badgeText: insStatusText,
                             badgeColor: insColor,
                             onTap: () {
@@ -205,13 +192,12 @@ class UtilitiesView extends StatelessWidget {
                           ),
                           Divider(height: 1, color: c.subtleBorder),
                           _GloveboxRow(
-                            icon: PhosphorIconsRegular.checkCircle,
+                            icon: PhosphorIconsRegular.fileText,
                             iconColor: fcStatus == FcStatus.notSet
-                                ? c.costAmber
+                                ? c.textMuted
                                 : fcColor,
                             title: 'Vehicle FC',
-                            subtitle:
-                                'Track Fitness Certificate validity & renewals',
+                            subtitle: 'Fitness validity & alerts',
                             badgeText: fcStatusText,
                             badgeColor: fcColor,
                             onTap: () {
@@ -226,14 +212,14 @@ class UtilitiesView extends StatelessWidget {
                           ),
                           Divider(height: 1, color: c.subtleBorder),
                           _GloveboxRow(
-                            icon: PhosphorIconsRegular.filePdf,
-                            iconColor: c.mileageGreen,
-                            title: 'Reports',
-                            subtitle:
-                                'CSV backups & monthly Fuel / Service PDF reports',
+                            icon: PhosphorIconsRegular.export,
+                            iconColor: c.accentPrimary,
+                            title: 'Reports & Data Backup',
+                            subtitle: 'PDF summary & CSV transfer',
                             badgeText: reportsBadge,
-                            badgeColor:
-                                totalLogs == 0 ? c.textMuted : c.mileageGreen,
+                            badgeColor: totalLogs == 0
+                                ? c.textMuted
+                                : c.textSecondary,
                             onTap: () {
                               HapticFeedback.selectionClick();
                               Navigator.push(
@@ -258,12 +244,11 @@ class UtilitiesView extends StatelessWidget {
   }
 
   (String, Color) _insuranceBadge(
-    String vLabel,
     List<VehicleInsurance> policies,
     AppSemanticColors c,
   ) {
     if (policies.isEmpty) {
-      return ('$vLabel: Not set', c.textMuted);
+      return ('SET NOW', c.textMuted);
     }
     final activePolicies = policies
         .where((p) => p.status() == InsuranceStatus.active)
@@ -271,26 +256,22 @@ class UtilitiesView extends StatelessWidget {
     if (activePolicies.isNotEmpty) {
       activePolicies.sort((a, b) => a.validTo.compareTo(b.validTo));
       final d = activePolicies.first.remainingDays() ?? 0;
-      return ('$vLabel: ${policies.length} policy • ${d}d left', c.mileageGreen);
+      return ('${d}d OK', c.mileageGreen);
     }
     final soon = policies
         .where((p) => p.status() == InsuranceStatus.expiringSoon)
         .toList();
     if (soon.isNotEmpty) {
       final d = soon.first.remainingDays() ?? 0;
-      return (
-        d == 0 ? '$vLabel: Expires today' : '$vLabel: Expiring in ${d}d',
-        c.costAmber,
-      );
+      return (d == 0 ? 'TODAY' : '${d}d SOON', c.costAmber);
     }
     final upcoming = policies
         .where((p) => p.status() == InsuranceStatus.upcoming)
         .toList();
     if (upcoming.isNotEmpty) {
-      return ('$vLabel: ${policies.length} upcoming', c.distanceBlue);
+      return ('UPCOMING', c.costAmber);
     }
-    final d = policies.first.remainingDays() ?? 0;
-    return ('$vLabel: Expired ${d.abs()}d ago', c.accentPrimary);
+    return ('EXP', c.accentPrimary);
   }
 }
 
@@ -306,6 +287,7 @@ class _MatteFuelCardGauge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
+    final isDark = context.isDarkTheme;
     final statusColor = card.balanceStatus.color(c);
     final remText = card.cardLimit > 0 && card.remaining <= 0
         ? '₹0'
@@ -313,48 +295,43 @@ class _MatteFuelCardGauge extends StatelessWidget {
             card.remaining,
             decimals: card.remaining % 1 != 0,
           );
+    final usedText =
+        card.limitUsed <= 0 ? '₹0' : Formatters.currency(card.limitUsed);
 
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF1D1D22), Color(0xFF111114)],
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: statusColor.withOpacity(0.45),
-              width: 1,
-            ),
+            gradient: isDark
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1B1B1F), Color(0xFF121215)],
+                  )
+                : null,
+            color: isDark ? null : c.surfaceCard,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.subtleBorder, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(
-                    PhosphorIconsRegular.creditCard,
-                    size: 16,
-                    color: Color(0xFF9A9AA0),
-                  ),
-                  const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      card.cardName.toUpperCase(),
+                      'PRIMARY FUEL CARD',
                       style: AppTextStyles.mono(
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.1,
-                        color: const Color(0xFFF4F4F2),
+                        color: c.textMuted,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Container(
@@ -363,11 +340,11 @@ class _MatteFuelCardGauge extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.16),
+                      color: statusColor.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
-                      'PRIMARY',
+                      'ACTIVE • RESET ${card.resetDayOrdinal.toUpperCase()}',
                       style: AppTextStyles.mono(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
@@ -377,29 +354,30 @@ class _MatteFuelCardGauge extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
+                  Expanded(
+                    child: Text(
+                      card.cardName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Text(
                     remText,
                     style: AppTextStyles.mono(
-                      fontSize: 24,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: statusColor,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'left of ${Formatters.currency(card.cardLimit)} • resets ${card.resetDayOrdinal}',
-                      style: AppTextStyles.mono(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF9A9AA0),
-                      ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -410,9 +388,31 @@ class _MatteFuelCardGauge extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: card.remainingPercent,
                   minHeight: 3,
-                  backgroundColor: const Color(0xFF2B2B31),
+                  backgroundColor: c.subtleBorder,
                   valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Text(
+                    'USED $usedText',
+                    style: AppTextStyles.mono(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: c.textMuted,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'LIMIT ${Formatters.currency(card.cardLimit)} / MO',
+                    style: AppTextStyles.mono(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: c.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -450,25 +450,18 @@ class _GloveboxRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: c.surfaceElevated,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: c.subtleBorder, width: 1),
-              ),
-              child: Icon(icon, color: iconColor, size: 19),
-            ),
-            const SizedBox(width: 13),
+            Icon(icon, color: iconColor, size: 20),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: c.textPrimary,
                     ),
@@ -476,42 +469,27 @@ class _GloveboxRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: TextStyle(fontSize: 12, color: c.textSecondary),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: badgeColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          badgeText,
-                          style: AppTextStyles.mono(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: badgeColor,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: c.textSecondary),
                   ),
                 ],
               ),
             ),
             const SizedBox(width: 8),
+            Text(
+              badgeText,
+              style: AppTextStyles.mono(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: badgeColor,
+              ),
+            ),
+            const SizedBox(width: 6),
             Icon(
               PhosphorIconsRegular.caretRight,
               color: c.textMuted,
-              size: 16,
+              size: 14,
             ),
           ],
         ),

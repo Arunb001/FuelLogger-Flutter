@@ -156,9 +156,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       ),
       builder: (sheetCtx) {
         return FractionallySizedBox(
-          heightFactor: 0.92,
+          heightFactor: 0.93,
           child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             child: UploadView(
               initialIsService: initialIsService,
               isModalSheet: true,
@@ -235,22 +235,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       destinations: const [
                         NavigationRailDestination(
                           icon: Icon(PhosphorIconsRegular.house),
-                          selectedIcon: Icon(PhosphorIconsFill.house),
+                          selectedIcon: Icon(PhosphorIconsBold.house),
                           label: Text('Home'),
                         ),
                         NavigationRailDestination(
-                          icon: Icon(PhosphorIconsRegular.chartBar),
-                          selectedIcon: Icon(PhosphorIconsFill.chartBar),
+                          icon: Icon(PhosphorIconsRegular.chartLineUp),
+                          selectedIcon: Icon(PhosphorIconsBold.chartLineUp),
                           label: Text('Insights'),
                         ),
                         NavigationRailDestination(
-                          icon: Icon(PhosphorIconsRegular.gasPump),
-                          selectedIcon: Icon(PhosphorIconsFill.gasPump),
+                          icon: Icon(PhosphorIconsRegular.listBullets),
+                          selectedIcon: Icon(PhosphorIconsBold.listBullets),
                           label: Text('Logs'),
                         ),
                         NavigationRailDestination(
                           icon: Icon(PhosphorIconsRegular.wrench),
-                          selectedIcon: Icon(PhosphorIconsFill.wrench),
+                          selectedIcon: Icon(PhosphorIconsBold.wrench),
                           label: Text('Utilities'),
                         ),
                       ],
@@ -276,14 +276,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
-                        vertical: 7,
+                        vertical: 6,
                       ),
                       child: Row(
                         children: [
                           Expanded(
                             child: _NavItem(
                               icon: PhosphorIconsRegular.house,
-                              activeIcon: PhosphorIconsFill.house,
+                              activeIcon: PhosphorIconsBold.house,
                               label: 'Home',
                               selected: _currentIndex == 0,
                               onTap: () => _selectTab(0),
@@ -291,8 +291,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                           Expanded(
                             child: _NavItem(
-                              icon: PhosphorIconsRegular.chartBar,
-                              activeIcon: PhosphorIconsFill.chartBar,
+                              icon: PhosphorIconsRegular.chartLineUp,
+                              activeIcon: PhosphorIconsBold.chartLineUp,
                               label: 'Insights',
                               selected: _currentIndex == 1,
                               onTap: () => _selectTab(1),
@@ -311,12 +311,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 curve: Curves.easeOut,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
+                                    horizontal: 15,
+                                    vertical: 9,
                                   ),
                                   decoration: BoxDecoration(
                                     color: c.accentPrimary,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -324,7 +324,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                       Icon(
                                         PhosphorIconsBold.plus,
                                         color: Colors.white,
-                                        size: 16,
+                                        size: 15,
                                       ),
                                       SizedBox(width: 5),
                                       Text(
@@ -343,8 +343,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                           Expanded(
                             child: _NavItem(
-                              icon: PhosphorIconsRegular.gasPump,
-                              activeIcon: PhosphorIconsFill.gasPump,
+                              icon: PhosphorIconsRegular.listBullets,
+                              activeIcon: PhosphorIconsBold.listBullets,
                               label: 'Logs',
                               selected: _currentIndex == 2,
                               onTap: () => _openLogsTab(serviceMode: false),
@@ -353,7 +353,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           Expanded(
                             child: _NavItem(
                               icon: PhosphorIconsRegular.wrench,
-                              activeIcon: PhosphorIconsFill.wrench,
+                              activeIcon: PhosphorIconsBold.wrench,
                               label: 'Utilities',
                               selected: _currentIndex == 3,
                               onTap: () => _selectTab(3),
@@ -400,34 +400,20 @@ class _NavItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              padding: EdgeInsets.symmetric(
-                horizontal: selected ? 10 : 6,
-                vertical: 3,
-              ),
-              decoration: BoxDecoration(
-                color: selected
-                    ? c.accentPrimary.withOpacity(0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                selected ? activeIcon : icon,
-                color: color,
-                size: 20,
-              ),
+            Icon(
+              selected ? activeIcon : icon,
+              color: color,
+              size: 21,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 180),
+                duration: const Duration(milliseconds: 160),
                 style: TextStyle(
                   fontFamily: AppTextStyles.displayFontFamily,
                   fontSize: 11,

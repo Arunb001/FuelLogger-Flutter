@@ -23,7 +23,8 @@ class UserGuideSheet extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
         color: c.surfaceCard,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: c.subtleBorder, width: 1)),
       ),
       child: Column(
         children: [
@@ -44,15 +45,12 @@ class UserGuideSheet extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: c.mileageGreen.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(PhosphorIconsRegular.bookOpenText, color: c.mileageGreen, size: 22),
+                    Icon(
+                      PhosphorIconsRegular.bookOpenText,
+                      color: c.mileageGreen,
+                      size: 22,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,14 +116,14 @@ class UserGuideSheet extends StatelessWidget {
                   _buildSectionHeader(
                     context,
                     icon: PhosphorIconsRegular.arrowsClockwise,
-                    iconColor: c.distanceBlue,
+                    iconColor: c.accentPrimary,
                     title: '2. Entry Sequence & Progression',
                   ),
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
                     title: 'How Entries Advance',
-                    titleColor: c.distanceBlue,
+                    titleColor: c.textPrimary,
                     content:
                         '• Each complete full-tank cycle has its own Entry #.\n'
                         '• Partial fills stay grouped under the active cycle until a closing Full Tank fill is recorded.',
@@ -171,7 +169,7 @@ class UserGuideSheet extends StatelessWidget {
                   _buildSectionHeader(
                     context,
                     icon: PhosphorIconsRegular.globe,
-                    iconColor: c.distanceBlue,
+                    iconColor: c.costAmber,
                     title: '5. Account & Offline Support',
                   ),
                   const SizedBox(height: 8),
@@ -227,8 +225,8 @@ class UserGuideSheet extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.subtleBorder.withOpacity(0.7)),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.subtleBorder, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

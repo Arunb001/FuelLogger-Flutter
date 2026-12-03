@@ -36,11 +36,11 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   static const AppSemanticColors dark = AppSemanticColors(
     canvasBg: Color(0xFF0B0B0C),
     surfaceCard: Color(0xFF151517),
-    surfaceElevated: Color(0xFF1F1F23),
+    surfaceElevated: Color(0xFF1C1C1F),
     subtleBorder: Color(0xFF262629),
     textPrimary: Color(0xFFF4F4F2),
-    textSecondary: Color(0xFF9A9AA0),
-    textMuted: Color(0xFF66666D),
+    textSecondary: Color(0xFFB2B2B6),
+    textMuted: Color(0xFF8A8A8E),
     accentPrimary: Color(0xFFE63946),
     mileageGreen: Color(0xFF3DDC84),
     distanceBlue: Color(0xFF4EA8DE),
@@ -55,8 +55,8 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     surfaceElevated: Color(0xFFEAEAE4),
     subtleBorder: Color(0xFFDCDCD8),
     textPrimary: Color(0xFF121212),
-    textSecondary: Color(0xFF5F5F66),
-    textMuted: Color(0xFF8A8A91),
+    textSecondary: Color(0xFF4E4E52),
+    textMuted: Color(0xFF747478),
     accentPrimary: Color(0xFFD62839),
     mileageGreen: Color(0xFF0E8A4D),
     distanceBlue: Color(0xFF1D6FA5),
@@ -149,6 +149,7 @@ abstract class AppTextStyles {
   }) {
     return TextStyle(
       fontFamily: monoFontFamily,
+      fontFamilyFallback: const [displayFontFamily],
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -172,7 +173,7 @@ abstract class AppTextStyles {
 class AppTheme {
   static const Color scaffoldBg = Color(0xFF0B0B0C);
   static const Color cardBg = Color(0xFF151517);
-  static const Color surfaceHigh = Color(0xFF1F1F23);
+  static const Color surfaceHigh = Color(0xFF1C1C1F);
   static const Color borderColor = Color(0xFF262629);
 
   static const Color primary = Color(0xFFE63946);

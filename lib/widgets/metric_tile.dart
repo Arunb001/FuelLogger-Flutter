@@ -9,6 +9,7 @@ class MetricTile extends StatelessWidget {
   final Color? iconColor;
   final IconData? icon;
   final Color? statusDotColor;
+  final String? cornerBadge;
   final double? progress;
   final Color? progressColor;
   final VoidCallback? onTap;
@@ -22,6 +23,7 @@ class MetricTile extends StatelessWidget {
     this.iconColor,
     this.icon,
     this.statusDotColor,
+    this.cornerBadge,
     this.progress,
     this.progressColor,
     this.onTap,
@@ -31,10 +33,10 @@ class MetricTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final resolvedValueColor = valueColor ?? c.mileageGreen;
-    final resolvedIconColor = iconColor ?? resolvedValueColor;
+    final resolvedIconColor = iconColor ?? c.textMuted;
 
     final inner = Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: onTap != null ? Colors.transparent : c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
@@ -51,7 +53,7 @@ class MetricTile extends StatelessWidget {
                   label.toUpperCase(),
                   style: TextStyle(
                     color: c.textSecondary,
-                    fontSize: 10.5,
+                    fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
                   ),
@@ -59,7 +61,17 @@ class MetricTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (statusDotColor != null) ...[
+              if (cornerBadge != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  cornerBadge!,
+                  style: AppTextStyles.mono(
+                    color: c.textMuted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ] else if (statusDotColor != null) ...[
                 const SizedBox(width: 6),
                 Container(
                   width: 8,
@@ -75,7 +87,7 @@ class MetricTile extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,

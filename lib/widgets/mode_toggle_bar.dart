@@ -16,7 +16,7 @@ class CockpitSegmentedBar<T> extends StatelessWidget {
     required this.value,
     required this.segments,
     required this.onChanged,
-    this.height = 42,
+    this.height = 36,
   });
 
   @override
@@ -36,7 +36,7 @@ class CockpitSegmentedBar<T> extends StatelessWidget {
 
     return Container(
       height: height,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
         color: c.surfaceElevated,
         borderRadius: BorderRadius.circular(10),
@@ -111,6 +111,8 @@ class ModeToggleBar extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final String fuelLabel;
   final String serviceLabel;
+  final double height;
+  final bool showIcons;
 
   const ModeToggleBar({
     super.key,
@@ -118,6 +120,8 @@ class ModeToggleBar extends StatelessWidget {
     required this.onChanged,
     this.fuelLabel = 'Fuel',
     this.serviceLabel = 'Service',
+    this.height = 36,
+    this.showIcons = false,
   });
 
   @override
@@ -126,18 +130,18 @@ class ModeToggleBar extends StatelessWidget {
     return CockpitSegmentedBar<bool>(
       value: isService,
       onChanged: onChanged,
-      height: 44,
+      height: height,
       segments: [
         CockpitSegment<bool>(
           value: false,
           label: fuelLabel,
-          icon: PhosphorIconsRegular.gasPump,
+          icon: showIcons ? PhosphorIconsRegular.gasPump : null,
           activeColor: c.accentPrimary,
         ),
         CockpitSegment<bool>(
           value: true,
           label: serviceLabel,
-          icon: PhosphorIconsRegular.wrench,
+          icon: showIcons ? PhosphorIconsRegular.wrench : null,
           activeColor: c.costAmber,
         ),
       ],
@@ -176,15 +180,15 @@ class _SegmentTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 15.5, color: fg),
-                const SizedBox(width: 6),
+                Icon(icon, size: 14, color: fg),
+                const SizedBox(width: 5),
               ],
               Flexible(
                 child: AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 160),
                   style: TextStyle(
                     fontFamily: AppTextStyles.displayFontFamily,
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                     color: fg,
                   ),

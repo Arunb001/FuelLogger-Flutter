@@ -43,19 +43,12 @@ class InsuranceView extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: c.distanceBlue.withOpacity(0.14),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                PhosphorIconsRegular.shieldCheck,
-                                size: 32,
-                                color: c.distanceBlue,
-                              ),
+                            Icon(
+                              PhosphorIconsRegular.shieldCheck,
+                              size: 32,
+                              color: c.textMuted,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
                             Text(
                               'No Insurance Policies Added',
                               style: TextStyle(
@@ -159,7 +152,10 @@ class InsuranceView extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: c.surfaceCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.subtleBorder, width: 1),
+        ),
         title: const Text(
           'Delete Insurance Policy?',
           style: TextStyle(fontWeight: FontWeight.bold),
@@ -175,7 +171,7 @@ class InsuranceView extends StatelessWidget {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade900,
+              backgroundColor: c.accentPrimary,
               foregroundColor: Colors.white,
             ),
             child: const Text('Delete'),
@@ -235,8 +231,9 @@ class InsuranceView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: c.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
       ),
       builder: (sheetCtx) {
         bool saving = false;
@@ -453,13 +450,13 @@ class _InsurancePolicyCard extends StatelessWidget {
           'Expired ${(days ?? 0).abs()}d ago',
           c.accentPrimary,
         ),
-      InsuranceStatus.upcoming => ('Upcoming', c.distanceBlue),
+      InsuranceStatus.upcoming => ('Upcoming', c.costAmber),
     };
 
     return Card(
       margin: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         onTap: onEdit,
         child: Padding(
           padding: const EdgeInsets.all(16),

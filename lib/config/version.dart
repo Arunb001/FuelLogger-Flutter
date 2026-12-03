@@ -1,8 +1,8 @@
 /// Centralized Application Version Metadata for Tadren
 /// Maintains Semantic Versioning (SemVer) and Android Build Numbers across the entire project.
 class AppVersion {
-  static const String appVersion = "3.4.0";
-  static const int buildNumber = 29;
+  static const String appVersion = "3.4.1";
+  static const int buildNumber = 30;
   static const String buildEdition = "Release";
 
   /// Standard display string: "Tadren - 3.4.0 (29)"

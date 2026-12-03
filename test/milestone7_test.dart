@@ -164,7 +164,7 @@ void main() {
 
       await tester.pumpWidget(_wrap(garage: garage, child: const HomeView()));
 
-      expect(find.text('No fill-ups logged yet'), findsOneWidget);
+      expect(find.text('NO FILL-UPS LOGGED YET'), findsOneWidget);
       expect(find.text('No service records yet'), findsOneWidget);
       expect(find.text('Log'), findsWidgets);
 
@@ -241,16 +241,16 @@ void main() {
 
       await tester.pumpWidget(_wrap(garage: garage, child: const SettingsView()));
 
-      expect(find.text('Select Vehicle'), findsOneWidget);
-      expect(find.text('Add New Vehicle'), findsOneWidget);
-      expect(find.text('Delete Current Vehicle'), findsOneWidget);
+      expect(find.text('City'), findsOneWidget);
+      expect(find.text('+ Add Vehicle'), findsOneWidget);
+      expect(find.byTooltip('Delete Vehicle'), findsOneWidget);
       expect(find.text(AppVersion.display), findsOneWidget);
 
-      final yTheme = tester.getTopLeft(find.text('Theme Mode')).dy;
-      final yVehicle = tester.getTopLeft(find.text('Vehicle Customization')).dy;
+      final yTheme = tester.getTopLeft(find.text('THEME MODE')).dy;
+      final yVehicle = tester.getTopLeft(find.text('VEHICLE CUSTOMIZATION')).dy;
       final yNotifs = tester.getTopLeft(find.text('Notifications & Reminders')).dy;
       final yAccount = tester.getTopLeft(find.text('Account')).dy;
-      final yGuide = tester.getTopLeft(find.text('User Guide & FAQs')).dy;
+      final yGuide = tester.getTopLeft(find.text('User Guide')).dy;
       final ySupport = tester.getTopLeft(find.text('Developer Support')).dy;
 
       expect(find.text('Manage Fuel Types'), findsNothing);
@@ -323,7 +323,7 @@ void main() {
       await tester.pumpWidget(_wrap(garage: garage, child: const UtilitiesView()));
       expect(find.text('Fuel Cards'), findsOneWidget);
       expect(find.text('Pollution Certificate'), findsOneWidget);
-      expect(find.textContaining('10 days left'), findsOneWidget);
+      expect(find.textContaining('10d SOON'), findsOneWidget);
 
       await tester.tap(find.text('Fuel Cards'));
       await tester.pumpAndSettle();

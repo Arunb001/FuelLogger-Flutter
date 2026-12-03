@@ -249,10 +249,10 @@ void main() {
         _wrapWithProviders(garage: garage, child: const CalculationsView()),
       );
 
-      final volY = tester.getTopLeft(find.text('Total Fuel Volume').first).dy;
-      final latestY = tester.getTopLeft(find.text('Latest Mileage').first).dy;
-      final bestY = tester.getTopLeft(find.text('Best Mileage').first).dy;
-      final lowestY = tester.getTopLeft(find.text('Lowest Mileage').first).dy;
+      final volY = tester.getTopLeft(find.text('TOTAL FUEL VOLUME').first).dy;
+      final latestY = tester.getTopLeft(find.text('LATEST MILEAGE').first).dy;
+      final bestY = tester.getTopLeft(find.text('BEST MILEAGE').first).dy;
+      final lowestY = tester.getTopLeft(find.text('LOWEST MILEAGE').first).dy;
 
       // P6: Row 2B (Total Fuel Volume) appears above Row 3 (Latest Mileage) & Row 4 (Best / Lowest Mileage)
       expect(volY < latestY, isTrue);
@@ -261,9 +261,9 @@ void main() {
 
       await tester.tap(find.text('Service'));
       await tester.pumpAndSettle();
-      expect(find.text('Maintenance Overview'), findsOneWidget);
-      expect(find.text('Total Service Cost'), findsOneWidget);
-      expect(find.text('Breakdown by Service Type'), findsOneWidget);
+      expect(find.text('MAINTENANCE TELEMETRY'), findsOneWidget);
+      expect(find.text('TOTAL SERVICE COST'), findsOneWidget);
+      expect(find.text('BREAKDOWN BY SERVICE TYPE'), findsOneWidget);
     });
 
     testWidgets('UploadView shows Fuel/Service toggle & Fuel Card dropdown when cards exist',
@@ -352,7 +352,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Theme Mode'), findsOneWidget);
+      expect(find.text('THEME MODE'), findsOneWidget);
       expect(find.text('Appearance'), findsNothing);
       expect(find.textContaining('free'), findsNothing);
     });

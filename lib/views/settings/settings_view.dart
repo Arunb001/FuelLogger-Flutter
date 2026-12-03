@@ -23,9 +23,6 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  final _renameController = TextEditingController();
-  final _addVehicleController = TextEditingController();
-
   String _selectedIcon = 'bike';
   String _selectedColor = 'red';
   String? _syncedVehicleId;
@@ -51,55 +48,126 @@ class _SettingsViewState extends State<SettingsView> {
 
   void _syncVehicleFields(GarageProvider garage) {
     _syncedVehicleId = garage.activeVehicle?.id;
-    _renameController.text = garage.activeVehicleName;
     _selectedIcon = garage.activeVehicle?.iconKey ?? 'bike';
     _selectedColor = garage.activeVehicle?.colorKey ?? 'red';
   }
 
-  @override
-  void dispose() {
-    _renameController.dispose();
-    _addVehicleController.dispose();
-    super.dispose();
+  Future<void> _autoSaveCustomization({
+    required String iconKey,
+    required String colorKey,
+  }) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedIcon = iconKey;
+      _selectedColor = colorKey;
+    });
+    await context.read<GarageProvider>().updateCustomization(
+          iconKey: iconKey,
+          colorKey: colorKey,
+        );
   }
 
-  Future<void> _saveCustomization() async {
-    final garage = context.read<GarageProvider>();
-    final newName = _renameController.text.trim();
-
-    if (newName.isNotEmpty) {
-      await garage.renameActiveVehicle(newName);
-    }
-
-    await garage.updateCustomization(
-      iconKey: _selectedIcon,
-      colorKey: _selectedColor,
+  Future<void> _showAddVehicleDialog() async {
+    final c = context.appColors;
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.subtleBorder, width: 1),
+        ),
+        title: const Text(
+          'Add Vehicle',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Vehicle Name *',
+            hintText: 'e.g. KTM Duke 390',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final clean = ctrl.text.trim();
+              if (clean.isEmpty) return;
+              Navigator.pop(ctx, clean);
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
     );
+    ctrl.dispose();
 
-    if (mounted) {
-      _renameController.text = garage.activeVehicleName;
-      showCustomSnackBar(context, 'Vehicle customization saved!');
-    }
-  }
-
-  Future<void> _addNewVehicle() async {
+    if (name == null || !mounted) return;
     final garage = context.read<GarageProvider>();
-    final name = _addVehicleController.text.trim();
-    if (name.isEmpty) return;
-
     final ok = await garage.addVehicle(name);
     if (!mounted) return;
 
     if (ok) {
-      _addVehicleController.clear();
-      _renameController.text = garage.activeVehicleName;
-      setState(() {
-        _selectedIcon = garage.activeVehicle?.iconKey ?? 'bike';
-        _selectedColor = garage.activeVehicle?.colorKey ?? 'red';
-      });
+      setState(() => _syncVehicleFields(garage));
       showCustomSnackBar(context, 'New vehicle \'$name\' created!');
     } else {
       showCustomSnackBar(context, 'Failed to create vehicle.', isError: true);
+    }
+  }
+
+  Future<void> _showRenameVehicleDialog() async {
+    final c = context.appColors;
+    final garage = context.read<GarageProvider>();
+    final ctrl = TextEditingController(text: garage.activeVehicleName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.subtleBorder, width: 1),
+        ),
+        title: const Text(
+          'Rename Vehicle',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Vehicle Nickname *',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final clean = ctrl.text.trim();
+              if (clean.isEmpty) return;
+              Navigator.pop(ctx, clean);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (newName == null || !mounted) return;
+    await garage.renameActiveVehicle(newName);
+    if (mounted) {
+      showCustomSnackBar(context, 'Vehicle renamed to \'$newName\'');
     }
   }
 
@@ -123,6 +191,10 @@ class _SettingsViewState extends State<SettingsView> {
       builder: (ctx) {
         return AlertDialog(
           backgroundColor: c.surfaceCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.subtleBorder, width: 1),
+          ),
           title: Text(
             'Delete Vehicle?',
             style: TextStyle(color: c.accentPrimary, fontWeight: FontWeight.w700),
@@ -140,7 +212,7 @@ class _SettingsViewState extends State<SettingsView> {
                 Navigator.pop(ctx);
                 final ok = await garage.deleteVehicle(target);
                 if (mounted && ok) {
-                  _renameController.text = garage.activeVehicleName;
+                  setState(() => _syncVehicleFields(garage));
                   showCustomSnackBar(context, 'Vehicle deleted.');
                 }
               },
@@ -154,6 +226,218 @@ class _SettingsViewState extends State<SettingsView> {
               ),
             ),
           ],
+        );
+      },
+    );
+  }
+
+  void _showNotificationsSheet() {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: c.subtleBorder,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'NOTIFICATION PREFERENCES',
+                      style: AppTextStyles.sectionHeader(c),
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: Colors.white,
+                      activeTrackColor: c.accentPrimary,
+                      title: const Text('Enable Notifications'),
+                      subtitle: const Text(
+                        'Master switch for reminders, milestones & updates',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _notifPrefs.enabled,
+                      onChanged: (val) async {
+                        final next = _notifPrefs.copyWith(enabled: val);
+                        setState(() => _notifPrefs = next);
+                        setSheetState(() {});
+                        await NotificationService.applyPreferences(next);
+                      },
+                    ),
+                    if (_notifPrefs.enabled) ...[
+                      Divider(color: c.subtleBorder, height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: Colors.white,
+                        activeTrackColor: c.accentPrimary,
+                        title: const Text('Service Due Reminders'),
+                        subtitle: const Text(
+                          'Alert when maintenance or PUC is due soon',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: _notifPrefs.serviceDueReminders,
+                        onChanged: (val) async {
+                          final next = _notifPrefs.copyWith(
+                            serviceDueReminders: val,
+                          );
+                          setState(() => _notifPrefs = next);
+                          setSheetState(() {});
+                          await NotificationService.applyPreferences(next);
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: Colors.white,
+                        activeTrackColor: c.accentPrimary,
+                        title: Text(
+                          'Fill-Up Nudge (${_notifPrefs.fillUpNudgeDays}d idle)',
+                        ),
+                        subtitle: const Text(
+                          'Gentle check-in if no fill-up logged in 2 weeks',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: _notifPrefs.fillUpNudge,
+                        onChanged: (val) async {
+                          final next = _notifPrefs.copyWith(fillUpNudge: val);
+                          setState(() => _notifPrefs = next);
+                          setSheetState(() {});
+                          await NotificationService.applyPreferences(next);
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: Colors.white,
+                        activeTrackColor: c.accentPrimary,
+                        title: const Text('Milestones & Wishes'),
+                        subtitle: const Text(
+                          'Odometer milestones and occasional festive wishes',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: _notifPrefs.wishesAndTips &&
+                            _notifPrefs.milestones,
+                        onChanged: (val) async {
+                          final next = _notifPrefs.copyWith(
+                            wishesAndTips: val,
+                            milestones: val,
+                          );
+                          setState(() => _notifPrefs = next);
+                          setSheetState(() {});
+                          await NotificationService.applyPreferences(next);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showAccountSheet(AuthProvider auth) {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: c.subtleBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Text('ACCOUNT', style: AppTextStyles.sectionHeader(c)),
+                const SizedBox(height: 8),
+                Text(
+                  auth.userEmail,
+                  style: AppTextStyles.mono(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                if (!auth.isGuest) ...[
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetCtx);
+                      _showSetPasswordDialog();
+                    },
+                    icon: Icon(
+                      PhosphorIconsRegular.key,
+                      size: 16,
+                      color: c.textPrimary,
+                    ),
+                    label: const Text('Set Password'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    _showSignOutDialog();
+                  },
+                  icon: const Icon(
+                    PhosphorIconsRegular.signOut,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                  label: Text(
+                    auth.isGuest ? 'Exit Guest Mode' : 'Sign Out',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: c.accentPrimary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -317,9 +601,25 @@ class _SettingsViewState extends State<SettingsView> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Settings & Garage'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Center(
+              child: Text(
+                'TADREN ${AppVersion.appVersion}',
+                style: AppTextStyles.mono(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  color: c.textMuted,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -327,709 +627,413 @@ class _SettingsViewState extends State<SettingsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Theme Mode (Cockpit | Swiss Light | System)
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: c.surfaceCard,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.subtleBorder, width: 1),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            PhosphorIconsRegular.sun,
-                            color: c.distanceBlue,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Theme Mode',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
+                // 1. THEME MODE (Cockpit | Swiss Light | System)
+                Text('THEME MODE', style: AppTextStyles.sectionHeader(c)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ThemeOptionTile(
+                        icon: PhosphorIconsRegular.moon,
+                        label: 'Cockpit',
+                        selected: themeProv.themeMode == ThemeMode.dark,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          themeProv.setThemeMode(ThemeMode.dark);
+                        },
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ThemeOptionTile(
-                              mode: ThemeMode.system,
-                              label: 'System',
-                              selected:
-                                  themeProv.themeMode == ThemeMode.system,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                themeProv.setThemeMode(ThemeMode.system);
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _ThemeOptionTile(
-                              mode: ThemeMode.light,
-                              label: 'Swiss Light',
-                              selected: themeProv.themeMode == ThemeMode.light,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                themeProv.setThemeMode(ThemeMode.light);
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _ThemeOptionTile(
-                              mode: ThemeMode.dark,
-                              label: 'Cockpit',
-                              selected: themeProv.themeMode == ThemeMode.dark,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                themeProv.setThemeMode(ThemeMode.dark);
-                              },
-                            ),
-                          ),
-                        ],
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ThemeOptionTile(
+                        icon: PhosphorIconsRegular.sun,
+                        label: 'Swiss Light',
+                        selected: themeProv.themeMode == ThemeMode.light,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          themeProv.setThemeMode(ThemeMode.light);
+                        },
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ThemeOptionTile(
+                        icon: PhosphorIconsRegular.gear,
+                        label: 'System',
+                        selected: themeProv.themeMode == ThemeMode.system,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          themeProv.setThemeMode(ThemeMode.system);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
 
-                // 2. Vehicle Customization
+                // 2. Compact Auto-Saving VEHICLE CUSTOMIZATION Card
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: c.surfaceCard,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: c.subtleBorder, width: 1),
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            PhosphorIconsRegular.slidersHorizontal,
-                            color: c.accentPrimary,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Vehicle Customization',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: c.textPrimary,
+                              'VEHICLE CUSTOMIZATION',
+                              style: AppTextStyles.sectionHeader(c),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: _showAddVehicleDialog,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                '+ Add Vehicle',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.mileageGreen,
+                                ),
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      if (garage.vehicles.isNotEmpty) ...[
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          value: garage.vehicles.any(
-                                  (v) => v.id == garage.activeVehicle?.id)
-                              ? garage.activeVehicle!.id
-                              : garage.vehicles.first.id,
-                          decoration: const InputDecoration(
-                            labelText: 'Select Vehicle',
-                            prefixIcon:
-                                Icon(PhosphorIconsRegular.car, size: 18),
-                          ),
-                          items: garage.vehicles.map((v) {
-                            final vIcon = AppTheme.vehicleIcons[v.iconKey] ??
-                                PhosphorIconsRegular.motorcycle;
-                            final vColor =
-                                AppTheme.vehiclePrimaryColors[v.colorKey] ??
-                                    c.accentPrimary;
-                            return DropdownMenuItem<String>(
-                              value: v.id,
-                              child: Row(
-                                children: [
-                                  Icon(vIcon, size: 17, color: vColor),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      v.name,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: v.id ==
-                                                garage.activeVehicle?.id
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (selectedId) async {
-                            if (selectedId == null ||
-                                selectedId == garage.activeVehicle?.id) {
-                              return;
-                            }
-                            final chosen = garage.vehicles.firstWhere(
-                              (v) => v.id == selectedId,
-                            );
-                            HapticFeedback.selectionClick();
-                            await garage.switchVehicle(chosen);
-                            if (mounted) {
-                              setState(() => _syncVehicleFields(garage));
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      TextField(
-                        controller: _renameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Vehicle Nickname',
-                          prefixIcon: Icon(
-                            PhosphorIconsRegular.pencilSimple,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Vehicle Type Icon',
-                        style: TextStyle(fontSize: 12, color: c.textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: AppTheme.vehicleIcons.entries.map((e) {
-                          final isSel = e.key == _selectedIcon;
-                          return ChoiceChip(
-                            label: Icon(
-                              e.value,
-                              size: 19,
-                              color: isSel ? Colors.white : c.textSecondary,
-                            ),
-                            selected: isSel,
-                            selectedColor: c.accentPrimary,
-                            backgroundColor: c.surfaceElevated,
-                            onSelected: (_) =>
-                                setState(() => _selectedIcon = e.key),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Vehicle Marker Color',
-                        style: TextStyle(fontSize: 12, color: c.textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: AppTheme.vehiclePrimaryColors.entries.map((e) {
-                          final isSel = e.key == _selectedColor;
-                          return GestureDetector(
-                            onTap: () =>
-                                setState(() => _selectedColor = e.key),
-                            child: Container(
-                              margin: const EdgeInsets.only(right: 10),
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: e.value,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: isSel
-                                      ? c.textPrimary
-                                      : Colors.transparent,
-                                  width: 2.2,
-                                ),
-                              ),
-                              child: isSel
-                                  ? const Icon(
-                                      PhosphorIconsBold.check,
-                                      size: 14,
-                                      color: Colors.white,
-                                    )
-                                  : null,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: _saveCustomization,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: c.accentPrimary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'Save Customization',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Divider(color: c.subtleBorder, height: 26),
-                      Text(
-                        'Add New Vehicle',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: c.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
                           Expanded(
-                            child: TextField(
-                              controller: _addVehicleController,
-                              textCapitalization: TextCapitalization.words,
-                              decoration: const InputDecoration(
-                                labelText: 'New Vehicle Name',
-                                hintText: 'e.g. KTM Duke 390',
-                                prefixIcon: Icon(
-                                  PhosphorIconsRegular.plusCircle,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          ElevatedButton(
-                            onPressed: _addNewVehicle,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: c.mileageGreen,
-                              foregroundColor: context.isDarkTheme
-                                  ? const Color(0xFF0B0B0C)
-                                  : Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                            ),
-                            child: const Text(
-                              'Create',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.accentPrimary.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: c.accentPrimary.withOpacity(0.35),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Delete Current Vehicle',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.accentPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Remove \'${garage.activeVehicleName}\' permanently',
-                                    style: TextStyle(
-                                      fontSize: 11,
+                            child: garage.vehicles.isNotEmpty
+                                ? DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    icon: Icon(
+                                      PhosphorIconsRegular.caretDown,
+                                      size: 15,
                                       color: c.textSecondary,
                                     ),
+                                    value: garage.vehicles.any((v) =>
+                                            v.id == garage.activeVehicle?.id)
+                                        ? garage.activeVehicle!.id
+                                        : garage.vehicles.first.id,
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                    ),
+                                    items: garage.vehicles.map((v) {
+                                      return DropdownMenuItem<String>(
+                                        value: v.id,
+                                        child: Text(
+                                          v.name,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: v.id ==
+                                                    garage.activeVehicle?.id
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: c.textPrimary,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                    onChanged: (selectedId) async {
+                                      if (selectedId == null ||
+                                          selectedId ==
+                                              garage.activeVehicle?.id) {
+                                        return;
+                                      }
+                                      final chosen =
+                                          garage.vehicles.firstWhere(
+                                        (v) => v.id == selectedId,
+                                      );
+                                      HapticFeedback.selectionClick();
+                                      await garage.switchVehicle(chosen);
+                                      if (mounted) {
+                                        setState(
+                                            () => _syncVehicleFields(garage));
+                                      }
+                                    },
+                                  )
+                                : Text(
+                                    garage.activeVehicleName,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
+                                    ),
                                   ),
-                                ],
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: 'Rename Vehicle',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _showRenameVehicleDialog,
+                            icon: Icon(
+                              PhosphorIconsRegular.pencilSimple,
+                              size: 18,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete Vehicle',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _showDeleteVehicleDialog,
+                            icon: Icon(
+                              PhosphorIconsRegular.trashSimple,
+                              size: 18,
+                              color: c.accentPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: AppTheme.vehiclePrimaryColors.entries
+                                    .map((e) {
+                                  final isSel = e.key == _selectedColor;
+                                  return GestureDetector(
+                                    onTap: () => _autoSaveCustomization(
+                                      iconKey: _selectedIcon,
+                                      colorKey: e.key,
+                                    ),
+                                    child: Container(
+                                      margin: const EdgeInsets.only(right: 6),
+                                      width: 19,
+                                      height: 19,
+                                      decoration: BoxDecoration(
+                                        color: e.value,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: isSel
+                                              ? c.textPrimary
+                                              : Colors.transparent,
+                                          width: 2.0,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            OutlinedButton(
-                              onPressed: _showDeleteVehicleDialog,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: c.accentPrimary,
-                                side: BorderSide(color: c.accentPrimary),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
+                          ),
+                          const SizedBox(width: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: AppTheme.vehicleIcons.entries.map((e) {
+                              final isSel = e.key == _selectedIcon;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => _autoSaveCustomization(
+                                  iconKey: e.key,
+                                  colorKey: _selectedColor,
                                 ),
-                              ),
-                              child: const Text(
-                                'Delete',
-                                style: TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ],
-                        ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3.5,
+                                    vertical: 4,
+                                  ),
+                                  child: Icon(
+                                    e.value,
+                                    size: 17.5,
+                                    color:
+                                        isSel ? c.accentPrimary : c.textMuted,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
 
-                // 3. Notifications & Reminders
+                // 3. Single Consolidated Hairline-Divided Bottom Card
                 Material(
                   color: c.surfaceCard,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                     side: BorderSide(color: c.subtleBorder, width: 1),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              PhosphorIconsRegular.bellRinging,
-                              color: c.mileageGreen,
-                              size: 18,
+                        InkWell(
+                          onTap: _showNotificationsSheet,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Notifications & Reminders',
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: c.textPrimary,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Notifications & Reminders',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                Switch(
+                                  value: _notifPrefs.enabled,
+                                  activeColor: Colors.white,
+                                  activeTrackColor: c.accentPrimary,
+                                  onChanged: (val) async {
+                                    final next =
+                                        _notifPrefs.copyWith(enabled: val);
+                                    setState(() => _notifPrefs = next);
+                                    await NotificationService.applyPreferences(
+                                      next,
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Enable Notifications'),
-                          subtitle: const Text(
-                            'Master switch for reminders, milestones & updates',
-                            style: TextStyle(fontSize: 12),
+                        Divider(height: 1, color: c.subtleBorder),
+                        InkWell(
+                          onTap: () => _showAccountSheet(auth),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 13,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Account',
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        auth.userEmail,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.mono(
+                                          fontSize: 11.5,
+                                          color: c.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  PhosphorIconsRegular.user,
+                                  size: 18,
+                                  color: c.textSecondary,
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  PhosphorIconsRegular.caretRight,
+                                  size: 14,
+                                  color: c.textMuted,
+                                ),
+                              ],
+                            ),
                           ),
-                          value: _notifPrefs.enabled,
-                          onChanged: (val) async {
-                            final next = _notifPrefs.copyWith(enabled: val);
-                            setState(() => _notifPrefs = next);
-                            await NotificationService.applyPreferences(next);
-                          },
                         ),
-                        if (_notifPrefs.enabled) ...[
-                          Divider(color: c.subtleBorder, height: 10),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Service Due Reminders'),
-                            subtitle: const Text(
-                              'Alert when maintenance or PUC is due soon',
-                              style: TextStyle(fontSize: 12),
+                        Divider(height: 1, color: c.subtleBorder),
+                        InkWell(
+                          onTap: () => UserGuideSheet.show(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
                             ),
-                            value: _notifPrefs.serviceDueReminders,
-                            onChanged: (val) async {
-                              final next = _notifPrefs.copyWith(
-                                serviceDueReminders: val,
-                              );
-                              setState(() => _notifPrefs = next);
-                              await NotificationService.applyPreferences(next);
-                            },
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'User Guide',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  PhosphorIconsRegular.caretRight,
+                                  size: 14,
+                                  color: c.textMuted,
+                                ),
+                              ],
+                            ),
                           ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              'Fill-Up Nudge (${_notifPrefs.fillUpNudgeDays}d idle)',
+                        ),
+                        Divider(height: 1, color: c.subtleBorder),
+                        InkWell(
+                          onTap: _launchSupportEmail,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
                             ),
-                            subtitle: const Text(
-                              'Gentle check-in if no fill-up logged in 2 weeks',
-                              style: TextStyle(fontSize: 12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Developer Support',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  AppVersion.display,
+                                  style: AppTextStyles.mono(
+                                    fontSize: 11,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  PhosphorIconsRegular.caretRight,
+                                  size: 14,
+                                  color: c.textMuted,
+                                ),
+                              ],
                             ),
-                            value: _notifPrefs.fillUpNudge,
-                            onChanged: (val) async {
-                              final next =
-                                  _notifPrefs.copyWith(fillUpNudge: val);
-                              setState(() => _notifPrefs = next);
-                              await NotificationService.applyPreferences(next);
-                            },
                           ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Milestones & Wishes'),
-                            subtitle: const Text(
-                              'Odometer milestones and occasional festive wishes',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                            value: _notifPrefs.wishesAndTips &&
-                                _notifPrefs.milestones,
-                            onChanged: (val) async {
-                              final next = _notifPrefs.copyWith(
-                                wishesAndTips: val,
-                                milestones: val,
-                              );
-                              setState(() => _notifPrefs = next);
-                              await NotificationService.applyPreferences(next);
-                            },
-                          ),
-                        ],
+                        ),
                       ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 4. Account
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: c.surfaceCard,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.subtleBorder, width: 1),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            PhosphorIconsRegular.user,
-                            color: c.distanceBlue,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Account',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Email: ${auth.userEmail}',
-                        style: AppTextStyles.mono(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: c.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: [
-                          if (!auth.isGuest)
-                            OutlinedButton.icon(
-                              onPressed: _showSetPasswordDialog,
-                              icon: Icon(
-                                PhosphorIconsRegular.key,
-                                size: 16,
-                                color: c.textPrimary,
-                              ),
-                              label: const Text('Set Password'),
-                            ),
-                          ElevatedButton.icon(
-                            onPressed: _showSignOutDialog,
-                            icon: const Icon(
-                              PhosphorIconsRegular.signOut,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                            label: Text(
-                              auth.isGuest ? 'Exit Guest Mode' : 'Sign Out',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: c.accentPrimary,
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 5. User Guide & FAQs
-                Material(
-                  color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => UserGuideSheet.show(context),
-                    child: Container(
-                      padding: const EdgeInsets.all(15),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: c.subtleBorder, width: 1),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: c.mileageGreen.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              PhosphorIconsRegular.bookOpenText,
-                              color: c.mileageGreen,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 13),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'User Guide & FAQs',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: c.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Rules for full/half tanks, odometer, edits & CSV',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: c.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            PhosphorIconsRegular.caretRight,
-                            size: 15,
-                            color: c.textMuted,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // 6. Developer Support
-                Material(
-                  color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: _launchSupportEmail,
-                    child: Container(
-                      padding: const EdgeInsets.all(15),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: c.subtleBorder, width: 1),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: c.costAmber.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              PhosphorIconsRegular.envelope,
-                              color: c.costAmber,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 13),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Developer Support',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: c.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'arunbaalajiabs@gmail.com',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: c.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _launchSupportEmail,
-                            icon: Icon(
-                              PhosphorIconsRegular.arrowSquareOut,
-                              size: 14,
-                              color: c.accentPrimary,
-                            ),
-                            label: Text(
-                              'Email',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: c.accentPrimary,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(
-                                color: c.accentPrimary.withOpacity(0.5),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 7,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 22),
-
-                Center(
-                  child: Text(
-                    AppVersion.display,
-                    style: AppTextStyles.mono(
-                      fontSize: 12,
-                      color: c.textMuted,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -1044,13 +1048,13 @@ class _SettingsViewState extends State<SettingsView> {
 }
 
 class _ThemeOptionTile extends StatelessWidget {
-  final ThemeMode mode;
+  final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
   const _ThemeOptionTile({
-    required this.mode,
+    required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -1059,150 +1063,43 @@ class _ThemeOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final activeBorder = c.accentPrimary;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         decoration: BoxDecoration(
-          color: selected
-              ? activeBorder.withOpacity(0.10)
-              : c.surfaceElevated,
-          borderRadius: BorderRadius.circular(11),
+          color: selected ? c.surfaceElevated : c.surfaceCard,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? activeBorder : c.subtleBorder,
-            width: selected ? 1.4 : 1.0,
+            color: selected ? c.accentPrimary : c.subtleBorder,
+            width: selected ? 1.2 : 1.0,
           ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _ThemeMiniPreview(mode: mode),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selected) ...[
-                  Icon(
-                    PhosphorIconsRegular.checkCircle,
-                    size: 13.5,
-                    color: activeBorder,
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                      color: selected ? activeBorder : c.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
+            Icon(
+              icon,
+              size: 19,
+              color: selected ? c.accentPrimary : c.textMuted,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ThemeMiniPreview extends StatelessWidget {
-  final ThemeMode mode;
-
-  const _ThemeMiniPreview({required this.mode});
-
-  @override
-  Widget build(BuildContext context) {
-    if (mode == ThemeMode.system) {
-      return Container(
-        width: 44,
-        height: 28,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: context.appColors.subtleBorder),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                color: const Color(0xFFF4F4F0),
-                alignment: Alignment.center,
-                child: Container(
-                  width: 9,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD62839),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                color: const Color(0xFF0B0B0C),
-                alignment: Alignment.center,
-                child: Container(
-                  width: 9,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE63946),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? c.textPrimary : c.textSecondary,
               ),
             ),
           ],
         ),
-      );
-    }
-
-    final isLightPreview = mode == ThemeMode.light;
-    final bg =
-        isLightPreview ? const Color(0xFFF4F4F0) : const Color(0xFF0B0B0C);
-    final card = isLightPreview ? Colors.white : const Color(0xFF151517);
-    final accent =
-        isLightPreview ? const Color(0xFFD62839) : const Color(0xFFE63946);
-    final lineBorder =
-        isLightPreview ? const Color(0xFFDCDCD8) : const Color(0xFF262629);
-
-    return Container(
-      width: 44,
-      height: 28,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: context.appColors.subtleBorder),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: card,
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: lineBorder, width: 0.7),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

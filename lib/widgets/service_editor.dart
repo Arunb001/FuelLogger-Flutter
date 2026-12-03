@@ -660,131 +660,86 @@ class ServiceLogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
+    final title = (log.serviceName != null && log.serviceName!.isNotEmpty)
+        ? '${log.serviceType} — ${log.serviceName!}'
+        : log.serviceType;
+    final metaParts = <String>[
+      'ODO ${Formatters.odometer(log.odometer).toUpperCase()}',
+      if (log.nextDueKm != null)
+        'NEXT DUE ${Formatters.odometer(log.nextDueKm!).toUpperCase()}'
+      else if (log.nextDueDate != null)
+        'NEXT ${Formatters.compactDate(log.nextDueDate!).toUpperCase()}',
+      if (log.serviceCenter != null && log.serviceCenter!.isNotEmpty)
+        log.serviceCenter!,
+    ];
 
-    return Card(
-      margin: EdgeInsets.zero,
+    return Material(
+      color: c.surfaceCard,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(13),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: c.costAmber.withOpacity(0.45),
+              width: 1,
+            ),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: c.costAmber.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      log.serviceType,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: c.costAmber,
-                      ),
-                    ),
+                  Icon(
+                    PhosphorIconsRegular.wrench,
+                    size: 13,
+                    color: c.costAmber,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 5),
                   Text(
-                    Formatters.shortDate(log.serviceDate),
+                    'Service • ${Formatters.compactDate(log.serviceDate)}',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: c.textSecondary,
+                      fontWeight: FontWeight.w700,
+                      color: c.costAmber,
                     ),
                   ),
                   const Spacer(),
                   Text(
                     Formatters.currency(log.totalCost),
                     style: AppTextStyles.mono(
-                      fontSize: 15,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: c.textPrimary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 9),
-              if (log.serviceName != null && log.serviceName!.isNotEmpty) ...[
-                Text(
-                  log.serviceName!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
-                  ),
+              const SizedBox(height: 5),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: c.textPrimary,
                 ),
-                const SizedBox(height: 5),
-              ],
-              Row(
-                children: [
-                  Icon(PhosphorIconsRegular.gauge, size: 14, color: c.distanceBlue),
-                  const SizedBox(width: 4),
-                  Text(
-                    Formatters.odometer(log.odometer),
-                    style: AppTextStyles.mono(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  if (log.serviceCenter != null) ...[
-                    const SizedBox(width: 12),
-                    Icon(PhosphorIconsRegular.mapPin,
-                        size: 14, color: c.textMuted),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        log.serviceCenter!,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: c.textSecondary),
-                      ),
-                    ),
-                  ] else
-                    const Spacer(),
-                ],
               ),
-              if (log.nextDueKm != null || log.nextDueDate != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: c.surfaceElevated,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(PhosphorIconsRegular.bell,
-                          size: 12.5, color: c.mileageGreen),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          [
-                            if (log.nextDueKm != null)
-                              'Next ${Formatters.km(log.nextDueKm!)}',
-                            if (log.nextDueDate != null)
-                              Formatters.shortDate(log.nextDueDate!),
-                          ].join(' • '),
-                          style: AppTextStyles.mono(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: c.mileageGreen,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+              const SizedBox(height: 4),
+              Text(
+                metaParts.join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.mono(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  color: c.textMuted,
                 ),
-              ],
+              ),
             ],
           ),
         ),

@@ -60,10 +60,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.4.0 (29) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.4.0');
-      expect(AppVersion.buildNumber, 29);
-      expect(AppVersion.display, 'Tadren - 3.4.0 (29)');
+    test('AppVersion exposes Tadren 3.4.1 (30) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.4.1');
+      expect(AppVersion.buildNumber, 30);
+      expect(AppVersion.display, 'Tadren - 3.4.1 (30)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -238,8 +238,9 @@ void main() {
         expect(find.text('Tadren'), findsOneWidget);
         expect(find.text('R15 V4'), findsOneWidget);
         expect(find.text('Civic'), findsOneWidget);
-        expect(find.text('AVERAGE MILEAGE'), findsOneWidget);
-        expect(find.text('42.0'), findsOneWidget);
+        expect(find.text('AVG MILEAGE • 2 CYCLES'), findsOneWidget);
+        expect(find.text('ODO '), findsOneWidget);
+        expect(find.text('42.00'), findsOneWidget);
         expect(find.text('DISTANCE DRIVEN'), findsOneWidget);
         expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
         expect(find.text('₹3,800'), findsOneWidget);
@@ -285,14 +286,14 @@ void main() {
       await tester.pump();
 
       // Switch to Litres and type 10
-      await tester.tap(find.text('LITRES'));
+      await tester.tap(find.text('LITRES (L) *'));
       await tester.pump();
       await tester.tap(find.byKey(const Key('keypad_1')));
       await tester.tap(find.byKey(const Key('keypad_0')));
       await tester.pump();
 
       // Switch to Odometer and type 1400
-      await tester.tap(find.text('ODOMETER'));
+      await tester.tap(find.text('ODOMETER (KM) *'));
       await tester.pump();
       await tester.tap(find.byKey(const Key('keypad_1')));
       await tester.tap(find.byKey(const Key('keypad_4')));
@@ -300,21 +301,22 @@ void main() {
       await tester.tap(find.byKey(const Key('keypad_0')));
       await tester.pump();
 
-      // Live telemetry calculation: TRIP +400 km, EST. km/L 40.0
+      // Live telemetry calculation: TRIP +400 km, EST. km/L 40.00
       expect(find.text('+400 km'), findsOneWidget);
-      expect(find.text('40.0'), findsOneWidget);
+      expect(find.text('40.00'), findsOneWidget);
 
       // Expand Optional section
-      await tester.tap(find.text('Optional: Station · Density · Remark'));
+      await tester.tap(find.text('Optional: Station, Density, Remark (#2)'));
       await tester.pumpAndSettle();
       expect(find.text('Fuel Station'), findsOneWidget);
 
-      // Toggle keyboard mode to System and back
-      await tester.tap(find.text('System'));
+      // Toggle keyboard mode to System and back via compact [⌨] toggle
+      await tester.tap(find.byKey(const Key('toggle_keyboard_btn')));
       await tester.pumpAndSettle();
-      expect(find.text('Cockpit'), findsOneWidget);
-      await tester.tap(find.text('Cockpit'));
+      expect(find.byKey(const Key('keypad_1')), findsNothing);
+      await tester.tap(find.byKey(const Key('toggle_keyboard_btn')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('keypad_1')), findsOneWidget);
       expect(find.text('Mark Fill-Up'), findsOneWidget);
     });
 
@@ -362,16 +364,19 @@ void main() {
       expect(find.text('Fuel'), findsOneWidget);
       expect(find.text('Service'), findsOneWidget);
       expect(find.textContaining('NOVEMBER 2026'), findsOneWidget);
-      expect(find.text('Entry #2'), findsOneWidget);
-      expect(find.text('Chain Lube'), findsOneWidget);
+      expect(find.text('#2 '), findsOneWidget);
+      expect(find.text('Standard petrol'), findsOneWidget);
+      expect(find.text(' • 20 Nov'), findsOneWidget);
+      expect(find.textContaining('Chain Lube'), findsOneWidget);
       expect(find.textContaining('99.9'), findsNothing);
       expect(find.textContaining('9.87'), findsNothing);
 
       // Switch to Fuel only
       await tester.tap(find.text('Fuel'));
       await tester.pumpAndSettle();
-      expect(find.text('Entry #2'), findsOneWidget);
-      expect(find.text('Chain Lube'), findsNothing);
+      expect(find.text('#2 '), findsOneWidget);
+      expect(find.text('Standard petrol'), findsOneWidget);
+      expect(find.textContaining('Chain Lube'), findsNothing);
 
       // Tap PDF pill in AppBar to open ReportsView
       await tester.tap(find.text('PDF'));
@@ -422,14 +427,14 @@ void main() {
         _wrapCockpit(garage: garage, child: const UtilitiesView()),
       );
       expect(find.text('GLOVEBOX BAY'), findsOneWidget);
-      expect(find.text('BPCL CARD'), findsOneWidget);
+      expect(find.text('BPCL Card'), findsOneWidget);
       expect(find.text('₹3,000'), findsOneWidget);
 
       await tester.pumpWidget(
         _wrapCockpit(garage: garage, child: const CalculationsView()),
       );
-      expect(find.text('Overall Telemetry'), findsOneWidget);
-      expect(find.text('Total Distance'), findsOneWidget);
+      expect(find.text('OVERALL TELEMETRY'), findsOneWidget);
+      expect(find.text('TOTAL DISTANCE'), findsOneWidget);
     });
 
     testWidgets('SettingsView shows Cockpit/Swiss Light/System picker and switches ThemeMode',
@@ -450,7 +455,7 @@ void main() {
       expect(find.text('Cockpit'), findsOneWidget);
       expect(find.text('Swiss Light'), findsOneWidget);
       expect(find.text('System'), findsOneWidget);
-      expect(find.text('Tadren - 3.4.0 (29)'), findsOneWidget);
+      expect(find.text('Tadren - 3.4.1 (30)'), findsOneWidget);
     });
   });
 }

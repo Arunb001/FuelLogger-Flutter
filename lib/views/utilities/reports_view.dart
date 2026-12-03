@@ -234,7 +234,7 @@ class _ReportsViewState extends State<ReportsView> {
                         Row(
                           children: [
                             Icon(PhosphorIconsRegular.export,
-                                color: c.distanceBlue, size: 21),
+                                color: c.textSecondary, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -342,12 +342,8 @@ class _ReportsViewState extends State<ReportsView> {
                         const SizedBox(height: 16),
 
                         Text(
-                          '1. Duration',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.textSecondary,
-                          ),
+                          '1. DURATION',
+                          style: AppTextStyles.sectionHeader(c),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -416,12 +412,8 @@ class _ReportsViewState extends State<ReportsView> {
                         const SizedBox(height: 16),
 
                         Text(
-                          '2. Data Included',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.textSecondary,
-                          ),
+                          '2. DATA INCLUDED',
+                          style: AppTextStyles.sectionHeader(c),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -454,12 +446,8 @@ class _ReportsViewState extends State<ReportsView> {
                         const SizedBox(height: 16),
 
                         Text(
-                          '3. Document Type',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.textSecondary,
-                          ),
+                          '3. DOCUMENT TYPE',
+                          style: AppTextStyles.sectionHeader(c),
                         ),
                         const SizedBox(height: 8),
                         Row(
@@ -501,7 +489,7 @@ class _ReportsViewState extends State<ReportsView> {
                           child: Row(
                             children: [
                               Icon(PhosphorIconsRegular.calendar,
-                                  size: 16, color: c.distanceBlue),
+                                  size: 16, color: c.textMuted),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -580,20 +568,20 @@ class _FormatChipCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(12),
       onTap: () {
         HapticFeedback.selectionClick();
         onTap();
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
-          color: selected ? accent.withOpacity(0.12) : c.surfaceElevated,
-          borderRadius: BorderRadius.circular(14),
+          color: selected ? accent.withOpacity(0.10) : c.surfaceElevated,
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? accent : c.subtleBorder,
-            width: selected ? 1.5 : 0.9,
+            width: selected ? 1.2 : 1,
           ),
         ),
         child: Row(

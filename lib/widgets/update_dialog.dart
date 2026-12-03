@@ -86,32 +86,24 @@ class _UpdatePromptDialog extends StatelessWidget {
     final c = context.appColors;
     final cfg = result.config!;
     final isForce = result.isForce;
-    final accent = isForce ? c.accentPrimary : c.distanceBlue;
+    final accent = isForce ? c.accentPrimary : c.costAmber;
 
     return PopScope(
       canPop: !isForce,
       child: AlertDialog(
         backgroundColor: c.surfaceCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: c.subtleBorder, width: 1),
         ),
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: accent.withOpacity(0.14),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: accent.withOpacity(0.3)),
-              ),
-              child: Icon(
-                PhosphorIconsRegular.arrowCircleUp,
-                color: accent,
-                size: 20,
-              ),
+            Icon(
+              PhosphorIconsRegular.arrowCircleUp,
+              color: accent,
+              size: 21,
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: Text(
                 isForce ? 'Update Required' : cfg.updateTitle,

@@ -82,20 +82,12 @@ class NotificationsView extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: c.distanceBlue.withOpacity(0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        PhosphorIconsRegular.bell,
-                        size: 32,
-                        color: c.distanceBlue,
-                      ),
+                    Icon(
+                      PhosphorIconsRegular.bell,
+                      size: 36,
+                      color: c.textMuted,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Text(
                       'All caught up',
                       style: TextStyle(
@@ -166,29 +158,22 @@ class _NotificationCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: item.isRead
-              ? c.subtleBorder
-              : tint.withOpacity(0.55),
-          width: item.isRead ? 1 : 1.3,
+          color: item.isRead ? c.subtleBorder : tint.withOpacity(0.55),
+          width: item.isRead ? 1 : 1.2,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: tint.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(11),
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
                 child: Icon(icon, color: tint, size: 20),
               ),
               const SizedBox(width: 12),
@@ -279,11 +264,11 @@ class _NotificationCard extends StatelessWidget {
       case AppNotificationType.fcDue:
         return (PhosphorIconsRegular.checkCircle, c.costAmber);
       case AppNotificationType.fillUpNudge:
-        return (PhosphorIconsRegular.gasPump, c.distanceBlue);
+        return (PhosphorIconsRegular.gasPump, c.accentPrimary);
       case AppNotificationType.milestone:
         return (PhosphorIconsRegular.sparkle, c.mileageGreen);
       case AppNotificationType.announcement:
-        return (PhosphorIconsRegular.bellRinging, c.distanceBlue);
+        return (PhosphorIconsRegular.bellRinging, c.textPrimary);
     }
   }
 }

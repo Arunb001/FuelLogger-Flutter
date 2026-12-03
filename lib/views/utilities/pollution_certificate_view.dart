@@ -9,7 +9,6 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/vehicle_appbar_title.dart';
-import '../../widgets/vehicle_banner.dart';
 
 /// Per-vehicle Pollution Certificate (PUC) expiry & renewal tracker (F10 / P7.8).
 class PollutionCertificateView extends StatefulWidget {
@@ -192,29 +191,23 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const VehicleBanner(),
-                  const SizedBox(height: 14),
-
                   // Status Hero Card
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(15),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: statusColor.withOpacity(0.45)),
+                      color: c.surfaceCard,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: status == PucStatus.notSet
+                            ? c.subtleBorder
+                            : statusColor.withOpacity(0.55),
+                        width: 1,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: statusColor.withOpacity(0.16),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Icon(statusIcon, color: statusColor, size: 24),
-                        ),
-                        const SizedBox(width: 14),
+                        Icon(statusIcon, color: statusColor, size: 24),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,18 +215,22 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
                               Text(
                                 statusTitle,
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: statusColor,
-                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: status == PucStatus.notSet
+                                      ? c.textPrimary
+                                      : statusColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 statusSubtitle,
                                 style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: c.textPrimary,
+                                  fontSize: 12,
+                                  color: c.textSecondary,
                                   height: 1.35,
                                 ),
                               ),

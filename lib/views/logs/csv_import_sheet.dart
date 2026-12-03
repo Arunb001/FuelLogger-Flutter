@@ -145,7 +145,8 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
       padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 32),
       decoration: BoxDecoration(
         color: c.surfaceCard,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        border: Border(top: BorderSide(color: c.subtleBorder, width: 1)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -165,15 +166,12 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
 
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: c.accentPrimary.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(PhosphorIconsRegular.uploadSimple, color: c.accentPrimary, size: 22),
+              Icon(
+                PhosphorIconsRegular.uploadSimple,
+                color: c.accentPrimary,
+                size: 22,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -223,13 +221,13 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _downloadSampleCsv,
-                  icon: Icon(PhosphorIconsRegular.download, size: 18, color: c.distanceBlue),
+                  icon: Icon(PhosphorIconsRegular.download, size: 18, color: c.textPrimary),
                   label: Text(
                     'Sample .csv',
-                    style: TextStyle(color: c.distanceBlue, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.bold),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: c.distanceBlue),
+                    side: BorderSide(color: c.subtleBorder),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
@@ -353,8 +351,10 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
             child: ElevatedButton(
               onPressed: (_isLoading || _parsedLogs.isEmpty) ? null : _runImport,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _replaceExisting ? Colors.amber.shade800 : c.accentPrimary,
-                foregroundColor: Colors.white,
+                backgroundColor: _replaceExisting ? c.costAmber : c.accentPrimary,
+                foregroundColor: _replaceExisting && context.isDarkTheme
+                    ? const Color(0xFF0B0B0C)
+                    : Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: _isLoading

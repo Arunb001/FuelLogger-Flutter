@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.4.0 (29)', () {
-      expect(AppVersion.appVersion, '3.4.0');
-      expect(AppVersion.buildNumber, 29);
-      expect(AppVersion.display, 'Tadren - 3.4.0 (29)');
+    test('AppVersion targets 3.4.1 (30)', () {
+      expect(AppVersion.appVersion, '3.4.1');
+      expect(AppVersion.buildNumber, 30);
+      expect(AppVersion.display, 'Tadren - 3.4.1 (30)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {
@@ -365,7 +365,7 @@ void main() {
       final garage = GarageProvider();
 
       await tester.pumpWidget(_wrapM8(garage: garage, child: const HomeView()));
-      expect(find.text('500 km | 5 days'), findsOneWidget);
+      expect(find.text('500 km | 5d'), findsOneWidget);
       expect(find.textContaining('Due at'), findsNothing);
       expect(find.text('Brake Overhaul'), findsOneWidget);
       expect(find.text('See all'), findsOneWidget);
@@ -420,13 +420,13 @@ void main() {
         );
         expect(find.text('Fuel Cards'), findsOneWidget);
         expect(find.text('Pollution Certificate'), findsOneWidget);
-        expect(find.text('Insurance'), findsOneWidget);
+        expect(find.text('Insurance Policies'), findsOneWidget);
         expect(find.text('Vehicle FC'), findsOneWidget);
-        expect(find.text('Reports'), findsOneWidget);
+        expect(find.text('Reports & Data Backup'), findsOneWidget);
       }
 
       // Open Insurance
-      await tester.tap(find.text('Insurance'));
+      await tester.tap(find.text('Insurance Policies'));
       await tester.pumpAndSettle();
       expect(find.byType(InsuranceView), findsOneWidget);
       expect(find.text('No Insurance Policies Added'), findsOneWidget);
@@ -447,7 +447,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Reports
-      await tester.tap(find.text('Reports'));
+      await tester.tap(find.text('Reports & Data Backup'));
       await tester.pumpAndSettle();
       expect(find.byType(ReportsView), findsOneWidget);
       expect(find.text('Data Backup & CSV Transfer'), findsOneWidget);

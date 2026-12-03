@@ -39,41 +39,16 @@ class FuelCardsView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: (context.isDarkTheme
-                                  ? const Color(0xFFAB47BC)
-                                  : const Color(0xFF8E24AA))
-                              .withOpacity(0.14),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          PhosphorIconsRegular.creditCard,
-                          color: context.isDarkTheme
-                              ? const Color(0xFFAB47BC)
-                              : const Color(0xFF8E24AA),
-                          size: 20,
-                        ),
+                      Icon(
+                        PhosphorIconsRegular.creditCard,
+                        color: c.textSecondary,
+                        size: 20,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Fuel Cards',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              'Manage monthly spending limits & auto-resets',
-                              style: TextStyle(fontSize: 12, color: c.textSecondary),
-                            ),
-                          ],
+                        child: Text(
+                          'Manage monthly spending limits & auto-resets',
+                          style: TextStyle(fontSize: 12.5, color: c.textSecondary),
                         ),
                       ),
                     ],
@@ -135,8 +110,9 @@ class FuelCardsView extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: context.appColors.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        side: BorderSide(color: context.appColors.subtleBorder, width: 1),
       ),
       builder: (_) => _FuelCardEditorSheet(existing: existing),
     );
@@ -196,9 +172,7 @@ class _FuelCardItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final statusColor = card.balanceStatus.color(c);
-    final progressColor = card.balanceStatus == FuelCardStatus.healthy
-        ? c.distanceBlue
-        : statusColor;
+    final progressColor = statusColor;
     final remainColor = statusColor;
     final pct = (card.usagePercent * 100).round();
     final nextResetStr = DateFormat('d MMM').format(card.nextResetDate());
@@ -206,7 +180,7 @@ class _FuelCardItem extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         onLongPress: onLongPress,
         child: Padding(
@@ -385,16 +359,12 @@ class _EmptyFuelCardsState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
         child: Column(
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: c.costAmber.withOpacity(0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(PhosphorIconsRegular.creditCard, size: 26, color: c.costAmber),
+            Icon(
+              PhosphorIconsRegular.creditCard,
+              size: 32,
+              color: c.textMuted,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               'No Fuel Cards Added',
               style: TextStyle(

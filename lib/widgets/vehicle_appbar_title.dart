@@ -42,7 +42,7 @@ class VehicleAppBarTitle extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: AppTextStyles.displayFontFamily,
-              fontSize: 18,
+              fontSize: title.length > 15 ? 16 : 18,
               fontWeight: FontWeight.w700,
               color: c.textPrimary,
               letterSpacing: -0.25,
@@ -50,11 +50,11 @@ class VehicleAppBarTitle extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Text(
             '•',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
               color: c.textMuted,
             ),
@@ -74,8 +74,8 @@ class VehicleAppBarTitle extends StatelessWidget {
                 onSwitched: onSwitched,
               ),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 30, maxWidth: 165),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                constraints: const BoxConstraints(minHeight: 30, maxWidth: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: c.subtleBorder, width: 1),
@@ -84,21 +84,21 @@ class VehicleAppBarTitle extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 7,
-                      height: 7,
+                      width: 6.5,
+                      height: 6.5,
                       decoration: BoxDecoration(
                         color: vColor,
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
                     Flexible(
                       child: Text(
                         active.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: c.textPrimary,
                         ),
@@ -107,7 +107,7 @@ class VehicleAppBarTitle extends StatelessWidget {
                     const SizedBox(width: 3),
                     Icon(
                       PhosphorIconsRegular.caretDown,
-                      size: 13,
+                      size: 12,
                       color: c.textSecondary,
                     ),
                   ],
@@ -193,8 +193,8 @@ class VehicleAppBarTitle extends StatelessWidget {
 
                       return Material(
                         color: isSelected
-                            ? color.withOpacity(0.10)
-                            : c.surfaceElevated,
+                            ? c.surfaceElevated
+                            : c.surfaceCard,
                         borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(12),
@@ -215,22 +215,23 @@ class VehicleAppBarTitle extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected
-                                    ? color.withOpacity(0.65)
+                                    ? c.accentPrimary
                                     : c.subtleBorder,
-                                width: isSelected ? 1.2 : 1.0,
+                                width: 1,
                               ),
                             ),
                             child: Row(
                               children: [
                                 Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 8,
+                                  height: 8,
                                   decoration: BoxDecoration(
-                                    color: color.withOpacity(0.15),
-                                    borderRadius: BorderRadius.circular(9),
+                                    color: color,
+                                    shape: BoxShape.circle,
                                   ),
-                                  child: Icon(icon, size: 18, color: color),
                                 ),
+                                const SizedBox(width: 10),
+                                Icon(icon, size: 19, color: c.textSecondary),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
@@ -249,8 +250,8 @@ class VehicleAppBarTitle extends StatelessWidget {
                                 if (isSelected)
                                   Icon(
                                     PhosphorIconsRegular.checkCircle,
-                                    color: color,
-                                    size: 19,
+                                    color: c.accentPrimary,
+                                    size: 18,
                                   ),
                               ],
                             ),

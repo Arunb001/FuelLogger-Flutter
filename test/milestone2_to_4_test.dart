@@ -266,7 +266,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Recent Mileage Trend'), findsOneWidget);
+      expect(find.text('RECENT MILEAGE TREND'), findsOneWidget);
       expect(find.textContaining('44.00'), findsOneWidget);
     });
   });

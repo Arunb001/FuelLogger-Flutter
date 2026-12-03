@@ -239,24 +239,21 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(15),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: statusColor.withOpacity(0.45)),
+                      color: c.surfaceCard,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: status == FcStatus.notSet
+                            ? c.subtleBorder
+                            : statusColor.withOpacity(0.55),
+                        width: 1,
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: statusColor.withOpacity(0.16),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Icon(statusIcon, color: statusColor, size: 24),
-                        ),
-                        const SizedBox(width: 14),
+                        Icon(statusIcon, color: statusColor, size: 24),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,19 +261,21 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                               Text(
                                 statusTitle,
                                 style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: statusColor,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: status == FcStatus.notSet
+                                      ? c.textPrimary
+                                      : statusColor,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 statusSubtitle,
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 12,
                                   color: c.textSecondary,
                                   height: 1.35,
                                 ),
@@ -371,18 +370,18 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                               return ChoiceChip(
                                 label: Text(_formatRenewalLabel(months)),
                                 selected: selected,
-                                selectedColor: c.distanceBlue.withOpacity(0.18),
+                                selectedColor: c.surfaceElevated,
                                 side: BorderSide(
                                   color: selected
-                                      ? c.distanceBlue
+                                      ? c.accentPrimary
                                       : c.subtleBorder,
                                 ),
                                 labelStyle: TextStyle(
                                   fontWeight: selected
-                                      ? FontWeight.w800
+                                      ? FontWeight.w700
                                       : FontWeight.w600,
                                   color: selected
-                                      ? c.distanceBlue
+                                      ? c.accentPrimary
                                       : c.textPrimary,
                                 ),
                                 onSelected: (_) {

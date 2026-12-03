@@ -45,10 +45,11 @@ class _CalculationsViewState extends State<CalculationsView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ModeToggleBar(
+                    height: 34,
                     isService: _isServiceMode,
                     onChanged: (val) => setState(() => _isServiceMode = val),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   if (_isServiceMode)
                     _ServiceInsightsSection(garage: garage)
                   else
@@ -79,65 +80,69 @@ class _FuelInsightsSection extends StatelessWidget {
     final costStr = Formatters.currency(summary.totalFuelCost);
     final volStr = Formatters.liters(summary.totalLiters);
     final latestMStr = Formatters.mileage(summary.latestAvgMileage);
-    final latestDStr = Formatters.km(summary.latestDistance);
+    final costPerKmVal = summary.totalDistance > 0
+        ? (summary.totalFuelCost / summary.totalDistance)
+        : 0.0;
+    final costPerKmStr = costPerKmVal > 0
+        ? '₹${costPerKmVal.toStringAsFixed(2)} / km'
+        : '--';
     final bestMStr = Formatters.mileage(summary.bestMileage);
     final lowMStr = Formatters.mileage(summary.lowestMileage);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _CockpitSectionTitle(
-          icon: PhosphorIconsRegular.chartBar,
-          iconColor: c.accentPrimary,
-          title: 'Overall Telemetry',
+        Text(
+          'OVERALL TELEMETRY',
+          style: AppTextStyles.sectionHeader(c),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _SpecHairlineGrid(
           rows: [
             [
               _SpecCell(
-                label: 'Total Distance',
+                label: 'TOTAL DISTANCE',
                 value: distStr,
-                valueColor: c.distanceBlue,
+                valueColor: c.textPrimary,
               ),
               _SpecCell(
-                label: 'Total Avg Mileage',
+                label: 'AVG MILEAGE',
                 value: avgMStr,
                 valueColor: c.mileageGreen,
               ),
             ],
             [
               _SpecCell(
-                label: 'Total Fuel Cost',
+                label: 'TOTAL SPEND',
                 value: costStr,
                 valueColor: c.costAmber,
               ),
               _SpecCell(
-                label: 'Total Fuel Volume',
+                label: 'TOTAL FUEL VOLUME',
                 value: volStr,
-                valueColor: c.distanceBlue,
+                valueColor: c.textPrimary,
               ),
             ],
             [
               _SpecCell(
-                label: 'Latest Mileage',
+                label: 'LATEST MILEAGE',
                 value: latestMStr,
                 valueColor: c.mileageGreen,
               ),
               _SpecCell(
-                label: 'Latest Trip',
-                value: latestDStr,
-                valueColor: c.distanceBlue,
+                label: 'RUNNING COST',
+                value: costPerKmStr,
+                valueColor: c.textPrimary,
               ),
             ],
             [
               _SpecCell(
-                label: 'Best Mileage',
+                label: 'BEST MILEAGE',
                 value: bestMStr,
                 valueColor: c.mileageGreen,
               ),
               _SpecCell(
-                label: 'Lowest Mileage',
+                label: 'LOWEST MILEAGE',
                 value: lowMStr,
                 valueColor: c.costAmber,
               ),
@@ -145,19 +150,30 @@ class _FuelInsightsSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
+        if (summary.byFuelType.isNotEmpty) ...[
+          Text(
+            'FUEL GRADE COMPARISON',
+            style: AppTextStyles.sectionHeader(c),
+          ),
+          const SizedBox(height: 8),
+          _FuelGradeComparisonBarCard(
+            byFuelType: summary.byFuelType,
+            totalSpend: summary.totalFuelCost,
+          ),
+          const SizedBox(height: 16),
+        ],
         MileageTrendCard(
           logs: garage.fuelLogs,
           title: 'Mileage Performance Trend',
           maxPoints: 16,
-          chartHeight: 175,
+          chartHeight: 168,
         ),
-        const SizedBox(height: 20),
-        _CockpitSectionTitle(
-          icon: PhosphorIconsRegular.gasPump,
-          iconColor: c.costAmber,
-          title: 'Breakdown by Fuel Type',
+        const SizedBox(height: 18),
+        Text(
+          'BREAKDOWN BY FUEL GRADE',
+          style: AppTextStyles.sectionHeader(c),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (summary.byFuelType.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
@@ -174,13 +190,6 @@ class _FuelInsightsSection extends StatelessWidget {
             ),
           )
         else ...[
-          if (summary.byFuelType.length > 1) ...[
-            _FuelGradeComparisonBarCard(
-              byFuelType: summary.byFuelType,
-              totalSpend: summary.totalFuelCost,
-            ),
-            const SizedBox(height: 12),
-          ],
           ...summary.byFuelType.entries.map((entry) {
             final ftName = entry.key;
             final f = entry.value;
@@ -216,8 +225,8 @@ class _FuelInsightsSection extends StatelessWidget {
                         Row(
                           children: [
                             Container(
-                              width: 9,
-                              height: 9,
+                              width: 8,
+                              height: 8,
                               decoration: BoxDecoration(
                                 color: fuelColor,
                                 shape: BoxShape.circle,
@@ -228,18 +237,18 @@ class _FuelInsightsSection extends StatelessWidget {
                               child: Text(
                                 ftName,
                                 style: TextStyle(
-                                  fontSize: 15,
+                                  fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
                                   color: c.textPrimary,
                                 ),
                               ),
                             ),
                             Text(
-                              '${(sharePct * 100).round()}% spend',
+                              '${(sharePct * 100).round()}% SPEND',
                               style: AppTextStyles.mono(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
-                                color: c.textSecondary,
+                                color: c.textMuted,
                               ),
                             ),
                           ],
@@ -251,7 +260,8 @@ class _FuelInsightsSection extends StatelessWidget {
                             value: sharePct,
                             minHeight: 3.5,
                             backgroundColor: c.subtleBorder,
-                            valueColor: AlwaysStoppedAnimation<Color>(fuelColor),
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(fuelColor),
                           ),
                         ),
                       ],
@@ -262,36 +272,36 @@ class _FuelInsightsSection extends StatelessWidget {
                     rows: [
                       [
                         _SpecCell(
-                          label: 'Distance Driven',
+                          label: 'DISTANCE DRIVEN',
                           value: fDist,
-                          valueColor: c.distanceBlue,
+                          valueColor: c.textPrimary,
                         ),
                         _SpecCell(
-                          label: 'Avg Mileage',
+                          label: 'AVG MILEAGE',
                           value: fAvg,
                           valueColor: c.mileageGreen,
                         ),
                       ],
                       [
                         _SpecCell(
-                          label: 'Fuel Cost',
+                          label: 'FUEL COST',
                           value: fCost,
                           valueColor: c.costAmber,
                         ),
                         _SpecCell(
-                          label: 'Total Volume',
+                          label: 'TOTAL VOLUME',
                           value: fVol,
-                          valueColor: c.distanceBlue,
+                          valueColor: c.textPrimary,
                         ),
                       ],
                       [
                         _SpecCell(
-                          label: 'Best Mileage',
+                          label: 'BEST MILEAGE',
                           value: fBest,
                           valueColor: c.mileageGreen,
                         ),
                         _SpecCell(
-                          label: 'Lowest Mileage',
+                          label: 'LOWEST MILEAGE',
                           value: fLow,
                           valueColor: c.costAmber,
                         ),
@@ -320,7 +330,11 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final entries = byFuelType.entries.toList();
+    final entries = byFuelType.entries.toList()
+      ..sort(
+        (a, b) => (b.value.avgMileage as double)
+            .compareTo(a.value.avgMileage as double),
+      );
     double maxAvg = 1;
     for (final e in entries) {
       if ((e.value.avgMileage as double) > maxAvg) {
@@ -338,20 +352,14 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'FUEL GRADE COMPARISON (AVG km/L)',
-            style: AppTextStyles.sectionHeader(c),
-          ),
-          const SizedBox(height: 12),
           for (int i = 0; i < entries.length; i++) ...[
             Builder(builder: (_) {
               final name = entries[i].key;
               final avg = entries[i].value.avgMileage as double;
               final ratio = maxAvg > 0 ? (avg / maxAvg).clamp(0.0, 1.0) : 0.0;
-              final color =
-                  AppTheme.hexToColor(CacheService.getFuelColorHex(name));
+              final barColor = i == 0 ? c.mileageGreen : c.accentPrimary;
               return Padding(
-                padding: EdgeInsets.only(bottom: i == entries.length - 1 ? 0 : 10),
+                padding: EdgeInsets.only(bottom: i == entries.length - 1 ? 0 : 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -361,7 +369,7 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
                           child: Text(
                             name,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: c.textPrimary,
                             ),
@@ -371,21 +379,21 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
                         Text(
                           Formatters.mileage(avg),
                           style: AppTextStyles.mono(
-                            fontSize: 12,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: c.mileageGreen,
+                            color: i == 0 ? c.mileageGreen : c.textPrimary,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(2),
                       child: LinearProgressIndicator(
                         value: ratio,
-                        minHeight: 5,
+                        minHeight: 4.5,
                         backgroundColor: c.surfaceElevated,
-                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                        valueColor: AlwaysStoppedAnimation<Color>(barColor),
                       ),
                     ),
                   ],
@@ -446,41 +454,40 @@ class _ServiceInsightsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _CockpitSectionTitle(
-          icon: PhosphorIconsRegular.wrench,
-          iconColor: c.costAmber,
-          title: 'Maintenance Overview',
+        Text(
+          'MAINTENANCE TELEMETRY',
+          style: AppTextStyles.sectionHeader(c),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         _SpecHairlineGrid(
           rows: [
             [
               _SpecCell(
-                label: 'Total Service Cost',
+                label: 'TOTAL SERVICE COST',
                 value: Formatters.currency(summary.totalCost),
                 valueColor: c.costAmber,
               ),
               _SpecCell(
-                label: 'Last Service Cost',
+                label: 'LAST SERVICE COST',
                 value: Formatters.currency(summary.recentCost),
-                valueColor: c.distanceBlue,
+                valueColor: c.textPrimary,
               ),
             ],
             [
               _SpecCell(
-                label: 'Total Services',
+                label: 'TOTAL SERVICES',
                 value: '${logs.length}',
                 valueColor: c.mileageGreen,
               ),
               _SpecCell(
-                label: 'Avg / Service',
+                label: 'AVG / SERVICE',
                 value: Formatters.currency(avgCost),
                 valueColor: c.textPrimary,
               ),
             ],
             [
               _SpecCell(
-                label: 'Next Due km',
+                label: 'NEXT DUE KM',
                 value: nextKmLabel,
                 subtitle: nextKmSub,
                 valueColor:
@@ -492,29 +499,28 @@ class _ServiceInsightsSection extends StatelessWidget {
                             : c.mileageGreen),
               ),
               _SpecCell(
-                label: 'Next Due Date',
+                label: 'NEXT DUE DATE',
                 value: nextDateLabel,
                 subtitle: nextDateSub,
-                valueColor:
-                    (summary.remainingDays != null && summary.remainingDays! < 0)
-                        ? c.accentPrimary
-                        : ((summary.remainingDays != null &&
-                                summary.remainingDays! <= 7)
-                            ? c.costAmber
-                            : c.distanceBlue),
+                valueColor: (summary.remainingDays != null &&
+                        summary.remainingDays! < 0)
+                    ? c.accentPrimary
+                    : ((summary.remainingDays != null &&
+                            summary.remainingDays! <= 7)
+                        ? c.costAmber
+                        : c.mileageGreen),
               ),
             ],
           ],
         ),
         const SizedBox(height: 16),
         _ServiceCostTrendCard(logs: logs),
-        const SizedBox(height: 20),
-        _CockpitSectionTitle(
-          icon: PhosphorIconsRegular.chartBar,
-          iconColor: c.distanceBlue,
-          title: 'Breakdown by Service Type',
+        const SizedBox(height: 18),
+        Text(
+          'BREAKDOWN BY SERVICE TYPE',
+          style: AppTextStyles.sectionHeader(c),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (sortedTypes.isEmpty)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
@@ -608,39 +614,6 @@ class _ServiceInsightsSection extends StatelessWidget {
               ),
             );
           }),
-      ],
-    );
-  }
-}
-
-class _CockpitSectionTitle extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-
-  const _CockpitSectionTitle({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.appColors;
-    return Row(
-      children: [
-        Icon(icon, color: iconColor, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              color: c.textPrimary,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -780,17 +753,10 @@ class _ServiceCostTrendCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: c.costAmber.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                PhosphorIconsRegular.chartBar,
-                color: c.costAmber,
-                size: 20,
-              ),
+            Icon(
+              PhosphorIconsRegular.chartBar,
+              color: c.costAmber,
+              size: 20,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -798,14 +764,10 @@ class _ServiceCostTrendCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Service Spend Trend',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: c.textPrimary,
-                    ),
+                    'SERVICE SPEND TREND',
+                    style: AppTextStyles.sectionHeader(c),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     'Log at least 2 service records to visualize maintenance spend.',
                     style: TextStyle(color: c.textSecondary, fontSize: 12),

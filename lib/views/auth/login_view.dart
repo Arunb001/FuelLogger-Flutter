@@ -141,21 +141,14 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: c.accentPrimary.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            isSignUpMode
-                                ? PhosphorIconsRegular.user
-                                : PhosphorIconsRegular.envelope,
-                            color: c.accentPrimary,
-                            size: 18,
-                          ),
+                        Icon(
+                          isSignUpMode
+                              ? PhosphorIconsRegular.userPlus
+                              : PhosphorIconsRegular.envelope,
+                          color: c.accentPrimary,
+                          size: 22,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,8 +222,9 @@ class _LoginViewState extends State<LoginView> {
                           child: Text(
                             'Forgot password?',
                             style: TextStyle(
-                              color: c.distanceBlue,
+                              color: c.textSecondary,
                               fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -432,7 +426,7 @@ class _LoginViewState extends State<LoginView> {
                           IconButton(
                             icon: Icon(
                               PhosphorIconsRegular.copy,
-                              color: c.distanceBlue,
+                              color: c.accentPrimary,
                             ),
                             tooltip: 'Paste from clipboard',
                             onPressed: () async {
@@ -466,7 +460,7 @@ class _LoginViewState extends State<LoginView> {
                           child: Text(
                             'Received a 6-digit code instead?',
                             style: TextStyle(
-                              color: c.distanceBlue,
+                              color: c.accentPrimary,
                               fontSize: 11,
                               decoration: TextDecoration.underline,
                             ),
@@ -513,7 +507,7 @@ class _LoginViewState extends State<LoginView> {
                           child: Text(
                             'Received an email link instead?',
                             style: TextStyle(
-                              color: c.distanceBlue,
+                              color: c.accentPrimary,
                               fontSize: 11,
                               decoration: TextDecoration.underline,
                             ),
@@ -682,7 +676,13 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.appColors;
+    // Onboarding 1A is intentionally rendered on the Matte Carbon cockpit stage
+    // across all global ThemeModes, while modals/sheets respect active theme.
+    const sc = AppSemanticColors.dark;
+    const creamSurface = Color(0xFFF4F4F0);
+    const creamInk = Color(0xFF121212);
+    const guestBg = Color(0xFF141416);
+
     final auth = context.watch<AuthProvider>();
     final deepLinkError = auth.takeDeepLinkError();
     if (deepLinkError != null) {
@@ -698,246 +698,298 @@ class _LoginViewState extends State<LoginView> {
       });
     }
 
-    return Scaffold(
-      backgroundColor: c.canvasBg,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          CustomPaint(
-            painter: _MinimalTelemetryPainter(
-              lineColor: c.subtleBorder,
-              accentColor: c.accentPrimary,
-              watermarkColor: c.textPrimary,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: sc.canvasBg,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _MinimalTelemetryPainter(
+                lineColor: sc.subtleBorder,
+                accentColor: sc.accentPrimary,
+                watermarkColor: sc.textPrimary,
+              ),
             ),
-          ),
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 28,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: (constraints.maxHeight - 56)
-                              .clamp(0.0, double.infinity),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Top Brand Lockup & Headline (Minimalist 1A)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: Image.asset(
-                                          'assets/logo.png',
-                                          width: 48,
-                                          height: 48,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) =>
-                                              Container(
-                                            width: 48,
-                                            height: 48,
-                                            color: c.surfaceCard,
-                                            child: Icon(
-                                              PhosphorIconsRegular.gasPump,
-                                              color: c.accentPrimary,
-                                              size: 24,
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final topBreather =
+                          (constraints.maxHeight * 0.14).clamp(20.0, 92.0);
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (constraints.maxHeight - 40)
+                                .clamp(0.0, double.infinity),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Top Brand Lockup & Headline (Minimalist 1A)
+                              Padding(
+                                padding: EdgeInsets.only(top: topBreather),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 52,
+                                          height: 52,
+                                          decoration: BoxDecoration(
+                                            color: guestBg,
+                                            borderRadius:
+                                                BorderRadius.circular(13),
+                                            border: Border.all(
+                                              color: sc.subtleBorder,
+                                              width: 1,
+                                            ),
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            child: Image.asset(
+                                              'assets/logo.png',
+                                              width: 52,
+                                              height: 52,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) =>
+                                                  Icon(
+                                                PhosphorIconsRegular.gasPump,
+                                                color: sc.accentPrimary,
+                                                size: 24,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Tadren',
-                                            style: TextStyle(
-                                              fontFamily: AppTextStyles
-                                                  .displayFontFamily,
-                                              fontSize: 26,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: -0.6,
-                                              color: c.textPrimary,
-                                              height: 1.05,
+                                        const SizedBox(width: 14),
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Tadren',
+                                              style: TextStyle(
+                                                fontFamily: AppTextStyles
+                                                    .displayFontFamily,
+                                                fontSize: 28,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: -0.6,
+                                                color: sc.textPrimary,
+                                                height: 1.0,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            'BIKE • CAR • FLEET',
-                                            style: AppTextStyles.mono(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w500,
-                                              letterSpacing: 1.5,
-                                              color: c.textSecondary,
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              'BIKE • CAR • FLEET',
+                                              style: AppTextStyles.mono(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 1.8,
+                                                color: sc.accentPrimary,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 30),
+                                    Text(
+                                      'Every run\nleaves a mark.',
+                                      style: TextStyle(
+                                        fontFamily:
+                                            AppTextStyles.displayFontFamily,
+                                        fontSize: 36,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -1.0,
+                                        height: 1.07,
+                                        color: sc.textPrimary,
                                       ),
-                                    ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+
+                              const SizedBox(height: 36),
+
+                              // Bottom Pill CTA Stack
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  SizedBox(
+                                    height: 52,
+                                    child: ElevatedButton.icon(
+                                      onPressed: auth.isLoading
+                                          ? null
+                                          : _handleGoogleSignIn,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: creamSurface,
+                                        foregroundColor: creamInk,
+                                        elevation: 0,
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      icon: const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CustomPaint(
+                                          painter: _GoogleLogoPainter(),
+                                        ),
+                                      ),
+                                      label: const Text(
+                                        'Continue with Google',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  const SizedBox(height: 42),
-                                  Text(
-                                    'Every run\nleaves a mark.',
-                                    style: TextStyle(
-                                      fontFamily:
-                                          AppTextStyles.displayFontFamily,
-                                      fontSize: 38,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -1.1,
-                                      height: 1.05,
-                                      color: c.textPrimary,
+                                  const SizedBox(height: 11),
+                                  SizedBox(
+                                    height: 52,
+                                    child: ElevatedButton.icon(
+                                      onPressed: auth.isLoading
+                                          ? null
+                                          : () => _showEmailAuthSheet(
+                                              initialSignUp: false),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: creamSurface,
+                                        foregroundColor: creamInk,
+                                        elevation: 0,
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      icon: const Icon(
+                                        PhosphorIconsRegular.envelope,
+                                        size: 18,
+                                        color: creamInk,
+                                      ),
+                                      label: const Text(
+                                        'Continue with Email',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 11),
+                                  SizedBox(
+                                    height: 50,
+                                    child: OutlinedButton.icon(
+                                      onPressed: auth.isLoading
+                                          ? null
+                                          : () {
+                                              HapticFeedback.selectionClick();
+                                              auth.continueAsGuest();
+                                              _onSuccess();
+                                            },
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: guestBg,
+                                        foregroundColor: sc.textPrimary,
+                                        side: BorderSide(
+                                          color: sc.subtleBorder,
+                                          width: 1,
+                                        ),
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      icon: Icon(
+                                        PhosphorIconsRegular.user,
+                                        size: 17,
+                                        color: sc.textPrimary,
+                                      ),
+                                      label: const Text(
+                                        'Continue as Guest (Offline)',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Center(
+                                    child: TextButton(
+                                      onPressed: auth.isLoading
+                                          ? null
+                                          : () => _showEmailAuthSheet(
+                                              initialSignUp: true),
+                                      child: Text(
+                                        'Create account',
+                                        style: TextStyle(
+                                          color: sc.accentPrimary,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-
-                            const SizedBox(height: 36),
-
-                            // Bottom CTA Stack
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  height: 52,
-                                  child: ElevatedButton.icon(
-                                    onPressed: auth.isLoading
-                                        ? null
-                                        : _handleGoogleSignIn,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: c.textPrimary,
-                                      foregroundColor: c.canvasBg,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                    ),
-                                    icon: Text(
-                                      'G',
-                                      style: TextStyle(
-                                        fontFamily:
-                                            AppTextStyles.displayFontFamily,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700,
-                                        color: c.accentPrimary,
-                                      ),
-                                    ),
-                                    label: const Text(
-                                      'Continue with Google',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  height: 52,
-                                  child: ElevatedButton.icon(
-                                    onPressed: auth.isLoading
-                                        ? null
-                                        : () => _showEmailAuthSheet(
-                                            initialSignUp: false),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: c.textPrimary,
-                                      foregroundColor: c.canvasBg,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                    ),
-                                    icon: Icon(
-                                      PhosphorIconsRegular.envelope,
-                                      size: 18,
-                                      color: c.canvasBg,
-                                    ),
-                                    label: const Text(
-                                      'Continue with Email',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  height: 48,
-                                  child: OutlinedButton(
-                                    onPressed: auth.isLoading
-                                        ? null
-                                        : () {
-                                            HapticFeedback.selectionClick();
-                                            auth.continueAsGuest();
-                                            _onSuccess();
-                                          },
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: c.surfaceCard,
-                                      foregroundColor: c.textSecondary,
-                                      side: BorderSide(
-                                        color: c.subtleBorder,
-                                        width: 1,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                    ),
-                                    child: const Text(
-                                      'Continue as Guest (Offline)',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Center(
-                                  child: TextButton(
-                                    onPressed: auth.isLoading
-                                        ? null
-                                        : () => _showEmailAuthSheet(
-                                            initialSignUp: true),
-                                    child: Text(
-                                      'Create account',
-                                      style: TextStyle(
-                                        color: c.accentPrimary,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+class _GoogleLogoPainter extends CustomPainter {
+  const _GoogleLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.shortestSide;
+    final center = Offset(size.width / 2, size.height / 2);
+    final strokeWidth = s * 0.21;
+    final radius = (s - strokeWidth) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    Paint arcPaint(Color color) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
+
+    // Red top arc
+    canvas.drawArc(rect, -0.72, -1.78, false, arcPaint(const Color(0xFFEA4335)));
+    // Yellow left arc
+    canvas.drawArc(rect, 2.50, -1.80, false, arcPaint(const Color(0xFFFBBC05)));
+    // Green bottom arc
+    canvas.drawArc(rect, 0.65, 1.88, false, arcPaint(const Color(0xFF34A853)));
+    // Blue right arc
+    canvas.drawArc(rect, -0.05, 0.80, false, arcPaint(const Color(0xFF4285F4)));
+
+    // Blue horizontal crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTRB(
+        center.dx,
+        center.dy - strokeWidth * 0.5,
+        center.dx + radius + strokeWidth * 0.48,
+        center.dy + strokeWidth * 0.5,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleLogoPainter oldDelegate) => false;
 }
 
 class _MinimalTelemetryPainter extends CustomPainter {
@@ -959,47 +1011,37 @@ class _MinimalTelemetryPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final accentLinePaint = Paint()
-      ..color = accentColor.withOpacity(0.18)
-      ..strokeWidth = 1.2
+      ..color = accentColor.withOpacity(0.22)
+      ..strokeWidth = 1.1
       ..style = PaintingStyle.stroke;
 
-    // Subtle track diagonal curves behind hero headline
+    // Two sleek diagonal track lines sweeping down from upper-right edge
     final track1 = Path()
-      ..moveTo(-20, size.height * 0.42)
-      ..quadraticBezierTo(
-        size.width * 0.45,
-        size.height * 0.31,
-        size.width + 20,
-        size.height * 0.22,
-      );
+      ..moveTo(size.width * 1.05, size.height * 0.04)
+      ..lineTo(size.width * 0.55, size.height * 0.50);
     canvas.drawPath(track1, bgLinePaint);
 
     final track2 = Path()
-      ..moveTo(-20, size.height * 0.48)
-      ..quadraticBezierTo(
-        size.width * 0.52,
-        size.height * 0.38,
-        size.width + 20,
-        size.height * 0.30,
-      );
+      ..moveTo(size.width * 1.05, size.height * 0.11)
+      ..lineTo(size.width * 0.61, size.height * 0.54);
     canvas.drawPath(track2, accentLinePaint);
 
-    // Subtle architectural watermark text
+    // Architectural Tadren typographic watermark overlapping upper lockup
     final tp = TextPainter(
       text: TextSpan(
         text: 'TAD\nREN',
         style: TextStyle(
           fontFamily: AppTextStyles.displayFontFamily,
-          fontSize: 118,
+          fontSize: 124,
           fontWeight: FontWeight.w700,
-          height: 0.86,
+          height: 0.85,
           letterSpacing: -5,
-          color: watermarkColor.withOpacity(0.03),
+          color: watermarkColor.withOpacity(0.045),
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset(18, size.height * 0.28));
+    tp.paint(canvas, Offset(14, size.height * 0.065));
   }
 
   @override
