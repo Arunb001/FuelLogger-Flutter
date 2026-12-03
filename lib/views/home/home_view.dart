@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../config/env.dart';
@@ -10,6 +11,7 @@ import '../../models/service_log.dart';
 import '../../models/telemetry_summary.dart';
 import '../../models/vehicle.dart';
 import '../../providers/garage_provider.dart';
+import '../../services/cache_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/telemetry_engine.dart';
 import '../../theme/app_theme.dart';
@@ -23,6 +25,7 @@ import '../utilities/fuel_cards_view.dart';
 
 class HomeView extends StatelessWidget {
   final void Function(int tabIndex)? onSwitchTab;
+  final VoidCallback? onOpenFuelLogs;
   final VoidCallback? onOpenServiceLogs;
   final VoidCallback? onLogTap;
   final VoidCallback? onOpenNotifications;
@@ -30,6 +33,7 @@ class HomeView extends StatelessWidget {
   const HomeView({
     super.key,
     this.onSwitchTab,
+    this.onOpenFuelLogs,
     this.onOpenServiceLogs,
     this.onLogTap,
     this.onOpenNotifications,
@@ -177,15 +181,37 @@ class HomeView extends StatelessWidget {
       c,
     );
 
-    final String lastFillValue;
-    final String lastFillSub;
-    if (latestLog != null) {
-      lastFillValue = Formatters.currency(latestLog.fuelCost);
-      lastFillSub =
-          '${Formatters.liters(latestLog.litersToFill)} • ${Formatters.compactDate(latestLog.date)}';
+    final activeVehicle = garage.activeVehicle;
+    final activeVehicleColor = activeVehicle != null
+        ? AppTheme.resolveVehicleColor(
+            activeVehicle.colorKey,
+            fallback: c.accentPrimary,
+          )
+        : c.accentPrimary;
+
+    final now = DateTime.now();
+    final currentMonthAbbr = DateFormat('MMM').format(now).toUpperCase();
+    double monthSpendTotal = 0.0;
+    int monthFillCount = 0;
+    for (final log in garage.fuelLogs) {
+      final dt = DateTime.tryParse(log.date);
+      if (dt != null && dt.year == now.year && dt.month == now.month) {
+        monthSpendTotal += log.fuelCost;
+        monthFillCount++;
+      }
+    }
+    final String monthSpendValue;
+    final String monthSpendSub;
+    final Color monthSpendColor;
+    if (garage.fuelLogs.isEmpty) {
+      monthSpendValue = '--';
+      monthSpendSub = 'NO FILL-UPS YET';
+      monthSpendColor = c.textMuted;
     } else {
-      lastFillValue = '--';
-      lastFillSub = 'No fill-ups logged yet';
+      monthSpendValue = Formatters.currency(monthSpendTotal);
+      monthSpendSub =
+          '$monthFillCount ${monthFillCount == 1 ? 'FILL' : 'FILLS'} • $currentMonthAbbr';
+      monthSpendColor = monthFillCount > 0 ? c.textPrimary : c.textMuted;
     }
 
     return Scaffold(
@@ -330,6 +356,7 @@ class HomeView extends StatelessWidget {
                     logs: garage.fuelLogs,
                     summary: summary,
                     latestLog: latestLog,
+                    curveColor: activeVehicleColor,
                     onTapChart: () => onSwitchTab?.call(1),
                     onLogTap: () => _openLogModal(context),
                   ),
@@ -341,92 +368,104 @@ class HomeView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: MetricTile(
-                                label: 'Distance Driven',
-                                value: totalKmStr,
-                                valueColor: c.textPrimary,
-                                icon: PhosphorIconsRegular.trendUp,
-                                iconColor: c.textMuted,
-                                subtitle: validCycles > 0
-                                    ? '$validCycles ${validCycles == 1 ? "FULL CYCLE" : "FULL CYCLES"}'
-                                    : '${garage.fuelLogs.length} FILL ENTRIES',
-                                onTap: () => onSwitchTab?.call(1),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: MetricTile(
+                                  minHeight: 102,
+                                  label: 'Distance Driven',
+                                  value: totalKmStr,
+                                  valueColor: c.textPrimary,
+                                  icon: PhosphorIconsRegular.trendUp,
+                                  iconColor: c.textMuted,
+                                  subtitle: validCycles > 0
+                                      ? '$validCycles ${validCycles == 1 ? "FULL CYCLE" : "FULL CYCLES"}'
+                                      : '${garage.fuelLogs.length} FILL ENTRIES',
+                                  onTap: () => onSwitchTab?.call(1),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: MetricTile(
-                                label: 'Fuel Card Limit',
-                                value: cardValue,
-                                subtitle: cardSub.toUpperCase(),
-                                valueColor: cardColor,
-                                iconColor: cardColor,
-                                icon: PhosphorIconsRegular.creditCard,
-                                progress: cardProgress,
-                                progressColor: cardColor,
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const FuelCardsView(),
-                                    ),
-                                  );
-                                },
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: MetricTile(
+                                  minHeight: 102,
+                                  label: 'Fuel Card Limit',
+                                  value: cardValue,
+                                  subtitle: cardSub.toUpperCase(),
+                                  valueColor: cardColor,
+                                  iconColor: cardColor,
+                                  icon: PhosphorIconsRegular.creditCard,
+                                  progress: cardProgress,
+                                  progressColor: cardColor,
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const FuelCardsView(),
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: MetricTile(
-                                label: 'Service Due',
-                                value: svcValue,
-                                subtitle: (svcSub ??
-                                        latestService?.serviceType ??
-                                        (garage.serviceLogs.isEmpty
-                                            ? 'No service logged'
-                                            : 'No due target set'))
-                                    .toUpperCase(),
-                                valueColor: svcColor,
-                                statusDotColor: svcColor,
-                                onTap: onOpenServiceLogs ??
-                                    () => onSwitchTab?.call(2),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: MetricTile(
+                                  minHeight: 102,
+                                  label: 'Service Due',
+                                  value: svcValue,
+                                  subtitle: (svcSub ??
+                                          latestService?.serviceType ??
+                                          (garage.serviceLogs.isEmpty
+                                              ? 'No service logged'
+                                              : 'No due target set'))
+                                      .toUpperCase(),
+                                  valueColor: svcColor,
+                                  statusDotColor: svcColor,
+                                  onTap: onOpenServiceLogs ??
+                                      () => onSwitchTab?.call(2),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: MetricTile(
-                                label: 'Last Fill-Up',
-                                value: lastFillValue,
-                                subtitle: lastFillSub.toUpperCase(),
-                                valueColor: latestLog != null
-                                    ? c.textPrimary
-                                    : c.textMuted,
-                                cornerBadge: latestLog != null
-                                    ? '#${latestLog.runId}'
-                                    : null,
-                                icon: latestLog == null
-                                    ? PhosphorIconsRegular.gasPump
-                                    : null,
-                                iconColor: c.textMuted,
-                                onTap: latestLog != null
-                                    ? () => onSwitchTab?.call(2)
-                                    : () => _openLogModal(context),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: MetricTile(
+                                  minHeight: 102,
+                                  label: 'Month Spend',
+                                  value: monthSpendValue,
+                                  subtitle: monthSpendSub,
+                                  valueColor: monthSpendColor,
+                                  icon: PhosphorIconsRegular.currencyInr,
+                                  iconColor: c.textMuted,
+                                  onTap: onOpenFuelLogs ??
+                                      () => onSwitchTab?.call(2),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
 
                         const SizedBox(height: 12),
 
+                        _RecentFuelLogCard(
+                          key: const Key('home_recent_fuel_card'),
+                          latestLog: latestLog,
+                          onViewAll:
+                              onOpenFuelLogs ?? () => onSwitchTab?.call(2),
+                          onLogFirst: () =>
+                              _openLogModal(context, initialIsService: false),
+                        ),
+
+                        const SizedBox(height: 10),
+
                         _LatestServiceCard(
+                          key: const Key('home_latest_service_card'),
                           latestService: latestService,
                           onViewAll:
                               onOpenServiceLogs ?? () => onSwitchTab?.call(2),
@@ -520,8 +559,10 @@ class _VehiclePillStrip extends StatelessWidget {
           final isSelected = active != null
               ? v.id == active.id
               : v.name == garage.activeVehicleName;
-          final vColor =
-              AppTheme.vehiclePrimaryColors[v.colorKey] ?? c.accentPrimary;
+          final vColor = AppTheme.resolveVehicleColor(
+            v.colorKey,
+            fallback: c.accentPrimary,
+          );
           final vIcon =
               AppTheme.vehicleIcons[v.iconKey] ?? PhosphorIconsRegular.car;
 
@@ -548,8 +589,8 @@ class _VehiclePillStrip extends StatelessWidget {
                 color: isSelected ? c.surfaceElevated : c.surfaceCard,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: isSelected ? c.accentPrimary : c.subtleBorder,
-                  width: 1,
+                  color: isSelected ? vColor : c.subtleBorder,
+                  width: isSelected ? 1.2 : 1,
                 ),
               ),
               child: Row(
@@ -602,6 +643,7 @@ class _HeroTelemetrySection extends StatelessWidget {
   final List<FuelLog> logs;
   final TelemetrySummary summary;
   final FuelLog? latestLog;
+  final Color curveColor;
   final VoidCallback onTapChart;
   final VoidCallback onLogTap;
 
@@ -609,6 +651,7 @@ class _HeroTelemetrySection extends StatelessWidget {
     required this.logs,
     required this.summary,
     required this.latestLog,
+    required this.curveColor,
     required this.onTapChart,
     required this.onLogTap,
   });
@@ -791,6 +834,7 @@ class _HeroTelemetrySection extends StatelessWidget {
           _BorderlessSparkline(
             recent: recent,
             avgLine: avgVal > 0 ? avgVal : recent.last.calculatedMileage,
+            curveColor: curveColor,
           )
         else
           Padding(
@@ -810,7 +854,7 @@ class _HeroTelemetrySection extends StatelessWidget {
                     Icon(
                       PhosphorIconsRegular.chartLineUp,
                       size: 17,
-                      color: c.accentPrimary,
+                      color: curveColor,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -841,10 +885,12 @@ class _HeroTelemetrySection extends StatelessWidget {
 class _BorderlessSparkline extends StatelessWidget {
   final List<FuelLog> recent;
   final double avgLine;
+  final Color curveColor;
 
   const _BorderlessSparkline({
     required this.recent,
     required this.avgLine,
+    required this.curveColor,
   });
 
   @override
@@ -926,7 +972,7 @@ class _BorderlessSparkline extends StatelessWidget {
                     spots: spots,
                     isCurved: true,
                     curveSmoothness: 0.28,
-                    color: c.accentPrimary,
+                    color: curveColor,
                     barWidth: 2.2,
                     isStrokeCapRound: true,
                     dotData: FlDotData(
@@ -935,7 +981,7 @@ class _BorderlessSparkline extends StatelessWidget {
                           spot.x == bar.spots.last.x,
                       getDotPainter: (_, __, ___, ____) => FlDotCirclePainter(
                         radius: 4.0,
-                        color: c.accentPrimary,
+                        color: curveColor,
                         strokeWidth: 2,
                         strokeColor: c.canvasBg,
                       ),
@@ -946,8 +992,9 @@ class _BorderlessSparkline extends StatelessWidget {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          c.accentPrimary.withOpacity(0.18),
-                          c.accentPrimary.withOpacity(0.0),
+                          curveColor.withOpacity(0.24),
+                          curveColor.withOpacity(0.06),
+                          curveColor.withOpacity(0.0),
                         ],
                       ),
                     ),
@@ -983,12 +1030,205 @@ class _BorderlessSparkline extends StatelessWidget {
   }
 }
 
+class _RecentFuelLogCard extends StatelessWidget {
+  final FuelLog? latestLog;
+  final VoidCallback onViewAll;
+  final VoidCallback onLogFirst;
+
+  const _RecentFuelLogCard({
+    super.key,
+    required this.latestLog,
+    required this.onViewAll,
+    required this.onLogFirst,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+
+    if (latestLog == null) {
+      return Container(
+        constraints: const BoxConstraints(minHeight: 82),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.surfaceCard,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.subtleBorder, width: 1),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              PhosphorIconsRegular.gasPump,
+              color: c.accentPrimary,
+              size: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'No fill-ups recorded yet',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Log fuel entries to track mileage & spend.',
+                    style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: onLogFirst,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: c.accentPrimary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(64, 34),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+              child: const Text(
+                'Log',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final log = latestLog!;
+    final fuelColor =
+        AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
+    final title =
+        (log.stationName != null && log.stationName!.trim().isNotEmpty)
+            ? '${log.fuelType} • ${log.stationName!.trim()}'
+            : '${log.fuelType} • ${log.isPartial ? 'Partial' : 'Full'}';
+    final statusTag = log.calculatedMileage > 0
+        ? '${log.calculatedMileage.toStringAsFixed(2)} KM/L'
+        : (log.isPartial ? 'PARTIAL' : 'IN TANK');
+    final details = [
+      Formatters.odometer(log.fromOdometer).toUpperCase(),
+      Formatters.compactDate(log.date).toUpperCase(),
+      statusTag,
+    ].join(' • ');
+
+    return Material(
+      color: c.surfaceCard,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onViewAll,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 82),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: c.subtleBorder, width: 1),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    PhosphorIconsRegular.gasPump,
+                    size: 13,
+                    color: fuelColor,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'RECENT FUEL LOG (#${log.runId})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.sectionHeader(c),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'See all',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: c.accentPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    PhosphorIconsRegular.caretRight,
+                    size: 13,
+                    color: c.accentPrimary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          details,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.mono(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    Formatters.currency(log.fuelCost),
+                    style: AppTextStyles.mono(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LatestServiceCard extends StatelessWidget {
   final ServiceLog? latestService;
   final VoidCallback onViewAll;
   final VoidCallback onLogFirst;
 
   const _LatestServiceCard({
+    super.key,
     required this.latestService,
     required this.onViewAll,
     required this.onLogFirst,
@@ -1000,6 +1240,7 @@ class _LatestServiceCard extends StatelessWidget {
 
     if (latestService == null) {
       return Container(
+        constraints: const BoxConstraints(minHeight: 82),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: c.surfaceCard,
@@ -1017,6 +1258,7 @@ class _LatestServiceCard extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     'No service records yet',
@@ -1076,6 +1318,7 @@ class _LatestServiceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onViewAll,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 82),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
@@ -1092,11 +1335,15 @@ class _LatestServiceCard extends StatelessWidget {
                     color: c.costAmber,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'LATEST SERVICE',
-                    style: AppTextStyles.sectionHeader(c),
+                  Expanded(
+                    child: Text(
+                      'LATEST SERVICE',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.sectionHeader(c),
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     'See all',
                     style: TextStyle(

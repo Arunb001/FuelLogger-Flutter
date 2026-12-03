@@ -60,10 +60,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.4.1 (30) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.4.1');
-      expect(AppVersion.buildNumber, 30);
-      expect(AppVersion.display, 'Tadren - 3.4.1 (30)');
+    test('AppVersion exposes Tadren 3.4.2 (31) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.4.2');
+      expect(AppVersion.buildNumber, 31);
+      expect(AppVersion.display, 'Tadren - 3.4.2 (31)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -245,7 +245,8 @@ void main() {
         expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
         expect(find.text('₹3,800'), findsOneWidget);
         expect(find.text('SERVICE DUE'), findsOneWidget);
-        expect(find.text('LAST FILL-UP'), findsOneWidget);
+        expect(find.text('MONTH SPEND'), findsOneWidget);
+        expect(find.text('RECENT FUEL LOG (#3)'), findsOneWidget);
       }
     });
 
@@ -455,7 +456,7 @@ void main() {
       expect(find.text('Cockpit'), findsOneWidget);
       expect(find.text('Swiss Light'), findsOneWidget);
       expect(find.text('System'), findsOneWidget);
-      expect(find.text('Tadren - 3.4.1 (30)'), findsOneWidget);
+      expect(find.text('Tadren - 3.4.2 (31)'), findsOneWidget);
     });
   });
 }

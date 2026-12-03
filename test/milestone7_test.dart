@@ -164,7 +164,8 @@ void main() {
 
       await tester.pumpWidget(_wrap(garage: garage, child: const HomeView()));
 
-      expect(find.text('NO FILL-UPS LOGGED YET'), findsOneWidget);
+      expect(find.text('NO FILL-UPS YET'), findsOneWidget);
+      expect(find.text('No fill-ups recorded yet'), findsOneWidget);
       expect(find.text('No service records yet'), findsOneWidget);
       expect(find.text('Log'), findsWidgets);
 

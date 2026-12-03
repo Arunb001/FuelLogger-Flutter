@@ -12,6 +12,7 @@ import '../../services/cache_service.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/fuel_type_manager_dialog.dart';
 import '../auth/login_view.dart';
 import 'user_guide_sheet.dart';
 
@@ -807,31 +808,116 @@ class _SettingsViewState extends State<SettingsView> {
                             child: SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
-                                children: AppTheme.vehiclePrimaryColors.entries
-                                    .map((e) {
-                                  final isSel = e.key == _selectedColor;
-                                  return GestureDetector(
-                                    onTap: () => _autoSaveCustomization(
-                                      iconKey: _selectedIcon,
-                                      colorKey: e.key,
-                                    ),
-                                    child: Container(
-                                      margin: const EdgeInsets.only(right: 6),
-                                      width: 19,
-                                      height: 19,
-                                      decoration: BoxDecoration(
-                                        color: e.value,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: isSel
-                                              ? c.textPrimary
-                                              : Colors.transparent,
-                                          width: 2.0,
+                                children: [
+                                  ...AppTheme.vehiclePrimaryColors.entries
+                                      .map((e) {
+                                    final isSel = e.key == _selectedColor;
+                                    return GestureDetector(
+                                      onTap: () => _autoSaveCustomization(
+                                        iconKey: _selectedIcon,
+                                        colorKey: e.key,
+                                      ),
+                                      child: Container(
+                                        margin: const EdgeInsets.only(right: 6),
+                                        width: 19,
+                                        height: 19,
+                                        decoration: BoxDecoration(
+                                          color: e.value,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: isSel
+                                                ? c.textPrimary
+                                                : Colors.transparent,
+                                            width: 2.0,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                  if (!AppTheme.vehiclePrimaryColors
+                                      .containsKey(_selectedColor))
+                                    GestureDetector(
+                                      onTap: () => showVehicleColorPickerDialog(
+                                        context,
+                                        currentColorKey: _selectedColor,
+                                        onColorSelected: (newKey) =>
+                                            _autoSaveCustomization(
+                                          iconKey: _selectedIcon,
+                                          colorKey: newKey,
+                                        ),
+                                      ),
+                                      child: Container(
+                                        margin: const EdgeInsets.only(right: 6),
+                                        width: 19,
+                                        height: 19,
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.resolveVehicleColor(
+                                            _selectedColor,
+                                            fallback: c.accentPrimary,
+                                          ),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: c.textPrimary,
+                                            width: 2.0,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  );
-                                }).toList(),
+                                  Tooltip(
+                                    message: 'Custom vehicle color',
+                                    child: InkWell(
+                                      key: const Key(
+                                        'settings_custom_vehicle_color_btn',
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () => showVehicleColorPickerDialog(
+                                        context,
+                                        currentColorKey: _selectedColor,
+                                        onColorSelected: (newKey) =>
+                                            _autoSaveCustomization(
+                                          iconKey: _selectedIcon,
+                                          colorKey: newKey,
+                                        ),
+                                      ),
+                                      child: Container(
+                                        width: 20,
+                                        height: 20,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: const SweepGradient(
+                                            colors: [
+                                              Color(0xFFE63946),
+                                              Color(0xFFFFB020),
+                                              Color(0xFF3DDC84),
+                                              Color(0xFF3B82F6),
+                                              Color(0xFFC084FC),
+                                              Color(0xFFE63946),
+                                            ],
+                                          ),
+                                          border: Border.all(
+                                            color: c.subtleBorder,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            width: 14,
+                                            height: 14,
+                                            decoration: BoxDecoration(
+                                              color: c.surfaceElevated,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(
+                                              PhosphorIconsBold.plus,
+                                              size: 9,
+                                              color: c.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -879,158 +965,89 @@ class _SettingsViewState extends State<SettingsView> {
                     borderRadius: BorderRadius.circular(12),
                     child: Column(
                       children: [
-                        InkWell(
+                        _SettingsActionRow(
+                          key: const Key('settings_row_notifications'),
                           onTap: _showNotificationsSheet,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Notifications & Reminders',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: c.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                Switch(
-                                  value: _notifPrefs.enabled,
-                                  activeColor: Colors.white,
-                                  activeTrackColor: c.accentPrimary,
-                                  onChanged: (val) async {
-                                    final next =
-                                        _notifPrefs.copyWith(enabled: val);
-                                    setState(() => _notifPrefs = next);
-                                    await NotificationService.applyPreferences(
-                                      next,
-                                    );
-                                  },
-                                ),
-                              ],
+                          title: 'Notifications & Reminders',
+                          trailing: SizedBox(
+                            height: 30,
+                            child: Transform.scale(
+                              scale: 0.85,
+                              alignment: Alignment.centerRight,
+                              child: Switch(
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                value: _notifPrefs.enabled,
+                                activeColor: Colors.white,
+                                activeTrackColor: c.accentPrimary,
+                                onChanged: (val) async {
+                                  final next =
+                                      _notifPrefs.copyWith(enabled: val);
+                                  setState(() => _notifPrefs = next);
+                                  await NotificationService.applyPreferences(
+                                    next,
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
                         Divider(height: 1, color: c.subtleBorder),
-                        InkWell(
+                        _SettingsActionRow(
+                          key: const Key('settings_row_account'),
                           onTap: () => _showAccountSheet(auth),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 13,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Account',
-                                        style: TextStyle(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: c.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        auth.userEmail,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.mono(
-                                          fontSize: 11.5,
-                                          color: c.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Icon(
-                                  PhosphorIconsRegular.user,
-                                  size: 18,
-                                  color: c.textSecondary,
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  PhosphorIconsRegular.caretRight,
-                                  size: 14,
-                                  color: c.textMuted,
-                                ),
-                              ],
-                            ),
+                          title: 'Account',
+                          subtitle: auth.userEmail,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                PhosphorIconsRegular.user,
+                                size: 18,
+                                color: c.textSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                PhosphorIconsRegular.caretRight,
+                                size: 14,
+                                color: c.textMuted,
+                              ),
+                            ],
                           ),
                         ),
                         Divider(height: 1, color: c.subtleBorder),
-                        InkWell(
+                        _SettingsActionRow(
+                          key: const Key('settings_row_guide'),
                           onTap: () => UserGuideSheet.show(context),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'User Guide',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: c.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                Icon(
-                                  PhosphorIconsRegular.caretRight,
-                                  size: 14,
-                                  color: c.textMuted,
-                                ),
-                              ],
-                            ),
+                          title: 'User Guide',
+                          trailing: Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 14,
+                            color: c.textMuted,
                           ),
                         ),
                         Divider(height: 1, color: c.subtleBorder),
-                        InkWell(
+                        _SettingsActionRow(
+                          key: const Key('settings_row_support'),
                           onTap: _launchSupportEmail,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Developer Support',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: c.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  AppVersion.display,
-                                  style: AppTextStyles.mono(
-                                    fontSize: 11,
-                                    color: c.textMuted,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  PhosphorIconsRegular.caretRight,
-                                  size: 14,
+                          title: 'Developer Support',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                AppVersion.display,
+                                style: AppTextStyles.mono(
+                                  fontSize: 11,
                                   color: c.textMuted,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                PhosphorIconsRegular.caretRight,
+                                size: 14,
+                                color: c.textMuted,
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -1040,6 +1057,72 @@ class _SettingsViewState extends State<SettingsView> {
                 const SizedBox(height: 20),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsActionRow extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget trailing;
+  final VoidCallback onTap;
+
+  const _SettingsActionRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.trailing,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.mono(
+                          fontSize: 11.5,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              trailing,
+            ],
           ),
         ),
       ),

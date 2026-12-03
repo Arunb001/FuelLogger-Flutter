@@ -20,8 +20,13 @@ enum _LogFilter { all, fuel, service }
 
 class LogsView extends StatefulWidget {
   final ValueNotifier<bool>? serviceModeNotifier;
+  final ValueNotifier<int>? filterNotifier;
 
-  const LogsView({super.key, this.serviceModeNotifier});
+  const LogsView({
+    super.key,
+    this.serviceModeNotifier,
+    this.filterNotifier,
+  });
 
   @override
   State<LogsView> createState() => _LogsViewState();
@@ -30,13 +35,29 @@ class LogsView extends StatefulWidget {
 class _LogsViewState extends State<LogsView> {
   late _LogFilter _filter;
 
+  _LogFilter _filterFromIndex(int idx) {
+    switch (idx) {
+      case 1:
+        return _LogFilter.fuel;
+      case 2:
+        return _LogFilter.service;
+      default:
+        return _LogFilter.all;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    _filter = (widget.serviceModeNotifier?.value ?? false)
-        ? _LogFilter.service
-        : _LogFilter.all;
+    if (widget.filterNotifier != null) {
+      _filter = _filterFromIndex(widget.filterNotifier!.value);
+    } else {
+      _filter = (widget.serviceModeNotifier?.value ?? false)
+          ? _LogFilter.service
+          : _LogFilter.all;
+    }
     widget.serviceModeNotifier?.addListener(_onExternalModeChange);
+    widget.filterNotifier?.addListener(_onExternalFilterChange);
   }
 
   @override
@@ -49,11 +70,19 @@ class _LogsViewState extends State<LogsView> {
       }
       widget.serviceModeNotifier?.addListener(_onExternalModeChange);
     }
+    if (oldWidget.filterNotifier != widget.filterNotifier) {
+      oldWidget.filterNotifier?.removeListener(_onExternalFilterChange);
+      if (widget.filterNotifier != null) {
+        _filter = _filterFromIndex(widget.filterNotifier!.value);
+      }
+      widget.filterNotifier?.addListener(_onExternalFilterChange);
+    }
   }
 
   @override
   void dispose() {
     widget.serviceModeNotifier?.removeListener(_onExternalModeChange);
+    widget.filterNotifier?.removeListener(_onExternalFilterChange);
     super.dispose();
   }
 
@@ -65,10 +94,21 @@ class _LogsViewState extends State<LogsView> {
     }
   }
 
+  void _onExternalFilterChange() {
+    final idx = widget.filterNotifier?.value ?? 0;
+    final next = _filterFromIndex(idx);
+    if (mounted && next != _filter) {
+      setState(() => _filter = next);
+    }
+  }
+
   void _setFilter(_LogFilter next) {
     if (_filter == next) return;
     HapticFeedback.selectionClick();
     setState(() => _filter = next);
+    if (widget.filterNotifier != null) {
+      widget.filterNotifier!.value = next.index;
+    }
     if (widget.serviceModeNotifier != null) {
       final wantService = next == _LogFilter.service;
       if (widget.serviceModeNotifier!.value != wantService) {

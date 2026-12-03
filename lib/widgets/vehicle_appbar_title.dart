@@ -6,6 +6,7 @@ import '../models/vehicle.dart';
 import '../providers/garage_provider.dart';
 import '../theme/app_theme.dart';
 import 'custom_snackbar.dart';
+import 'fuel_type_manager_dialog.dart';
 
 /// Shared top-left AppBar title displaying `[title] • [Active Vehicle ▾]`
 /// with an inline Cockpit vehicle switcher sheet across all vehicle-dependent pages.
@@ -30,7 +31,10 @@ class VehicleAppBarTitle extends StatelessWidget {
       return Text(title);
     }
 
-    final vColor = AppTheme.vehiclePrimaryColors[active.colorKey] ?? c.accentPrimary;
+    final vColor = AppTheme.resolveVehicleColor(
+      active.colorKey,
+      fallback: c.accentPrimary,
+    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -186,8 +190,10 @@ class VehicleAppBarTitle extends StatelessWidget {
                     itemBuilder: (_, idx) {
                       final v = vehicles[idx];
                       final isSelected = v.id == active.id;
-                      final color =
-                          AppTheme.vehiclePrimaryColors[v.colorKey] ?? c.accentPrimary;
+                      final color = AppTheme.resolveVehicleColor(
+                        v.colorKey,
+                        fallback: c.accentPrimary,
+                      );
                       final icon = AppTheme.vehicleIcons[v.iconKey] ??
                           PhosphorIconsRegular.car;
 
@@ -247,12 +253,34 @@ class VehicleAppBarTitle extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                if (isSelected)
+                                if (isSelected) ...[
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () {
+                                      Navigator.pop(sheetCtx);
+                                      showVehicleColorPickerDialog(
+                                        context,
+                                        currentColorKey: v.colorKey,
+                                        onColorSelected: (newKey) => garage
+                                            .updateCustomization(colorKey: newKey),
+                                      );
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        PhosphorIconsRegular.palette,
+                                        size: 16,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
                                   Icon(
                                     PhosphorIconsRegular.checkCircle,
                                     color: c.accentPrimary,
                                     size: 18,
                                   ),
+                                ],
                               ],
                             ),
                           ),

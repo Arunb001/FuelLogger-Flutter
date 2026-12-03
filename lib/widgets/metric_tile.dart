@@ -12,6 +12,7 @@ class MetricTile extends StatelessWidget {
   final String? cornerBadge;
   final double? progress;
   final Color? progressColor;
+  final double minHeight;
   final VoidCallback? onTap;
 
   const MetricTile({
@@ -26,6 +27,7 @@ class MetricTile extends StatelessWidget {
     this.cornerBadge,
     this.progress,
     this.progressColor,
+    this.minHeight = 102,
     this.onTap,
   });
 
@@ -36,7 +38,8 @@ class MetricTile extends StatelessWidget {
     final resolvedIconColor = iconColor ?? c.textMuted;
 
     final inner = Container(
-      padding: const EdgeInsets.all(13),
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
       decoration: BoxDecoration(
         color: onTap != null ? Colors.transparent : c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
@@ -87,7 +90,7 @@ class MetricTile extends StatelessWidget {
               ],
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -103,7 +106,7 @@ class MetricTile extends StatelessWidget {
             ),
           ),
           if (progress != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(1),
               child: LinearProgressIndicator(
@@ -117,7 +120,7 @@ class MetricTile extends StatelessWidget {
             ),
           ],
           if (subtitle != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               subtitle!,
               style: AppTextStyles.mono(

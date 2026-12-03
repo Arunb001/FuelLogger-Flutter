@@ -30,6 +30,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _logPressed = false;
   DateTime? _lastBackAt;
   final ValueNotifier<bool> _logsServiceModeNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int> _logsFilterNotifier = ValueNotifier<int>(0);
   StreamSubscription<String?>? _notifSub;
 
   @override
@@ -56,6 +57,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _notifSub?.cancel();
     _logsServiceModeNotifier.dispose();
+    _logsFilterNotifier.dispose();
     super.dispose();
   }
 
@@ -121,8 +123,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  void _openLogsTab({bool serviceMode = false}) {
-    _logsServiceModeNotifier.value = serviceMode;
+  void _openLogsTab({bool serviceMode = false, int? filterIndex}) {
+    final targetIndex = filterIndex ?? (serviceMode ? 2 : 0);
+    _logsFilterNotifier.value = targetIndex;
+    _logsServiceModeNotifier.value = targetIndex == 2;
     _selectTab(2);
   }
 
@@ -199,12 +203,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final pages = [
       HomeView(
         onSwitchTab: _selectTab,
-        onOpenServiceLogs: () => _openLogsTab(serviceMode: true),
+        onOpenFuelLogs: () => _openLogsTab(filterIndex: 1),
+        onOpenServiceLogs: () => _openLogsTab(filterIndex: 2),
         onLogTap: () => _openLogFillUp(initialIsService: false),
         onOpenNotifications: _openNotifications,
       ),
       const CalculationsView(),
-      LogsView(serviceModeNotifier: _logsServiceModeNotifier),
+      LogsView(
+        serviceModeNotifier: _logsServiceModeNotifier,
+        filterNotifier: _logsFilterNotifier,
+      ),
       const UtilitiesView(),
     ];
 

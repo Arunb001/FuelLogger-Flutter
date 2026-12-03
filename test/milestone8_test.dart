@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.4.1 (30)', () {
-      expect(AppVersion.appVersion, '3.4.1');
-      expect(AppVersion.buildNumber, 30);
-      expect(AppVersion.display, 'Tadren - 3.4.1 (30)');
+    test('AppVersion targets 3.4.2 (31)', () {
+      expect(AppVersion.appVersion, '3.4.2');
+      expect(AppVersion.buildNumber, 31);
+      expect(AppVersion.display, 'Tadren - 3.4.2 (31)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {
@@ -368,7 +368,7 @@ void main() {
       expect(find.text('500 km | 5d'), findsOneWidget);
       expect(find.textContaining('Due at'), findsNothing);
       expect(find.text('Brake Overhaul'), findsOneWidget);
-      expect(find.text('See all'), findsOneWidget);
+      expect(find.text('See all'), findsNWidgets(2));
     });
 
     testWidgets('P8.3 & P8.4 Settings omits subtitle/moved cards and UploadView uses ModeToggleBar + Manage Fuel Types',

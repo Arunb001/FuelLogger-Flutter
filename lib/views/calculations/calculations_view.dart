@@ -7,6 +7,7 @@ import '../../providers/garage_provider.dart';
 import '../../services/cache_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/fuel_type_manager_dialog.dart';
 import '../../widgets/mileage_trend_card.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/vehicle_appbar_title.dart';
@@ -151,9 +152,50 @@ class _FuelInsightsSection extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         if (summary.byFuelType.isNotEmpty) ...[
-          Text(
-            'FUEL GRADE COMPARISON',
-            style: AppTextStyles.sectionHeader(c),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'FUEL GRADE COMPARISON',
+                  style: AppTextStyles.sectionHeader(c),
+                ),
+              ),
+              InkWell(
+                key: const Key('insights_customize_fuel_colors_btn'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => showManageFuelTypesDialog(context),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.surfaceElevated,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: c.subtleBorder, width: 1),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        PhosphorIconsRegular.palette,
+                        size: 13,
+                        color: c.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Colors',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           _FuelGradeComparisonBarCard(
@@ -224,15 +266,29 @@ class _FuelInsightsSection extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: fuelColor,
-                                shape: BoxShape.circle,
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => showFuelColorPickerDialog(
+                                context,
+                                fuelType: ftName,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: BoxDecoration(
+                                    color: fuelColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.subtleBorder,
+                                      width: 0.75,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 ftName,
@@ -357,7 +413,8 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
               final name = entries[i].key;
               final avg = entries[i].value.avgMileage as double;
               final ratio = maxAvg > 0 ? (avg / maxAvg).clamp(0.0, 1.0) : 0.0;
-              final barColor = i == 0 ? c.mileageGreen : c.accentPrimary;
+              final fuelColor =
+                  AppTheme.hexToColor(CacheService.getFuelColorHex(name));
               return Padding(
                 padding: EdgeInsets.only(bottom: i == entries.length - 1 ? 0 : 12),
                 child: Column(
@@ -365,6 +422,32 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
+                        Tooltip(
+                          message: 'Customize $name color',
+                          child: InkWell(
+                            key: Key('fuel_grade_dot_$name'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => showFuelColorPickerDialog(
+                              context,
+                              fuelType: name,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(0, 2, 7, 2),
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: fuelColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: c.subtleBorder,
+                                    width: 0.75,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                         Expanded(
                           child: Text(
                             name,
@@ -381,7 +464,7 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
                           style: AppTextStyles.mono(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: i == 0 ? c.mileageGreen : c.textPrimary,
+                            color: c.textPrimary,
                           ),
                         ),
                       ],
@@ -393,7 +476,7 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
                         value: ratio,
                         minHeight: 4.5,
                         backgroundColor: c.surfaceElevated,
-                        valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                        valueColor: AlwaysStoppedAnimation<Color>(fuelColor),
                       ),
                     ),
                   ],
@@ -401,6 +484,11 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
               );
             }),
           ],
+          const SizedBox(height: 10),
+          Text(
+            'Tap any color dot to customize fuel grade color',
+            style: TextStyle(fontSize: 10.5, color: c.textMuted),
+          ),
         ],
       ),
     );

@@ -209,6 +209,33 @@ class AppTheme {
     'cyan': Color(0xFF22D3EE),
   };
 
+  static const List<String> vehicleCustomHexSwatches = [
+    '#3B82F6',
+    '#E63946',
+    '#FF4D00',
+    '#00D084',
+    '#8B5CF6',
+    '#06B6D4',
+    '#FFB020',
+    '#EC4899',
+    '#A3E635',
+    '#9CA3AF',
+  ];
+
+  /// Resolves either a named preset key (`red`, `blue`, ...) or a `#RRGGBB`
+  /// custom hex string saved inside [Vehicle.colorKey].
+  static Color resolveVehicleColor(String colorKey, {Color? fallback}) {
+    final trimmed = colorKey.trim();
+    if (trimmed.isEmpty) return fallback ?? primary;
+    final preset = vehiclePrimaryColors[trimmed];
+    if (preset != null) return preset;
+    if (trimmed.startsWith('#') ||
+        RegExp(r'^[0-9A-Fa-f]{6,8}$').hasMatch(trimmed)) {
+      return hexToColor(trimmed);
+    }
+    return fallback ?? primary;
+  }
+
   static const Map<String, IconData> vehicleIcons = {
     'bike': PhosphorIconsRegular.motorcycle,
     'car': PhosphorIconsRegular.car,

@@ -8,6 +8,7 @@ import '../../services/cache_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/fuel_type_manager_dialog.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
 import '../../widgets/vehicle_appbar_title.dart';
@@ -193,214 +194,15 @@ class _UploadViewState extends State<UploadView> {
   }
 
   void _showManageFuelTypesDialog() {
-    final c = context.appColors;
-    final addCtrl = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) {
-          final garage = dialogCtx.watch<GarageProvider>();
-          final types = garage.fuelTypes;
-          return AlertDialog(
-            backgroundColor: c.surfaceCard,
-            title: const Text(
-              'Manage Fuel Types',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: addCtrl,
-                            textCapitalization: TextCapitalization.words,
-                            decoration: const InputDecoration(
-                              labelText: 'New Fuel Type',
-                              hintText: 'e.g. Shell V-Power',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            final name = addCtrl.text.trim();
-                            if (name.isEmpty) return;
-                            garage.addCustomFuelType(name);
-                            addCtrl.clear();
-                            setState(() => _selectedFuelType = name);
-                            setDialogState(() {});
-                          },
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                          ),
-                          child: const Text('Add'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'Tap a row to select or tap the color dot to customize.',
-                      style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                    ),
-                    const SizedBox(height: 8),
-                    ...types.map((ft) {
-                      final colorHex = CacheService.getFuelColorHex(ft);
-                      final ftColor = AppTheme.hexToColor(colorHex);
-                      final canDelete = types.length > 1;
-                      final isSel = ft == _selectedFuelType;
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _pickFuelColor(
-                            dialogCtx,
-                            ft,
-                            garage,
-                            setDialogState,
-                          ),
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: ftColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: c.subtleBorder,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          ft,
-                          style: TextStyle(
-                            fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        trailing: canDelete
-                            ? IconButton(
-                                tooltip: 'Delete $ft',
-                                icon: Icon(
-                                  PhosphorIconsRegular.trashSimple,
-                                  color: c.accentPrimary,
-                                  size: 18,
-                                ),
-                                onPressed: () {
-                                  garage.removeCustomFuelType(ft);
-                                  if (mounted &&
-                                      !garage.fuelTypes
-                                          .contains(_selectedFuelType) &&
-                                      garage.fuelTypes.isNotEmpty) {
-                                    setState(() {
-                                      _selectedFuelType =
-                                          garage.fuelTypes.first;
-                                    });
-                                  }
-                                  setDialogState(() {});
-                                },
-                              )
-                            : Icon(
-                                PhosphorIconsRegular.lock,
-                                size: 15,
-                                color: c.textMuted,
-                              ),
-                        onTap: () {
-                          setState(() => _selectedFuelType = ft);
-                          Navigator.pop(dialogCtx);
-                        },
-                      );
-                    }),
-                    if (types.length <= 1)
-                      Text(
-                        'At least 1 fuel type must remain.',
-                        style: TextStyle(fontSize: 11, color: c.textMuted),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
-                child: const Text('Done'),
-              ),
-            ],
-          );
-        },
-      ),
-    ).then((_) => addCtrl.dispose());
-  }
-
-  void _pickFuelColor(
-    BuildContext parentCtx,
-    String fuelType,
-    GarageProvider garage,
-    void Function(void Function()) setParentState,
-  ) {
-    final c = parentCtx.appColors;
-    final currentHex = CacheService.getFuelColorHex(fuelType);
-    showDialog<void>(
-      context: parentCtx,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: c.surfaceCard,
-        title: Text(
-          'Color for "$fuelType"',
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-        ),
-        content: Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          alignment: WrapAlignment.center,
-          children: CacheService.fuelColorPalette.map((hex) {
-            final isSel = hex.toLowerCase() == currentHex.toLowerCase();
-            final swatch = AppTheme.hexToColor(hex);
-            return GestureDetector(
-              onTap: () {
-                garage.updateFuelTypeColor(fuelType, hex);
-                setParentState(() {});
-                if (mounted) setState(() {});
-                Navigator.pop(ctx);
-              },
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: swatch,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSel ? c.textPrimary : Colors.transparent,
-                    width: 2.8,
-                  ),
-                ),
-                child: isSel
-                    ? const Icon(
-                        PhosphorIconsBold.check,
-                        size: 16,
-                        color: Colors.white,
-                      )
-                    : null,
-              ),
-            );
-          }).toList(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Close', style: TextStyle(color: c.textSecondary)),
-          ),
-        ],
-      ),
+    showManageFuelTypesDialog(
+      context,
+      selectedFuelType: _selectedFuelType,
+      onSelected: (ft) {
+        if (mounted) setState(() => _selectedFuelType = ft);
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
     );
   }
 
@@ -485,8 +287,10 @@ class _UploadViewState extends State<UploadView> {
 
     final activeVehicle = garage.activeVehicle;
     final activeVehicleColor = activeVehicle != null
-        ? (AppTheme.vehiclePrimaryColors[activeVehicle.colorKey] ??
-            c.accentPrimary)
+        ? AppTheme.resolveVehicleColor(
+            activeVehicle.colorKey,
+            fallback: c.accentPrimary,
+          )
         : c.accentPrimary;
     final activeVehicleIcon = activeVehicle != null
         ? (AppTheme.vehicleIcons[activeVehicle.iconKey] ??
