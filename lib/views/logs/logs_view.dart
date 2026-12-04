@@ -12,6 +12,7 @@ import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 import '../upload/upload_view.dart';
 
@@ -772,10 +773,8 @@ class _LogsViewState extends State<LogsView> {
       appBar: AppBar(
         title: const VehicleAppBarTitle(title: 'Marks'),
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

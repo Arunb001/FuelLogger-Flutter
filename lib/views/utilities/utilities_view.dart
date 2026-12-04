@@ -8,6 +8,7 @@ import '../../models/vehicle_insurance.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 import 'fuel_cards_view.dart';
 import 'insurance_view.dart';
 import 'pollution_certificate_view.dart';
@@ -102,10 +103,8 @@ class UtilitiesView extends StatelessWidget {
           ],
         ),
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

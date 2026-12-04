@@ -10,6 +10,7 @@ import '../../utils/formatters.dart';
 import '../../widgets/fuel_type_manager_dialog.dart';
 import '../../widgets/mileage_trend_card.dart';
 import '../../widgets/mode_toggle_bar.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 
 class CalculationsView extends StatefulWidget {
@@ -24,17 +25,14 @@ class _CalculationsViewState extends State<CalculationsView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.appColors;
     final garage = context.watch<GarageProvider>();
 
     return Scaffold(
       appBar: AppBar(
         title: const VehicleAppBarTitle(title: 'Insights'),
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

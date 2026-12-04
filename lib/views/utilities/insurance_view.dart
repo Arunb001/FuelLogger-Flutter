@@ -8,6 +8,7 @@ import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 
 /// Multi-policy vehicle insurance tracker (F11 / P8.6).
@@ -25,10 +26,8 @@ class InsuranceView extends StatelessWidget {
       appBar: AppBar(
         title: const VehicleAppBarTitle(title: 'Insurance'),
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: policies.isEmpty
             ? SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

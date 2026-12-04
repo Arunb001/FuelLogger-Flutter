@@ -8,6 +8,7 @@ import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 
 /// Dedicated Fuel Cards tracker page (F9 / P7.7): manages monthly budgets & resets.
 class FuelCardsView extends StatelessWidget {
@@ -23,10 +24,8 @@ class FuelCardsView extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Fuel Cards'),
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

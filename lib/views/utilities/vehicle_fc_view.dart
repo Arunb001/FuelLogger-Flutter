@@ -8,6 +8,7 @@ import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 
 /// Per-vehicle Fitness Certificate (FC) tracker (F12 / P8.7).
@@ -224,10 +225,8 @@ class _VehicleFcViewState extends State<VehicleFcView> {
       appBar: AppBar(
         title: const VehicleAppBarTitle(title: 'Vehicle FC'),
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

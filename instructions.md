@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Tadren - 3.4.3 (32)` (`feat/v3-dev` branch; `main` stays isolated at `v2.17.3+24`)
+- **Current DEV Version**: `Tadren - 3.4.4 (33)` (`feat/v3-dev` branch; `main` stays isolated at `v2.17.3+24`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -464,6 +464,12 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 - [x] **Home, Marks & Account/Settings**: Swapped Home gear for circular `UserAvatarWidget`, removed selected pill caret/picker, set `26dp` graph gap, renamed `Logs` -> `Marks` (`68dp` minHeight bar), fixed `Service -> Fuel` filter snap-back bug, removed `PDF` AppBar icon, unified `_FuelTimelineCard` & `ServiceLogCard` (`c.cardBoxBorder`, fuel dot + fuelType always visible, grey mileage), added Profile Editor sheet (`Display Name` + compressed `<=256x256` JPEG avatar + `Reset to Default`), and consolidated `About Tadren` modal (`User Guide` & `Developer Support`).
 - [x] **Fill-Up / Service Keyboard HUD & UI Symmetry Pass**: Created `KeyboardInputHud` pinned directly above system keyboard in both Fuel & Service forms, removed modal `×` close button, widened `Fuel | Service` (`36dp`), balanced full-width Row 2 (`36dp`), unified heights via `IntrinsicHeight` & uniform `minHeight` across Home, Insights, Utilities (`60dp` rows), Reports, and Settings (`58dp` rows).
 - [x] **Verification (`3.4.3+32`)**: Added `test/milestone10_3_obsidian_test.dart`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`68/68` passing), Dark Obsidian & Swiss Light visual screenshot audits, and DEV release APK build.
+
+    ### Completed in Version 3.4.4 (Build 33 — DEV Branch `feat/v3-dev` Milestone 10.4):
+49. **Milestone 10.4 — Creative Signal-Red Tachometer Pull-to-Refresh (`R1` • `3.4.4+33`)**:
+- [x] **Pure-Flutter `TadrenRefreshIndicator` (`lib/widgets/tadren_refresh_indicator.dart`)**: Implemented zero-dependency `NotificationListener<ScrollNotification>` + `CustomPainter` (`_TachometerRefreshPainter`) with a `250°` motorsport arc (`145° -> 395°`), 9 graduated ticks (`>70%` redline accent), Signal Red (`#E63946` Dark / `#D62839` Light) lock independent of vehicle color, `4dp` Signal Red pivot, `PULL RPM -> RELEASE -> SYNCING` redline pulse, `HapticFeedback.mediumImpact()` one-shot trigger, Android `ClampingScrollPhysics` + `BouncingScrollPhysics` support, top stretch-glow suppression, nested horizontal scroll isolation (`depth == 0 && axis == Axis.vertical`), `disableAnimations` fallback, and `220ms` `Curves.easeOutCubic` collapse.
+- [x] **Full 8-Screen Integration & Version Gate (`3.4.4+33`)**: Replaced stock `RefreshIndicator` across `home_view.dart`, `calculations_view.dart`, `logs_view.dart`, `utilities_view.dart`, `fuel_cards_view.dart`, `insurance_view.dart`, `pollution_certificate_view.dart`, and `vehicle_fc_view.dart`; bumped `version.dart` + `pubspec.yaml` to `3.4.4+33`; ran DEV SQL `supabase_migrations/012_v3_tadren_app_config_3_4_4.sql` on DEV Supabase (`qjwuajdcyrdlnjplvtsr`).
+- [x] **Verification (`3.4.4+33`)**: Added `test/milestone10_4_refresh_test.dart`, verified `dart analyze lib test`, `flutter test`, Dark Obsidian & Swiss Light `R1` preview renders, and DEV release APK build.
 
 
 

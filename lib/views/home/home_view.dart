@@ -19,6 +19,7 @@ import '../../services/telemetry_engine.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/metric_tile.dart';
+import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/user_avatar_widget.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 import '../notifications/notifications_view.dart';
@@ -345,10 +346,8 @@ class HomeView extends StatelessWidget {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
-        color: c.accentPrimary,
-        backgroundColor: c.surfaceCard,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
