@@ -7,6 +7,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color canvasBg;
   final Color surfaceCard;
   final Color surfaceElevated;
+  final Color cardBorder;
   final Color subtleBorder;
   final Color textPrimary;
   final Color textSecondary;
@@ -21,6 +22,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.canvasBg,
     required this.surfaceCard,
     required this.surfaceElevated,
+    required this.cardBorder,
     required this.subtleBorder,
     required this.textPrimary,
     required this.textSecondary,
@@ -32,20 +34,30 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.navBarBg,
   });
 
-  /// Option A — Cockpit Dark (Carbon Matte)
+  bool get isBorderless => cardBorder == Colors.transparent;
+
+  BorderSide get cardBorderSide => isBorderless
+      ? BorderSide.none
+      : BorderSide(color: cardBorder, width: 1);
+
+  BoxBorder? get cardBoxBorder =>
+      isBorderless ? null : Border.all(color: cardBorder, width: 1);
+
+  /// A2 Darker — Pure OLED Obsidian (borderless cards on pitch black void)
   static const AppSemanticColors dark = AppSemanticColors(
-    canvasBg: Color(0xFF0B0B0C),
-    surfaceCard: Color(0xFF151517),
-    surfaceElevated: Color(0xFF1C1C1F),
-    subtleBorder: Color(0xFF262629),
-    textPrimary: Color(0xFFF4F4F2),
-    textSecondary: Color(0xFFB2B2B6),
-    textMuted: Color(0xFF8A8A8E),
+    canvasBg: Color(0xFF000000),
+    surfaceCard: Color(0xFF0E0E12),
+    surfaceElevated: Color(0xFF17171D),
+    cardBorder: Colors.transparent,
+    subtleBorder: Color(0xFF1B1B22),
+    textPrimary: Color(0xFFFFFFFF),
+    textSecondary: Color(0xFFB6B6BE),
+    textMuted: Color(0xFF84848D),
     accentPrimary: Color(0xFFE63946),
     mileageGreen: Color(0xFF3DDC84),
     distanceBlue: Color(0xFF4EA8DE),
     costAmber: Color(0xFFFFB020),
-    navBarBg: Color(0xFF101012),
+    navBarBg: Color(0xFF050507),
   );
 
   /// Option C — Swiss Light (Instrument Newsprint)
@@ -53,6 +65,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     canvasBg: Color(0xFFF4F4F0),
     surfaceCard: Color(0xFFFFFFFF),
     surfaceElevated: Color(0xFFEAEAE4),
+    cardBorder: Color(0xFFDCDCD8),
     subtleBorder: Color(0xFFDCDCD8),
     textPrimary: Color(0xFF121212),
     textSecondary: Color(0xFF4E4E52),
@@ -69,6 +82,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? canvasBg,
     Color? surfaceCard,
     Color? surfaceElevated,
+    Color? cardBorder,
     Color? subtleBorder,
     Color? textPrimary,
     Color? textSecondary,
@@ -83,6 +97,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       canvasBg: canvasBg ?? this.canvasBg,
       surfaceCard: surfaceCard ?? this.surfaceCard,
       surfaceElevated: surfaceElevated ?? this.surfaceElevated,
+      cardBorder: cardBorder ?? this.cardBorder,
       subtleBorder: subtleBorder ?? this.subtleBorder,
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
@@ -102,6 +117,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       canvasBg: Color.lerp(canvasBg, other.canvasBg, t)!,
       surfaceCard: Color.lerp(surfaceCard, other.surfaceCard, t)!,
       surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
+      cardBorder: Color.lerp(cardBorder, other.cardBorder, t)!,
       subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
@@ -171,10 +187,10 @@ abstract class AppTextStyles {
 }
 
 class AppTheme {
-  static const Color scaffoldBg = Color(0xFF0B0B0C);
-  static const Color cardBg = Color(0xFF151517);
-  static const Color surfaceHigh = Color(0xFF1C1C1F);
-  static const Color borderColor = Color(0xFF262629);
+  static const Color scaffoldBg = Color(0xFF000000);
+  static const Color cardBg = Color(0xFF0E0E12);
+  static const Color surfaceHigh = Color(0xFF17171D);
+  static const Color borderColor = Color(0xFF1B1B22);
 
   static const Color primary = Color(0xFFE63946);
   static const Color primaryDark = Color(0xFFD62839);
@@ -267,8 +283,8 @@ class AppTheme {
         brightness: brightness,
         primary: colors.accentPrimary,
         onPrimary: Colors.white,
-        secondary: colors.mileageGreen,
-        onSecondary: isDark ? const Color(0xFF0B0B0C) : Colors.white,
+        secondary: colors.accentPrimary,
+        onSecondary: Colors.white,
         error: colors.accentPrimary,
         onError: Colors.white,
         surface: colors.surfaceCard,
@@ -299,7 +315,39 @@ class AppTheme {
         shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: colors.subtleBorder, width: 1),
+          side: colors.cardBorderSide,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: colors.surfaceElevated,
+        selectedColor: colors.accentPrimary.withOpacity(isDark ? 0.22 : 0.14),
+        secondarySelectedColor:
+            colors.accentPrimary.withOpacity(isDark ? 0.22 : 0.14),
+        checkmarkColor: colors.accentPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return BorderSide(
+            color: selected
+                ? colors.accentPrimary
+                : (colors.isBorderless ? Colors.transparent : colors.cardBorder),
+            width: 1,
+          );
+        }),
+        labelStyle: TextStyle(
+          fontFamily: AppTextStyles.displayFontFamily,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: colors.textPrimary,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: AppTextStyles.displayFontFamily,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: isDark ? Colors.white : colors.accentPrimary,
         ),
       ),
       dialogTheme: DialogThemeData(

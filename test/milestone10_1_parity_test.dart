@@ -250,7 +250,7 @@ void main() {
           expect(ctaBottom, lessThanOrEqualTo(780.0));
 
           // Close modal before next mode pass.
-          await tester.tap(find.byTooltip('Close'));
+          Navigator.of(tester.element(find.byType(UploadView))).pop();
           await tester.pumpAndSettle();
         }
       },
@@ -289,7 +289,7 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Logs')));
+        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Marks')));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
@@ -339,7 +339,7 @@ void main() {
           }
         }
 
-        // Settings auto-saves vehicle icon/color and shows Tadren version tag.
+        // Settings auto-saves vehicle icon/color and shows Tadren version in About modal.
         await tester.pumpWidget(
           _wrapParity(
             garage: garage,
@@ -347,11 +347,14 @@ void main() {
             child: const SettingsView(),
           ),
         );
-        expect(find.text('TADREN ${AppVersion.appVersion}'), findsOneWidget);
-        expect(find.text(AppVersion.display), findsOneWidget);
+        expect(find.text('Account & Settings'), findsOneWidget);
         await tester.tap(find.byIcon(PhosphorIconsRegular.van));
         await tester.pumpAndSettle();
         expect(garage.activeVehicle?.iconKey, 'van');
+
+        await tester.tap(find.byKey(const Key('settings_row_about')));
+        await tester.pumpAndSettle();
+        expect(find.text(AppVersion.display), findsOneWidget);
       },
     );
   });

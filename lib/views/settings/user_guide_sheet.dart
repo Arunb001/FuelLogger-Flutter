@@ -47,7 +47,7 @@ class UserGuideSheet extends StatelessWidget {
                   children: [
                     Icon(
                       PhosphorIconsRegular.bookOpenText,
-                      color: c.mileageGreen,
+                      color: c.accentPrimary,
                       size: 22,
                     ),
                     const SizedBox(width: 10),
@@ -94,7 +94,7 @@ class UserGuideSheet extends StatelessWidget {
                   _buildGuideCard(
                     context,
                     title: 'Full Tank (F) — Accurate Cycle Calculations',
-                    titleColor: c.mileageGreen,
+                    titleColor: c.textPrimary,
                     content:
                         '• Fill all the way to the brim and enter your odometer reading.\n'
                         '• When your next Full Tank is logged, Tadren pairs your trip interval and fuel volume to calculate exact mileage.\n'
@@ -142,7 +142,7 @@ class UserGuideSheet extends StatelessWidget {
                     title: 'Tap Any Card for Full Details',
                     titleColor: c.textPrimary,
                     content:
-                        '• In the Logs tab, tap any entry to view full details (station, remarks, density, and mileage).\n'
+                        '• In the Marks tab, tap any entry to view full details (station, remarks, density, and mileage).\n'
                         '• Use Edit to adjust cost, litres, odometer, station, remark, or date.\n'
                         '• All totals and charts recalculate automatically.',
                   ),
@@ -151,14 +151,14 @@ class UserGuideSheet extends StatelessWidget {
                   _buildSectionHeader(
                     context,
                     icon: PhosphorIconsRegular.fileCsv,
-                    iconColor: c.mileageGreen,
+                    iconColor: c.accentPrimary,
                     title: '4. Backup & CSV Import/Export',
                   ),
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
                     title: 'Native CSV File Tools',
-                    titleColor: c.mileageGreen,
+                    titleColor: c.textPrimary,
                     content:
                         '• Download CSV saves your vehicle fill-up records to phone storage.\n'
                         '• Upload .csv imports historical spreadsheets in bulk.\n'
@@ -226,7 +226,7 @@ class UserGuideSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceElevated,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.subtleBorder, width: 1),
+        border: c.cardBoxBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

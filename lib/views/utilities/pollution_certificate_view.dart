@@ -150,7 +150,7 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
       PucStatus.valid => (
           'Valid (${remDays ?? 0} days left)',
           'Expires on ${Formatters.shortDate(previewVehicle.pucExpiryDate!)} • $_renewalMonths-month cycle',
-          c.mileageGreen,
+          c.textPrimary,
           PhosphorIconsRegular.certificate,
         ),
       PucStatus.expiringSoon => (
@@ -197,12 +197,13 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
                     decoration: BoxDecoration(
                       color: c.surfaceCard,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: status == PucStatus.notSet
-                            ? c.subtleBorder
-                            : statusColor.withOpacity(0.55),
-                        width: 1,
-                      ),
+                      border: (status == PucStatus.expiringSoon ||
+                              status == PucStatus.expired)
+                          ? Border.all(
+                              color: statusColor.withOpacity(0.55),
+                              width: 1,
+                            )
+                          : c.cardBoxBorder,
                     ),
                     child: Row(
                       children: [

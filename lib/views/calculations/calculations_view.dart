@@ -46,7 +46,7 @@ class _CalculationsViewState extends State<CalculationsView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ModeToggleBar(
-                    height: 34,
+                    height: 38,
                     isService: _isServiceMode,
                     onChanged: (val) => setState(() => _isServiceMode = val),
                   ),
@@ -109,14 +109,14 @@ class _FuelInsightsSection extends StatelessWidget {
               _SpecCell(
                 label: 'AVG MILEAGE',
                 value: avgMStr,
-                valueColor: c.mileageGreen,
+                valueColor: c.textPrimary,
               ),
             ],
             [
               _SpecCell(
                 label: 'TOTAL SPEND',
                 value: costStr,
-                valueColor: c.costAmber,
+                valueColor: c.textPrimary,
               ),
               _SpecCell(
                 label: 'TOTAL FUEL VOLUME',
@@ -128,7 +128,7 @@ class _FuelInsightsSection extends StatelessWidget {
               _SpecCell(
                 label: 'LATEST MILEAGE',
                 value: latestMStr,
-                valueColor: c.mileageGreen,
+                valueColor: c.textPrimary,
               ),
               _SpecCell(
                 label: 'RUNNING COST',
@@ -140,62 +140,21 @@ class _FuelInsightsSection extends StatelessWidget {
               _SpecCell(
                 label: 'BEST MILEAGE',
                 value: bestMStr,
-                valueColor: c.mileageGreen,
+                valueColor: c.textPrimary,
               ),
               _SpecCell(
                 label: 'LOWEST MILEAGE',
                 value: lowMStr,
-                valueColor: c.costAmber,
+                valueColor: c.textPrimary,
               ),
             ],
           ],
         ),
         const SizedBox(height: 16),
         if (summary.byFuelType.isNotEmpty) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'FUEL GRADE COMPARISON',
-                  style: AppTextStyles.sectionHeader(c),
-                ),
-              ),
-              InkWell(
-                key: const Key('insights_customize_fuel_colors_btn'),
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => showManageFuelTypesDialog(context),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.surfaceElevated,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: c.subtleBorder, width: 1),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        PhosphorIconsRegular.palette,
-                        size: 13,
-                        color: c.textSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Colors',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'FUEL GRADE COMPARISON',
+            style: AppTextStyles.sectionHeader(c),
           ),
           const SizedBox(height: 8),
           _FuelGradeComparisonBarCard(
@@ -222,7 +181,7 @@ class _FuelInsightsSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: c.surfaceCard,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.subtleBorder),
+              border: c.cardBoxBorder,
             ),
             child: Center(
               child: Text(
@@ -254,7 +213,7 @@ class _FuelInsightsSection extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c.surfaceCard,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.subtleBorder, width: 1),
+                border: c.cardBoxBorder,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -335,14 +294,14 @@ class _FuelInsightsSection extends StatelessWidget {
                         _SpecCell(
                           label: 'AVG MILEAGE',
                           value: fAvg,
-                          valueColor: c.mileageGreen,
+                          valueColor: c.textPrimary,
                         ),
                       ],
                       [
                         _SpecCell(
                           label: 'FUEL COST',
                           value: fCost,
-                          valueColor: c.costAmber,
+                          valueColor: c.textPrimary,
                         ),
                         _SpecCell(
                           label: 'TOTAL VOLUME',
@@ -354,12 +313,12 @@ class _FuelInsightsSection extends StatelessWidget {
                         _SpecCell(
                           label: 'BEST MILEAGE',
                           value: fBest,
-                          valueColor: c.mileageGreen,
+                          valueColor: c.textPrimary,
                         ),
                         _SpecCell(
                           label: 'LOWEST MILEAGE',
                           value: fLow,
-                          valueColor: c.costAmber,
+                          valueColor: c.textPrimary,
                         ),
                       ],
                     ],
@@ -403,7 +362,7 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.subtleBorder, width: 1),
+        border: c.cardBoxBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,7 +512,7 @@ class _ServiceInsightsSection extends StatelessWidget {
               _SpecCell(
                 label: 'TOTAL SERVICE COST',
                 value: Formatters.currency(summary.totalCost),
-                valueColor: c.costAmber,
+                valueColor: c.textPrimary,
               ),
               _SpecCell(
                 label: 'LAST SERVICE COST',
@@ -565,7 +524,7 @@ class _ServiceInsightsSection extends StatelessWidget {
               _SpecCell(
                 label: 'TOTAL SERVICES',
                 value: '${logs.length}',
-                valueColor: c.mileageGreen,
+                valueColor: c.textPrimary,
               ),
               _SpecCell(
                 label: 'AVG / SERVICE',
@@ -584,7 +543,7 @@ class _ServiceInsightsSection extends StatelessWidget {
                         : ((summary.remainingKm != null &&
                                 summary.remainingKm! <= 500)
                             ? c.costAmber
-                            : c.mileageGreen),
+                            : c.textPrimary),
               ),
               _SpecCell(
                 label: 'NEXT DUE DATE',
@@ -596,7 +555,7 @@ class _ServiceInsightsSection extends StatelessWidget {
                     : ((summary.remainingDays != null &&
                             summary.remainingDays! <= 7)
                         ? c.costAmber
-                        : c.mileageGreen),
+                        : c.textPrimary),
               ),
             ],
           ],
@@ -615,7 +574,7 @@ class _ServiceInsightsSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: c.surfaceCard,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.subtleBorder),
+              border: c.cardBoxBorder,
             ),
             child: Center(
               child: Text(
@@ -639,7 +598,7 @@ class _ServiceInsightsSection extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c.surfaceCard,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.subtleBorder, width: 1),
+                border: c.cardBoxBorder,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -673,7 +632,8 @@ class _ServiceInsightsSection extends StatelessWidget {
                       value: sharePct,
                       minHeight: 4,
                       backgroundColor: c.surfaceElevated,
-                      valueColor: AlwaysStoppedAnimation<Color>(c.costAmber),
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(c.accentPrimary),
                     ),
                   ),
                   const SizedBox(height: 9),
@@ -684,7 +644,7 @@ class _ServiceInsightsSection extends StatelessWidget {
                         style: AppTextStyles.mono(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: c.costAmber,
+                          color: c.textPrimary,
                         ),
                       ),
                       const Spacer(),
@@ -809,7 +769,7 @@ class _SpecHairlineGrid extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.subtleBorder, width: 1),
+        border: c.cardBoxBorder,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -837,13 +797,13 @@ class _ServiceCostTrendCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceCard,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.subtleBorder),
+          border: c.cardBoxBorder,
         ),
         child: Row(
           children: [
             Icon(
               PhosphorIconsRegular.chartBar,
-              color: c.costAmber,
+              color: c.accentPrimary,
               size: 20,
             ),
             const SizedBox(width: 12),
@@ -879,7 +839,7 @@ class _ServiceCostTrendCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.subtleBorder),
+        border: c.cardBoxBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -969,7 +929,7 @@ class _ServiceCostTrendCard extends StatelessWidget {
                       BarChartRodData(
                         toY: recent[i].totalCost,
                         width: 15,
-                        color: c.costAmber,
+                        color: c.accentPrimary,
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),

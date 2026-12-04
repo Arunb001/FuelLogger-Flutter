@@ -289,17 +289,17 @@ class _ReportsViewState extends State<ReportsView> {
                               icon: Icon(
                                 PhosphorIconsRegular.download,
                                 size: 17,
-                                color: c.mileageGreen,
+                                color: c.accentPrimary,
                               ),
                               label: Text(
                                 'Download CSV',
                                 style: TextStyle(
-                                  color: c.mileageGreen,
+                                  color: c.accentPrimary,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                side: BorderSide(color: c.mileageGreen),
+                                side: BorderSide(color: c.accentPrimary),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 16,
                                   vertical: 12,
@@ -450,30 +450,33 @@ class _ReportsViewState extends State<ReportsView> {
                           style: AppTextStyles.sectionHeader(c),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _FormatChipCard(
-                                icon: PhosphorIconsRegular.filePdf,
-                                label: 'PDF Report (.pdf)',
-                                selected: _format == ReportFormat.pdf,
-                                accent: c.accentPrimary,
-                                onTap: () =>
-                                    setState(() => _format = ReportFormat.pdf),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _FormatChipCard(
+                                  icon: PhosphorIconsRegular.filePdf,
+                                  label: 'PDF Report (.pdf)',
+                                  selected: _format == ReportFormat.pdf,
+                                  accent: c.accentPrimary,
+                                  onTap: () => setState(
+                                      () => _format = ReportFormat.pdf),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _FormatChipCard(
-                                icon: PhosphorIconsRegular.fileCsv,
-                                label: 'CSV Sheet (.csv)',
-                                selected: _format == ReportFormat.csv,
-                                accent: c.mileageGreen,
-                                onTap: () =>
-                                    setState(() => _format = ReportFormat.csv),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _FormatChipCard(
+                                  icon: PhosphorIconsRegular.fileCsv,
+                                  label: 'CSV Sheet (.csv)',
+                                  selected: _format == ReportFormat.csv,
+                                  accent: c.accentPrimary,
+                                  onTap: () => setState(
+                                      () => _format = ReportFormat.csv),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 16),
 
@@ -575,27 +578,26 @@ class _FormatChipCard extends StatelessWidget {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
         decoration: BoxDecoration(
           color: selected ? accent.withOpacity(0.10) : c.surfaceElevated,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? accent : c.subtleBorder,
-            width: selected ? 1.2 : 1,
-          ),
+          border: selected
+              ? Border.all(color: accent, width: 1.2)
+              : c.cardBoxBorder,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18, color: selected ? accent : c.textSecondary),
-            const SizedBox(width: 7),
+            Icon(icon, size: 16, color: selected ? accent : c.textSecondary),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   color: selected ? accent : c.textPrimary,
                 ),

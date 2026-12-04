@@ -29,6 +29,7 @@ class CacheService {
   static const String _keyTriggeredAlertsPrefix = 'triggered_alerts_';
   static const String _keyWelcomeShownPrefix = 'welcome_notif_shown_';
   static const String _keyNotifPrefs = 'notification_preferences';
+  static const String _keyCustomProfilePrefix = 'custom_user_profile_';
 
   static const List<String> fuelColorPalette = [
     '#FF9800', // Amber / Orange
@@ -504,5 +505,58 @@ class CacheService {
     }
     map[clean] = hexColor;
     await _prefs?.setString(key, jsonEncode(map));
+  }
+
+  // ── Cached Custom User Profile (M10.3) ──
+
+  static String _profileKey([String? userId]) {
+    final uid = (userId ?? SupabaseService.userId).trim();
+    return uid.isEmpty
+        ? '${_keyCustomProfilePrefix}guest'
+        : '$_keyCustomProfilePrefix$uid';
+  }
+
+  static Map<String, String?> getCachedUserProfile([String? userId]) {
+    final raw = _prefs?.getString(_profileKey(userId));
+    if (raw == null || raw.isEmpty) {
+      return {'customName': null, 'customAvatarUrl': null};
+    }
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final name = map['customName']?.toString().trim();
+      final url = map['customAvatarUrl']?.toString().trim();
+      return {
+        'customName': (name != null && name.isNotEmpty) ? name : null,
+        'customAvatarUrl': (url != null && url.isNotEmpty) ? url : null,
+      };
+    } catch (_) {
+      return {'customName': null, 'customAvatarUrl': null};
+    }
+  }
+
+  static Future<void> saveCachedUserProfile({
+    String? customName,
+    String? customAvatarUrl,
+    String? userId,
+  }) async {
+    final cleanName =
+        (customName != null && customName.trim().isNotEmpty)
+            ? customName.trim()
+            : null;
+    final cleanUrl =
+        (customAvatarUrl != null && customAvatarUrl.trim().isNotEmpty)
+            ? customAvatarUrl.trim()
+            : null;
+    await _prefs?.setString(
+      _profileKey(userId),
+      jsonEncode({
+        'customName': cleanName,
+        'customAvatarUrl': cleanUrl,
+      }),
+    );
+  }
+
+  static Future<void> clearCachedUserProfile([String? userId]) async {
+    await _prefs?.remove(_profileKey(userId));
   }
 }

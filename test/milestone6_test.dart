@@ -218,14 +218,14 @@ void main() {
       expect(find.descendant(of: bottomNav, matching: find.text('Home')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Insights')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Log')), findsOneWidget);
-      expect(find.descendant(of: bottomNav, matching: find.text('Logs')), findsOneWidget);
+      expect(find.descendant(of: bottomNav, matching: find.text('Marks')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Utilities')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Service')), findsNothing);
 
       final homeX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Home'))).dx;
       final insightsX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Insights'))).dx;
       final logX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Log'))).dx;
-      final logsX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Logs'))).dx;
+      final logsX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Marks'))).dx;
       final utilitiesX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Utilities'))).dx;
 
       expect(homeX < insightsX, isTrue);

@@ -191,7 +191,7 @@ class _VehicleFcViewState extends State<VehicleFcView> {
       FcStatus.valid => (
           'Valid (${remDays ?? 0} days left)',
           'Valid until ${Formatters.shortDate(previewVehicle.fcValidTo!)}',
-          c.mileageGreen,
+          c.textPrimary,
           PhosphorIconsRegular.checkCircle,
         ),
       FcStatus.expiringSoon => (
@@ -243,12 +243,13 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                     decoration: BoxDecoration(
                       color: c.surfaceCard,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: status == FcStatus.notSet
-                            ? c.subtleBorder
-                            : statusColor.withOpacity(0.55),
-                        width: 1,
-                      ),
+                      border: (status == FcStatus.expiringSoon ||
+                              status == FcStatus.expired)
+                          ? Border.all(
+                              color: statusColor.withOpacity(0.55),
+                              width: 1,
+                            )
+                          : c.cardBoxBorder,
                     ),
                     child: Row(
                       children: [
@@ -404,18 +405,18 @@ class _VehicleFcViewState extends State<VehicleFcView> {
                                 icon: Icon(
                                   PhosphorIconsRegular.arrowsClockwise,
                                   size: 18,
-                                  color: c.mileageGreen,
+                                  color: c.accentPrimary,
                                 ),
                                 label: Text(
                                   'Renew FC (+${_formatRenewalLabel(_renewalMonths!)}) -> $nextRenewPreview',
                                   style: TextStyle(
-                                    color: c.mileageGreen,
+                                    color: c.accentPrimary,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   side: BorderSide(
-                                    color: c.mileageGreen.withOpacity(0.65),
+                                    color: c.accentPrimary.withOpacity(0.65),
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 13,

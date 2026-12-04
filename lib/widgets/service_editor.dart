@@ -9,22 +9,27 @@ import '../providers/garage_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'custom_snackbar.dart';
+import 'keyboard_input_hud.dart';
 
 /// Shared service log form body used inline inside [UploadView] (P5)
 /// and inside the modal editor sheet from [LogsView] (P7).
 class ServiceFormBody extends StatefulWidget {
   final ServiceLog? existing;
   final VoidCallback? onSaved;
+  final ValueNotifier<KeyboardHudData?>? hudNotifier;
 
   const ServiceFormBody({
     super.key,
     this.existing,
     this.onSaved,
+    this.hudNotifier,
   });
 
   @override
   State<ServiceFormBody> createState() => _ServiceFormBodyState();
 }
+
+enum _ServiceField { name, odometer, cost, center, nextKm, notes }
 
 class _ServiceFormBodyState extends State<ServiceFormBody> {
   final _formKey = GlobalKey<FormState>();
@@ -37,8 +42,16 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
   late final TextEditingController _nextDateCtrl;
   late final TextEditingController _notesCtrl;
 
+  final _serviceNameFocus = FocusNode();
+  final _odoFocus = FocusNode();
+  final _costFocus = FocusNode();
+  final _centerFocus = FocusNode();
+  final _nextKmFocus = FocusNode();
+  final _notesFocus = FocusNode();
+
   late String _selectedServiceType;
   bool _isSaving = false;
+  _ServiceField? _activeField;
 
   @override
   void initState() {
@@ -84,10 +97,135 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
     );
     _nextDateCtrl = TextEditingController(text: ex?.nextDueDate ?? '');
     _notesCtrl = TextEditingController(text: ex?.notes ?? '');
+
+    _attachField(_serviceNameFocus, _serviceNameCtrl, _ServiceField.name);
+    _attachField(_odoFocus, _odoCtrl, _ServiceField.odometer);
+    _attachField(_costFocus, _costCtrl, _ServiceField.cost);
+    _attachField(_centerFocus, _centerCtrl, _ServiceField.center);
+    _attachField(_nextKmFocus, _nextKmCtrl, _ServiceField.nextKm);
+    _attachField(_notesFocus, _notesCtrl, _ServiceField.notes);
+  }
+
+  void _attachField(
+    FocusNode node,
+    TextEditingController ctrl,
+    _ServiceField field,
+  ) {
+    node.addListener(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (node.hasFocus) {
+          _activeField = field;
+          _syncHud();
+          final ctx = node.context;
+          if (ctx != null) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: 0.35,
+            );
+          }
+        } else if (_activeField == field) {
+          _activeField = null;
+          _syncHud();
+        }
+      });
+    });
+    ctrl.addListener(() {
+      if (mounted && _activeField == field) {
+        _syncHud();
+      }
+    });
+  }
+
+  FocusNode _focusFor(_ServiceField f) {
+    switch (f) {
+      case _ServiceField.name:
+        return _serviceNameFocus;
+      case _ServiceField.odometer:
+        return _odoFocus;
+      case _ServiceField.cost:
+        return _costFocus;
+      case _ServiceField.center:
+        return _centerFocus;
+      case _ServiceField.nextKm:
+        return _nextKmFocus;
+      case _ServiceField.notes:
+        return _notesFocus;
+    }
+  }
+
+  TextEditingController _ctrlFor(_ServiceField f) {
+    switch (f) {
+      case _ServiceField.name:
+        return _serviceNameCtrl;
+      case _ServiceField.odometer:
+        return _odoCtrl;
+      case _ServiceField.cost:
+        return _costCtrl;
+      case _ServiceField.center:
+        return _centerCtrl;
+      case _ServiceField.nextKm:
+        return _nextKmCtrl;
+      case _ServiceField.notes:
+        return _notesCtrl;
+    }
+  }
+
+  String _labelFor(_ServiceField f) {
+    switch (f) {
+      case _ServiceField.name:
+        return 'Service Name';
+      case _ServiceField.odometer:
+        return 'Odometer (km)';
+      case _ServiceField.cost:
+        return 'Total Cost (₹)';
+      case _ServiceField.center:
+        return 'Workshop';
+      case _ServiceField.nextKm:
+        return 'Next Due km';
+      case _ServiceField.notes:
+        return 'Notes / Parts';
+    }
+  }
+
+  void _syncHud() {
+    if (!mounted) return;
+    final notifier = widget.hudNotifier;
+    if (notifier == null) return;
+    final active = _activeField;
+    if (active == null) {
+      notifier.value = null;
+      return;
+    }
+    const order = _ServiceField.values;
+    final idx = order.indexOf(active);
+    notifier.value = KeyboardHudData(
+      label: _labelFor(active),
+      value: _ctrlFor(active).text,
+      onPrev: idx > 0
+          ? () => _focusFor(order[idx - 1]).requestFocus()
+          : null,
+      onNext: (idx >= 0 && idx < order.length - 1)
+          ? () => _focusFor(order[idx + 1]).requestFocus()
+          : null,
+      onDone: () {
+        FocusScope.of(context).unfocus();
+        _activeField = null;
+        notifier.value = null;
+      },
+    );
   }
 
   @override
   void dispose() {
+    _serviceNameFocus.dispose();
+    _odoFocus.dispose();
+    _costFocus.dispose();
+    _centerFocus.dispose();
+    _nextKmFocus.dispose();
+    _notesFocus.dispose();
     _dateCtrl.dispose();
     _odoCtrl.dispose();
     _serviceNameCtrl.dispose();
@@ -390,6 +528,8 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
 
           TextFormField(
             controller: _serviceNameCtrl,
+            focusNode: _serviceNameFocus,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
               labelText: 'Service Name (Optional)',
@@ -416,6 +556,8 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
               Expanded(
                 child: TextFormField(
                   controller: _odoCtrl,
+                  focusNode: _odoFocus,
+                  scrollPadding: const EdgeInsets.only(bottom: 120),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -441,6 +583,8 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
               Expanded(
                 child: TextFormField(
                   controller: _costCtrl,
+                  focusNode: _costFocus,
+                  scrollPadding: const EdgeInsets.only(bottom: 120),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -460,6 +604,8 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
               Expanded(
                 child: TextFormField(
                   controller: _centerCtrl,
+                  focusNode: _centerFocus,
+                  scrollPadding: const EdgeInsets.only(bottom: 120),
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     labelText: 'Workshop (Optional)',
@@ -512,6 +658,8 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
               Expanded(
                 child: TextFormField(
                   controller: _nextKmCtrl,
+                  focusNode: _nextKmFocus,
+                  scrollPadding: const EdgeInsets.only(bottom: 120),
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -547,6 +695,8 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
 
           TextFormField(
             controller: _notesCtrl,
+            focusNode: _notesFocus,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             textCapitalization: TextCapitalization.sentences,
             maxLines: 2,
             decoration: const InputDecoration(
@@ -559,8 +709,11 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
           ElevatedButton(
             onPressed: _isSaving ? null : _submit,
             style: ElevatedButton.styleFrom(
+              backgroundColor: c.accentPrimary,
+              foregroundColor: Colors.white,
+              elevation: 0,
               padding: const EdgeInsets.symmetric(vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: const StadiumBorder(),
             ),
             child: _isSaving
                 ? const SizedBox(
@@ -595,54 +748,87 @@ class ServiceEditorSheet {
     ServiceLog? existing,
   }) async {
     final c = context.appColors;
+    final hudNotifier = ValueNotifier<KeyboardHudData?>(null);
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: c.surfaceCard,
+      useSafeArea: true,
+      backgroundColor: c.canvasBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, bottomInset + 20),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: c.subtleBorder,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+        final maxH = MediaQuery.sizeOf(ctx).height * 0.92;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxH),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: c.subtleBorder,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          existing == null
+                              ? 'Add Service Record'
+                              : 'Edit Service Record',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        ServiceFormBody(
+                          existing: existing,
+                          hudNotifier: hudNotifier,
+                          onSaved: () => Navigator.pop(ctx),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    existing == null ? 'Add Service Record' : 'Edit Service Record',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ServiceFormBody(
-                    existing: existing,
-                    onSaved: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
+                ),
+                ValueListenableBuilder<KeyboardHudData?>(
+                  valueListenable: hudNotifier,
+                  builder: (_, hudData, __) {
+                    if (hudData == null || bottomInset == 0) {
+                      return const SizedBox.shrink();
+                    }
+                    return KeyboardInputHud(
+                      label: hudData.label,
+                      value: hudData.value,
+                      placeholder: hudData.placeholder,
+                      onPrev: hudData.onPrev,
+                      onNext: hudData.onNext,
+                      onDone: hudData.onDone,
+                    );
+                  },
+                ),
+                if (bottomInset > 0) SizedBox(height: bottomInset),
+              ],
             ),
           ),
         );
       },
-    );
+    ).whenComplete(hudNotifier.dispose);
   }
 }
 
@@ -683,31 +869,35 @@ class ServiceLogCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: c.costAmber.withOpacity(0.45),
-              width: 1,
-            ),
+            border: c.cardBoxBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(
-                    PhosphorIconsRegular.wrench,
-                    size: 13,
-                    color: c.costAmber,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    'Service • ${Formatters.compactDate(log.serviceDate)}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Container(
+                    width: 7.5,
+                    height: 7.5,
+                    decoration: BoxDecoration(
                       color: c.costAmber,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Service • ${Formatters.compactDate(log.serviceDate)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: c.costAmber,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Text(
                     Formatters.currency(log.totalCost),
                     style: AppTextStyles.mono(
@@ -729,7 +919,7 @@ class ServiceLogCard extends StatelessWidget {
                   color: c.textPrimary,
                 ),
               ),
-              const SizedBox(height: 4),
+              Divider(height: 12, color: c.subtleBorder),
               Text(
                 metaParts.join(' • '),
                 maxLines: 1,

@@ -173,9 +173,14 @@ void main() {
       expect(cardIcon.color, AppSemanticColors.dark.textMuted);
     });
 
-    testWidgets('HomeView colors Fuel Card Limit value and icon Green (>=50%), Yellow (<50%), and Red (<25%)',
+    testWidgets('HomeView colors Fuel Card Limit value white (>=50%), amber (<50%), and red (<25%)',
         (tester) async {
-      Future<void> expectValueColorForUsed(double used, String expectedText, Color expectedColor) async {
+      Future<void> expectValueColorForUsed(
+        double used,
+        String expectedText,
+        Color expectedValueColor,
+        Color expectedIconColor,
+      ) async {
         await CacheService.saveCachedVehicles([
           Vehicle(id: 'local_v1', userId: '', name: 'Apache', isActive: true),
         ]);
@@ -194,17 +199,32 @@ void main() {
         await tester.pumpWidget(_wrap(garage: garage, child: const HomeView()));
 
         final valueWidget = tester.widget<Text>(find.text(expectedText));
-        expect(valueWidget.style?.color, expectedColor);
+        expect(valueWidget.style?.color, expectedValueColor);
         final cardIcon = tester.widget<Icon>(find.byIcon(PhosphorIconsRegular.creditCard));
-        expect(cardIcon.color, expectedColor);
+        expect(cardIcon.color, expectedIconColor);
       }
 
-      // 100% left (₹1,000) -> Green
-      await expectValueColorForUsed(0, '₹1,000', AppSemanticColors.dark.mileageGreen);
-      // 40% left (₹400, below 50%) -> Yellow
-      await expectValueColorForUsed(600, '₹400', AppSemanticColors.dark.costAmber);
+      // 100% left (₹1,000) -> White neutral value + muted icon in M10.3 Dark Obsidian
+      await expectValueColorForUsed(
+        0,
+        '₹1,000',
+        AppSemanticColors.dark.textPrimary,
+        AppSemanticColors.dark.textMuted,
+      );
+      // 40% left (₹400, below 50%) -> Amber
+      await expectValueColorForUsed(
+        600,
+        '₹400',
+        AppSemanticColors.dark.costAmber,
+        AppSemanticColors.dark.costAmber,
+      );
       // 20% left (₹200, below 25%) -> Red
-      await expectValueColorForUsed(800, '₹200', AppSemanticColors.dark.accentPrimary);
+      await expectValueColorForUsed(
+        800,
+        '₹200',
+        AppSemanticColors.dark.accentPrimary,
+        AppSemanticColors.dark.accentPrimary,
+      );
     });
 
     testWidgets('P7.2 MainShell animates bottom nav selections without overflow', (tester) async {
@@ -245,22 +265,26 @@ void main() {
       expect(find.text('City'), findsOneWidget);
       expect(find.text('+ Add Vehicle'), findsOneWidget);
       expect(find.byTooltip('Delete Vehicle'), findsOneWidget);
-      expect(find.text(AppVersion.display), findsOneWidget);
+      expect(find.text('Account & Settings'), findsOneWidget);
 
+      final yAccountTop = tester.getTopLeft(find.byKey(const Key('settings_top_account_card'))).dy;
       final yTheme = tester.getTopLeft(find.text('THEME MODE')).dy;
       final yVehicle = tester.getTopLeft(find.text('VEHICLE CUSTOMIZATION')).dy;
       final yNotifs = tester.getTopLeft(find.text('Notifications & Reminders')).dy;
-      final yAccount = tester.getTopLeft(find.text('Account')).dy;
-      final yGuide = tester.getTopLeft(find.text('User Guide')).dy;
-      final ySupport = tester.getTopLeft(find.text('Developer Support')).dy;
+      final yAbout = tester.getTopLeft(find.text('About Tadren')).dy;
 
       expect(find.text('Manage Fuel Types'), findsNothing);
       expect(find.text('Data Backup & CSV Transfer'), findsNothing);
+      expect(yAccountTop < yTheme, isTrue);
       expect(yTheme < yVehicle, isTrue);
       expect(yVehicle < yNotifs, isTrue);
-      expect(yNotifs < yAccount, isTrue);
-      expect(yAccount < yGuide, isTrue);
-      expect(yGuide < ySupport, isTrue);
+      expect(yNotifs < yAbout, isTrue);
+
+      await tester.tap(find.byKey(const Key('settings_row_about')));
+      await tester.pumpAndSettle();
+      expect(find.text(AppVersion.display), findsOneWidget);
+      expect(find.text('User Guide'), findsOneWidget);
+      expect(find.text('Developer Support'), findsOneWidget);
     });
 
     testWidgets('P7.4 ServiceFormBody uses Service Type dropdown defaulting to General Repair',

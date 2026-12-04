@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../config/env.dart';
@@ -1201,6 +1203,153 @@ class SupabaseService {
       return true;
     } catch (e) {
       debugPrint('SupabaseService.deleteVehicleInsurance error: $e');
+      return false;
+    }
+  }
+
+  // ── User Profile & Avatar Storage (M10.3) ──
+
+  /// Center-crops & downscales any user-selected image to `<= 256x256` JPEG
+  /// (~18–35 KB) so Storage usage stays minimal across 10,000+ accounts.
+  static Uint8List? compressAndCropAvatar(Uint8List rawBytes) {
+    try {
+      final decoded = img.decodeImage(rawBytes);
+      if (decoded == null) return null;
+      final oriented = img.bakeOrientation(decoded);
+      final side = math.min(oriented.width, oriented.height);
+      final offsetX = ((oriented.width - side) / 2).floor();
+      final offsetY = ((oriented.height - side) / 2).floor();
+      final squared = img.copyCrop(
+        oriented,
+        x: offsetX,
+        y: offsetY,
+        width: side,
+        height: side,
+      );
+      final resized = side > 256
+          ? img.copyResize(
+              squared,
+              width: 256,
+              height: 256,
+              interpolation: img.Interpolation.average,
+            )
+          : squared;
+      final jpg = img.encodeJpg(resized, quality: 82);
+      return Uint8List.fromList(jpg);
+    } catch (e) {
+      debugPrint('SupabaseService.compressAndCropAvatar error: $e');
+      return null;
+    }
+  }
+
+  static Future<Map<String, String?>> getUserProfile() async {
+    final uid = userId;
+    final cached = CacheService.getCachedUserProfile(uid);
+    if (!isAuthenticated || uid.isEmpty) {
+      return cached;
+    }
+    try {
+      final res = await client
+          .from('user_profiles')
+          .select('custom_name, custom_avatar_url')
+          .eq('user_id', uid)
+          .maybeSingle();
+      if (res == null) {
+        await CacheService.clearCachedUserProfile(uid);
+        return {'customName': null, 'customAvatarUrl': null};
+      }
+      final name = res['custom_name']?.toString().trim();
+      final url = res['custom_avatar_url']?.toString().trim();
+      await CacheService.saveCachedUserProfile(
+        customName: name,
+        customAvatarUrl: url,
+        userId: uid,
+      );
+      return {
+        'customName': (name != null && name.isNotEmpty) ? name : null,
+        'customAvatarUrl': (url != null && url.isNotEmpty) ? url : null,
+      };
+    } catch (e) {
+      debugPrint('SupabaseService.getUserProfile error: $e');
+      return cached;
+    }
+  }
+
+  static Future<String?> uploadAvatarJpeg(Uint8List jpegBytes) async {
+    final uid = userId;
+    if (!isAuthenticated || uid.isEmpty) return null;
+    try {
+      final path = '$uid.jpg';
+      await client.storage.from('avatars').uploadBinary(
+            path,
+            jpegBytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+      final baseUrl = client.storage.from('avatars').getPublicUrl(path);
+      return '$baseUrl?v=${DateTime.now().millisecondsSinceEpoch}';
+    } catch (e) {
+      debugPrint('SupabaseService.uploadAvatarJpeg error: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> saveUserProfile({
+    String? customName,
+    String? customAvatarUrl,
+  }) async {
+    final uid = userId;
+    final cleanName =
+        (customName != null && customName.trim().isNotEmpty)
+            ? customName.trim()
+            : null;
+    final cleanUrl =
+        (customAvatarUrl != null && customAvatarUrl.trim().isNotEmpty)
+            ? customAvatarUrl.trim()
+            : null;
+
+    await CacheService.saveCachedUserProfile(
+      customName: cleanName,
+      customAvatarUrl: cleanUrl,
+      userId: uid,
+    );
+
+    if (!isAuthenticated || uid.isEmpty) {
+      return true;
+    }
+
+    try {
+      await client.from('user_profiles').upsert({
+        'user_id': uid,
+        'custom_name': cleanName,
+        'custom_avatar_url': cleanUrl,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.saveUserProfile error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> resetUserProfile() async {
+    final uid = userId;
+    await CacheService.clearCachedUserProfile(uid);
+
+    if (!isAuthenticated || uid.isEmpty) {
+      return true;
+    }
+
+    try {
+      try {
+        await client.storage.from('avatars').remove(['$uid.jpg']);
+      } catch (_) {}
+      await client.from('user_profiles').delete().eq('user_id', uid);
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.resetUserProfile error: $e');
       return false;
     }
   }

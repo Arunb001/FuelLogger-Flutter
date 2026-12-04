@@ -244,11 +244,11 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
               decoration: BoxDecoration(
                 color: c.surfaceElevated,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.mileageGreen.withOpacity(0.4)),
+                border: c.cardBoxBorder,
               ),
               child: Row(
                 children: [
-                  Icon(PhosphorIconsRegular.checkCircle, color: c.mileageGreen, size: 20),
+                  Icon(PhosphorIconsRegular.checkCircle, color: c.accentPrimary, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -261,7 +261,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
                         ),
                         Text(
                           '${_parsedLogs.length} fuel log entries ready to import',
-                          style: TextStyle(fontSize: 12, color: c.mileageGreen),
+                          style: TextStyle(fontSize: 12, color: c.textSecondary),
                         ),
                       ],
                     ),
@@ -280,7 +280,7 @@ class _CsvImportSheetState extends State<CsvImportSheet> {
             decoration: BoxDecoration(
               color: c.surfaceElevated,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: c.subtleBorder),
+              border: c.cardBoxBorder,
             ),
             child: Column(
               children: [

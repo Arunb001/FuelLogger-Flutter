@@ -171,9 +171,17 @@ class _FuelCardItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final statusColor = card.balanceStatus.color(c);
-    final progressColor = statusColor;
-    final remainColor = statusColor;
+    final status = card.balanceStatus;
+    final progressColor = switch (status) {
+      FuelCardStatus.healthy => c.accentPrimary,
+      FuelCardStatus.low => c.costAmber,
+      FuelCardStatus.critical => c.accentPrimary,
+    };
+    final remainColor = switch (status) {
+      FuelCardStatus.healthy => c.textPrimary,
+      FuelCardStatus.low => c.costAmber,
+      FuelCardStatus.critical => c.accentPrimary,
+    };
     final pct = (card.usagePercent * 100).round();
     final nextResetStr = DateFormat('d MMM').format(card.nextResetDate());
 
@@ -196,7 +204,7 @@ class _FuelCardItem extends StatelessWidget {
                         Icon(
                           PhosphorIconsRegular.creditCard,
                           size: 18,
-                          color: card.isPrimary ? c.costAmber : c.textSecondary,
+                          color: card.isPrimary ? c.accentPrimary : c.textSecondary,
                         ),
                         const SizedBox(width: 8),
                         Flexible(
@@ -217,20 +225,20 @@ class _FuelCardItem extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: c.costAmber.withOpacity(0.15),
+                        color: c.accentPrimary.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(PhosphorIconsRegular.checkCircle, size: 13, color: c.costAmber),
+                          Icon(PhosphorIconsRegular.checkCircle, size: 13, color: c.accentPrimary),
                           const SizedBox(width: 3),
                           Text(
                             'PRIMARY',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
-                              color: c.costAmber,
+                              color: c.accentPrimary,
                             ),
                           ),
                         ],

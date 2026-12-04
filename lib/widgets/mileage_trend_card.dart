@@ -42,7 +42,7 @@ class MileageTrendCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceCard,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.subtleBorder, width: 1),
+          border: c.cardBoxBorder,
         ),
         child: Row(
           children: [
@@ -103,7 +103,7 @@ class MileageTrendCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.subtleBorder, width: 1),
+        border: c.cardBoxBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,9 +120,11 @@ class MileageTrendCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Last ${recent.length} cycles • AVG ${avgY.toStringAsFixed(1)} km/L',
+                      'Last ${recent.length} cycles • AVG ${avgY.toStringAsFixed(1)} km/l',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.mono(
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w500,
                         color: c.textMuted,
                       ),
@@ -130,12 +132,22 @@ class MileageTrendCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                Formatters.mileage(latest.calculatedMileage),
-                style: AppTextStyles.mono(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: c.mileageGreen,
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.surfaceElevated,
+                  borderRadius: BorderRadius.circular(8),
+                  border: c.cardBoxBorder,
+                ),
+                child: Text(
+                  Formatters.mileage(latest.calculatedMileage),
+                  style: AppTextStyles.mono(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -166,15 +178,21 @@ class MileageTrendCard extends StatelessWidget {
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 34,
-                      interval: math.max(1.0, (chartMaxY - chartMinY) / 3),
-                      getTitlesWidget: (val, _) => Text(
-                        val.toStringAsFixed(0),
-                        style: AppTextStyles.mono(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          color: c.textMuted,
-                        ),
-                      ),
+                      interval: math
+                          .max(1.0, ((chartMaxY - chartMinY) / 3).ceilToDouble()),
+                      getTitlesWidget: (val, meta) {
+                        if (val == meta.min || val == meta.max) {
+                          return const SizedBox.shrink();
+                        }
+                        return Text(
+                          val.toStringAsFixed(0),
+                          style: AppTextStyles.mono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                            color: c.textMuted,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   bottomTitles: AxisTitles(

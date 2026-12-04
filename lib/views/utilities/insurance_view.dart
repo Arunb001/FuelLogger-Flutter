@@ -440,7 +440,7 @@ class _InsurancePolicyCard extends StatelessWidget {
     final (String badgeText, Color badgeColor) = switch (st) {
       InsuranceStatus.active => (
           'Active • ${days ?? 0}d left',
-          c.mileageGreen,
+          c.textSecondary,
         ),
       InsuranceStatus.expiringSoon => (
           days == 0 ? 'Expires Today' : 'Expiring in ${days ?? 0}d',
@@ -471,7 +471,9 @@ class _InsurancePolicyCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: badgeColor.withOpacity(0.14),
+                      color: st == InsuranceStatus.active
+                          ? c.surfaceElevated
+                          : badgeColor.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(

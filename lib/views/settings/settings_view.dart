@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -10,9 +11,11 @@ import '../../providers/garage_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/cache_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/supabase_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/fuel_type_manager_dialog.dart';
+import '../../widgets/user_avatar_widget.dart';
 import '../auth/login_view.dart';
 import 'user_guide_sheet.dart';
 
@@ -356,19 +359,37 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  void _showAccountSheet(AuthProvider auth) {
+  void _showEditProfileSheet() {
     final c = context.appColors;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: c.surfaceCard,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (_) => _ProfileEditorSheet(
+        onSetPassword: _showSetPasswordDialog,
+        onSignOut: _showSignOutDialog,
+      ),
+    );
+  }
+
+  void _showAboutTadrenSheet() {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
         side: BorderSide(color: c.subtleBorder, width: 1),
       ),
       builder: (sheetCtx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -377,63 +398,108 @@ class _SettingsViewState extends State<SettingsView> {
                   child: Container(
                     width: 36,
                     height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
+                    margin: const EdgeInsets.only(bottom: 18),
                     decoration: BoxDecoration(
                       color: c.subtleBorder,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                Text('ACCOUNT', style: AppTextStyles.sectionHeader(c)),
-                const SizedBox(height: 8),
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/logo.png',
+                      width: 68,
+                      height: 68,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 68,
+                        height: 68,
+                        color: c.surfaceElevated,
+                        child: Icon(
+                          PhosphorIconsRegular.gasPump,
+                          color: c.accentPrimary,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: Text(
+                    AppVersion.display,
+                    style: AppTextStyles.mono(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                    'Every run leaves a mark.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.accentPrimary,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Text(
-                  auth.userEmail,
-                  style: AppTextStyles.mono(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: c.textPrimary,
+                  'Precision fuel, mileage cycle, and maintenance cockpit built for riders, daily commuters, and multi-vehicle fleets — fast offline entry with automatic cloud sync.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: c.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 18),
-                if (!auth.isGuest) ...[
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      _showSetPasswordDialog();
-                    },
-                    icon: Icon(
-                      PhosphorIconsRegular.key,
-                      size: 16,
-                      color: c.textPrimary,
-                    ),
-                    label: const Text('Set Password'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                    ),
+                Material(
+                  color: c.surfaceElevated,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: c.cardBorderSide,
                   ),
-                  const SizedBox(height: 10),
-                ],
-                ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(sheetCtx);
-                    _showSignOutDialog();
-                  },
-                  icon: const Icon(
-                    PhosphorIconsRegular.signOut,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                  label: Text(
-                    auth.isGuest ? 'Exit Guest Mode' : 'Sign Out',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Column(
+                      children: [
+                        _SettingsActionRow(
+                          key: const Key('about_row_guide'),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            UserGuideSheet.show(context);
+                          },
+                          title: 'User Guide',
+                          trailing: Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                        ),
+                        Divider(height: 1, color: c.subtleBorder),
+                        _SettingsActionRow(
+                          key: const Key('about_row_support'),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            _launchSupportEmail();
+                          },
+                          title: 'Developer Support',
+                          subtitle: 'arunbaalajiabs@gmail.com',
+                          trailing: Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: c.accentPrimary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                 ),
               ],
@@ -601,23 +667,7 @@ class _SettingsViewState extends State<SettingsView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings & Garage'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Center(
-              child: Text(
-                'TADREN ${AppVersion.appVersion}',
-                style: AppTextStyles.mono(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: c.textMuted,
-                ),
-              ),
-            ),
-          ),
-        ],
+        title: const Text('Account & Settings'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -628,47 +678,113 @@ class _SettingsViewState extends State<SettingsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // 0. Top Account Profile Card
+                Material(
+                  color: c.surfaceCard,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const Key('settings_top_account_card'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _showEditProfileSheet,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: c.cardBoxBorder,
+                      ),
+                      child: Row(
+                        children: [
+                          UserAvatarWidget(
+                            displayName: auth.displayName,
+                            avatarUrl: auth.avatarUrl,
+                            isGuest: auth.isGuest,
+                            size: 52,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  auth.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  auth.userEmail,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.mono(
+                                    fontSize: 11.5,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 16,
+                            color: c.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
                 // 1. THEME MODE (Cockpit | Swiss Light | System)
                 Text('THEME MODE', style: AppTextStyles.sectionHeader(c)),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ThemeOptionTile(
-                        icon: PhosphorIconsRegular.moon,
-                        label: 'Cockpit',
-                        selected: themeProv.themeMode == ThemeMode.dark,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          themeProv.setThemeMode(ThemeMode.dark);
-                        },
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _ThemeOptionTile(
+                          icon: PhosphorIconsRegular.moon,
+                          label: 'Cockpit',
+                          selected: themeProv.themeMode == ThemeMode.dark,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            themeProv.setThemeMode(ThemeMode.dark);
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ThemeOptionTile(
-                        icon: PhosphorIconsRegular.sun,
-                        label: 'Swiss Light',
-                        selected: themeProv.themeMode == ThemeMode.light,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          themeProv.setThemeMode(ThemeMode.light);
-                        },
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ThemeOptionTile(
+                          icon: PhosphorIconsRegular.sun,
+                          label: 'Swiss Light',
+                          selected: themeProv.themeMode == ThemeMode.light,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            themeProv.setThemeMode(ThemeMode.light);
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ThemeOptionTile(
-                        icon: PhosphorIconsRegular.gear,
-                        label: 'System',
-                        selected: themeProv.themeMode == ThemeMode.system,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          themeProv.setThemeMode(ThemeMode.system);
-                        },
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ThemeOptionTile(
+                          icon: PhosphorIconsRegular.gear,
+                          label: 'System',
+                          selected: themeProv.themeMode == ThemeMode.system,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            themeProv.setThemeMode(ThemeMode.system);
+                          },
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
 
@@ -678,7 +794,7 @@ class _SettingsViewState extends State<SettingsView> {
                   decoration: BoxDecoration(
                     color: c.surfaceCard,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.subtleBorder, width: 1),
+                    border: c.cardBoxBorder,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -704,7 +820,7 @@ class _SettingsViewState extends State<SettingsView> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: c.mileageGreen,
+                                  color: c.accentPrimary,
                                 ),
                               ),
                             ),
@@ -954,12 +1070,12 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 14),
 
-                // 3. Single Consolidated Hairline-Divided Bottom Card
+                // 3. Consolidated 2-Row Hairline-Divided Bottom Card
                 Material(
                   color: c.surfaceCard,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: c.subtleBorder, width: 1),
+                    side: c.cardBorderSide,
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
@@ -994,60 +1110,13 @@ class _SettingsViewState extends State<SettingsView> {
                         ),
                         Divider(height: 1, color: c.subtleBorder),
                         _SettingsActionRow(
-                          key: const Key('settings_row_account'),
-                          onTap: () => _showAccountSheet(auth),
-                          title: 'Account',
-                          subtitle: auth.userEmail,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                PhosphorIconsRegular.user,
-                                size: 18,
-                                color: c.textSecondary,
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                PhosphorIconsRegular.caretRight,
-                                size: 14,
-                                color: c.textMuted,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Divider(height: 1, color: c.subtleBorder),
-                        _SettingsActionRow(
-                          key: const Key('settings_row_guide'),
-                          onTap: () => UserGuideSheet.show(context),
-                          title: 'User Guide',
+                          key: const Key('settings_row_about'),
+                          onTap: _showAboutTadrenSheet,
+                          title: 'About Tadren',
                           trailing: Icon(
                             PhosphorIconsRegular.caretRight,
                             size: 14,
                             color: c.textMuted,
-                          ),
-                        ),
-                        Divider(height: 1, color: c.subtleBorder),
-                        _SettingsActionRow(
-                          key: const Key('settings_row_support'),
-                          onTap: _launchSupportEmail,
-                          title: 'Developer Support',
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                AppVersion.display,
-                                style: AppTextStyles.mono(
-                                  fontSize: 11,
-                                  color: c.textMuted,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                PhosphorIconsRegular.caretRight,
-                                size: 14,
-                                color: c.textMuted,
-                              ),
-                            ],
                           ),
                         ),
                       ],
@@ -1157,10 +1226,9 @@ class _ThemeOptionTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? c.surfaceElevated : c.surfaceCard,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? c.accentPrimary : c.subtleBorder,
-            width: selected ? 1.2 : 1.0,
-          ),
+          border: selected
+              ? Border.all(color: c.accentPrimary, width: 1.2)
+              : c.cardBoxBorder,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1182,6 +1250,297 @@ class _ThemeOptionTile extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileEditorSheet extends StatefulWidget {
+  final VoidCallback onSetPassword;
+  final VoidCallback onSignOut;
+
+  const _ProfileEditorSheet({
+    required this.onSetPassword,
+    required this.onSignOut,
+  });
+
+  @override
+  State<_ProfileEditorSheet> createState() => _ProfileEditorSheetState();
+}
+
+class _ProfileEditorSheetState extends State<_ProfileEditorSheet> {
+  late final TextEditingController _nameCtrl;
+  Uint8List? _pendingRawPhoto;
+  Uint8List? _pendingPreviewBytes;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = context.read<AuthProvider>();
+    _nameCtrl = TextEditingController(
+      text: auth.displayName == 'Guest Rider' ? '' : auth.displayName,
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    try {
+      final files = await FilePicker.pickFiles(type: FileType.image);
+      if (files.isEmpty) return;
+      final raw = await files.first.xFile.readAsBytes();
+      if (raw.isEmpty) return;
+      final preview = SupabaseService.compressAndCropAvatar(raw);
+      if (!mounted) return;
+      if (preview == null) {
+        showCustomSnackBar(
+          context,
+          'Could not process selected image.',
+          isError: true,
+        );
+        return;
+      }
+      setState(() {
+        _pendingRawPhoto = raw;
+        _pendingPreviewBytes = preview;
+      });
+    } catch (_) {
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'Unable to open image picker.',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.updateProfile(
+      customName: _nameCtrl.text.trim(),
+      newAvatarRawBytes: _pendingRawPhoto,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) {
+      Navigator.pop(context);
+      showCustomSnackBar(context, 'Profile updated!');
+    } else {
+      showCustomSnackBar(
+        context,
+        auth.errorMessage.isNotEmpty
+            ? auth.errorMessage
+            : 'Could not save profile changes.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _resetToDefault() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    final auth = context.read<AuthProvider>();
+    await auth.resetProfile();
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _pendingRawPhoto = null;
+      _pendingPreviewBytes = null;
+      _nameCtrl.text =
+          auth.displayName == 'Guest Rider' ? '' : auth.displayName;
+    });
+    showCustomSnackBar(context, 'Profile reset to account default.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final auth = context.watch<AuthProvider>();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 20 + bottomInset),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: c.subtleBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text('ACCOUNT & PROFILE', style: AppTextStyles.sectionHeader(c)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _pendingPreviewBytes != null
+                      ? Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: c.accentPrimary,
+                              width: 1.5,
+                            ),
+                            image: DecorationImage(
+                              image: MemoryImage(_pendingPreviewBytes!),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        )
+                      : UserAvatarWidget(
+                          displayName: auth.displayName,
+                          avatarUrl: auth.avatarUrl,
+                          isGuest: auth.isGuest,
+                          size: 64,
+                        ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          auth.userEmail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.mono(
+                            fontSize: 12,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          key: const Key('profile_change_photo_btn'),
+                          onPressed: auth.isGuest || _saving ? null : _pickPhoto,
+                          icon: const Icon(
+                            PhosphorIconsRegular.camera,
+                            size: 15,
+                          ),
+                          label: Text(
+                            auth.isGuest
+                                ? 'Sign in to upload photo'
+                                : 'Change Photo',
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            minimumSize: const Size(0, 34),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('profile_display_name_input'),
+                controller: _nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Display Name',
+                  hintText: 'Enter name shown on Home & Settings',
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('profile_reset_default_btn'),
+                      onPressed: _saving ? null : _resetToDefault,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      child: const Text('Reset to Default'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      key: const Key('profile_save_btn'),
+                      onPressed: _saving ? null : _saveProfile,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: c.accentPrimary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      child: Text(
+                        _saving ? 'Saving...' : 'Save',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Divider(height: 1, color: c.subtleBorder),
+              const SizedBox(height: 14),
+              if (!auth.isGuest) ...[
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onSetPassword();
+                  },
+                  icon: Icon(
+                    PhosphorIconsRegular.key,
+                    size: 16,
+                    color: c.textPrimary,
+                  ),
+                  label: const Text('Set Password'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onSignOut();
+                },
+                icon: const Icon(
+                  PhosphorIconsRegular.signOut,
+                  size: 16,
+                  color: Colors.white,
+                ),
+                label: Text(
+                  auth.isGuest ? 'Exit Guest Mode' : 'Sign Out',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.accentPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

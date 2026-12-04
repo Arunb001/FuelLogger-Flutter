@@ -254,7 +254,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         NavigationRailDestination(
                           icon: Icon(PhosphorIconsRegular.listBullets),
                           selectedIcon: Icon(PhosphorIconsBold.listBullets),
-                          label: Text('Logs'),
+                          label: Text('Marks'),
                         ),
                         NavigationRailDestination(
                           icon: Icon(PhosphorIconsRegular.wrench),
@@ -281,93 +281,96 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   ),
                   child: SafeArea(
                     top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _NavItem(
-                              icon: PhosphorIconsRegular.house,
-                              activeIcon: PhosphorIconsBold.house,
-                              label: 'Home',
-                              selected: _currentIndex == 0,
-                              onTap: () => _selectTab(0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 68),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _NavItem(
+                                icon: PhosphorIconsRegular.house,
+                                activeIcon: PhosphorIconsBold.house,
+                                label: 'Home',
+                                selected: _currentIndex == 0,
+                                onTap: () => _selectTab(0),
+                              ),
                             ),
-                          ),
-                          Expanded(
-                            child: _NavItem(
-                              icon: PhosphorIconsRegular.chartLineUp,
-                              activeIcon: PhosphorIconsBold.chartLineUp,
-                              label: 'Insights',
-                              selected: _currentIndex == 1,
-                              onTap: () => _selectTab(1),
+                            Expanded(
+                              child: _NavItem(
+                                icon: PhosphorIconsRegular.chartLineUp,
+                                activeIcon: PhosphorIconsBold.chartLineUp,
+                                label: 'Insights',
+                                selected: _currentIndex == 1,
+                                onTap: () => _selectTab(1),
+                              ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: GestureDetector(
-                              onTapDown: (_) => setState(() => _logPressed = true),
-                              onTapUp: (_) => setState(() => _logPressed = false),
-                              onTapCancel: () => setState(() => _logPressed = false),
-                              onTap: () => _openLogFillUp(),
-                              child: AnimatedScale(
-                                scale: _logPressed ? 0.94 : 1.0,
-                                duration: const Duration(milliseconds: 110),
-                                curve: Curves.easeOut,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 15,
-                                    vertical: 9,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: c.accentPrimary,
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        PhosphorIconsBold.plus,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                      SizedBox(width: 5),
-                                      Text(
-                                        'Log',
-                                        style: TextStyle(
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: GestureDetector(
+                                onTapDown: (_) => setState(() => _logPressed = true),
+                                onTapUp: (_) => setState(() => _logPressed = false),
+                                onTapCancel: () => setState(() => _logPressed = false),
+                                onTap: () => _openLogFillUp(),
+                                child: AnimatedScale(
+                                  scale: _logPressed ? 0.94 : 1.0,
+                                  duration: const Duration(milliseconds: 110),
+                                  curve: Curves.easeOut,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 15,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.accentPrimary,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          PhosphorIconsBold.plus,
                                           color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
+                                          size: 15,
                                         ),
-                                      ),
-                                    ],
+                                        SizedBox(width: 5),
+                                        Text(
+                                          'Log',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: _NavItem(
-                              icon: PhosphorIconsRegular.listBullets,
-                              activeIcon: PhosphorIconsBold.listBullets,
-                              label: 'Logs',
-                              selected: _currentIndex == 2,
-                              onTap: () => _openLogsTab(serviceMode: false),
+                            Expanded(
+                              child: _NavItem(
+                                icon: PhosphorIconsRegular.listBullets,
+                                activeIcon: PhosphorIconsBold.listBullets,
+                                label: 'Marks',
+                                selected: _currentIndex == 2,
+                                onTap: () => _selectTab(2),
+                              ),
                             ),
-                          ),
-                          Expanded(
-                            child: _NavItem(
-                              icon: PhosphorIconsRegular.wrench,
-                              activeIcon: PhosphorIconsBold.wrench,
-                              label: 'Utilities',
-                              selected: _currentIndex == 3,
-                              onTap: () => _selectTab(3),
+                            Expanded(
+                              child: _NavItem(
+                                icon: PhosphorIconsRegular.wrench,
+                                activeIcon: PhosphorIconsBold.wrench,
+                                label: 'Utilities',
+                                selected: _currentIndex == 3,
+                                onTap: () => _selectTab(3),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -237,13 +237,13 @@ class _LoginViewState extends State<LoginView> {
                         decoration: BoxDecoration(
                           color: (statusError
                                   ? c.accentPrimary
-                                  : c.mileageGreen)
+                                  : c.textSecondary)
                               .withOpacity(0.12),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: (statusError
                                     ? c.accentPrimary
-                                    : c.mileageGreen)
+                                    : c.textSecondary)
                                 .withOpacity(0.4),
                           ),
                         ),
@@ -253,7 +253,7 @@ class _LoginViewState extends State<LoginView> {
                             fontSize: 12,
                             color: statusError
                                 ? c.accentPrimary
-                                : c.mileageGreen,
+                                : c.textPrimary,
                           ),
                         ),
                       ),
@@ -526,7 +526,7 @@ class _LoginViewState extends State<LoginView> {
                                   statusMsg.contains('Invalid') ||
                                   statusMsg.contains('Could not')
                               ? c.accentPrimary
-                              : c.mileageGreen,
+                              : c.textSecondary,
                         ),
                       ),
                     ],
@@ -612,9 +612,8 @@ class _LoginViewState extends State<LoginView> {
                             }
                           },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: c.mileageGreen,
-                      foregroundColor:
-                          context.isDarkTheme ? Colors.black : Colors.white,
+                      backgroundColor: c.accentPrimary,
+                      foregroundColor: Colors.white,
                     ),
                     child: Text(isWorking ? 'Updating...' : 'Set Password'),
                   )
@@ -660,9 +659,8 @@ class _LoginViewState extends State<LoginView> {
                             }
                           },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: c.mileageGreen,
-                      foregroundColor:
-                          context.isDarkTheme ? Colors.black : Colors.white,
+                      backgroundColor: c.accentPrimary,
+                      foregroundColor: Colors.white,
                     ),
                     child: Text(isWorking ? 'Updating...' : 'Set Password'),
                   ),
@@ -681,7 +679,7 @@ class _LoginViewState extends State<LoginView> {
     const sc = AppSemanticColors.dark;
     const creamSurface = Color(0xFFF4F4F0);
     const creamInk = Color(0xFF121212);
-    const guestBg = Color(0xFF141416);
+    final guestBg = sc.surfaceCard;
 
     final auth = context.watch<AuthProvider>();
     final deepLinkError = auth.takeDeepLinkError();
@@ -892,10 +890,7 @@ class _LoginViewState extends State<LoginView> {
                                       style: OutlinedButton.styleFrom(
                                         backgroundColor: guestBg,
                                         foregroundColor: sc.textPrimary,
-                                        side: BorderSide(
-                                          color: sc.subtleBorder,
-                                          width: 1,
-                                        ),
+                                        side: sc.cardBorderSide,
                                         shape: const StadiumBorder(),
                                       ),
                                       icon: Icon(

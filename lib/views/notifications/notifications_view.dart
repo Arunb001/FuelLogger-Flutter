@@ -159,10 +159,12 @@ class _NotificationCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: item.isRead ? c.subtleBorder : tint.withOpacity(0.55),
-          width: item.isRead ? 1 : 1.2,
-        ),
+        side: item.isRead
+            ? c.cardBorderSide
+            : BorderSide(
+                color: tint.withOpacity(0.55),
+                width: 1.2,
+              ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -252,7 +254,7 @@ class _NotificationCard extends StatelessWidget {
   (IconData, Color) _styleFor(AppNotificationType type, AppSemanticColors c) {
     switch (type) {
       case AppNotificationType.welcome:
-        return (PhosphorIconsRegular.sparkle, c.mileageGreen);
+        return (PhosphorIconsRegular.sparkle, c.accentPrimary);
       case AppNotificationType.serviceDue:
         return (PhosphorIconsRegular.wrench, c.costAmber);
       case AppNotificationType.serviceOverdue:
@@ -266,7 +268,7 @@ class _NotificationCard extends StatelessWidget {
       case AppNotificationType.fillUpNudge:
         return (PhosphorIconsRegular.gasPump, c.accentPrimary);
       case AppNotificationType.milestone:
-        return (PhosphorIconsRegular.sparkle, c.mileageGreen);
+        return (PhosphorIconsRegular.sparkle, c.accentPrimary);
       case AppNotificationType.announcement:
         return (PhosphorIconsRegular.bellRinging, c.textPrimary);
     }

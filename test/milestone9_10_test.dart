@@ -24,7 +24,6 @@ import 'package:fuel_logger/views/logs/logs_view.dart';
 import 'package:fuel_logger/views/settings/settings_view.dart';
 import 'package:fuel_logger/views/shell/main_shell.dart';
 import 'package:fuel_logger/views/upload/upload_view.dart';
-import 'package:fuel_logger/views/utilities/reports_view.dart';
 import 'package:fuel_logger/views/utilities/utilities_view.dart';
 
 Widget _wrapCockpit({
@@ -60,10 +59,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.4.2 (31) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.4.2');
-      expect(AppVersion.buildNumber, 31);
-      expect(AppVersion.display, 'Tadren - 3.4.2 (31)');
+    test('AppVersion exposes Tadren 3.4.3 (32) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.4.3');
+      expect(AppVersion.buildNumber, 32);
+      expect(AppVersion.display, 'Tadren - 3.4.3 (32)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -111,12 +110,13 @@ void main() {
 
   group('Milestone 10 — Cockpit & Swiss Light Palette + Icons', () {
     test('AppSemanticColors exact hex tokens & Phosphor vehicle icons match spec', () {
-      expect(AppSemanticColors.dark.canvasBg, const Color(0xFF0B0B0C));
-      expect(AppSemanticColors.dark.surfaceCard, const Color(0xFF151517));
-      expect(AppSemanticColors.dark.subtleBorder, const Color(0xFF262629));
+      expect(AppSemanticColors.dark.canvasBg, const Color(0xFF000000));
+      expect(AppSemanticColors.dark.surfaceCard, const Color(0xFF0E0E12));
+      expect(AppSemanticColors.dark.subtleBorder, const Color(0xFF1B1B22));
       expect(AppSemanticColors.dark.accentPrimary, const Color(0xFFE63946));
       expect(AppSemanticColors.dark.mileageGreen, const Color(0xFF3DDC84));
       expect(AppSemanticColors.dark.costAmber, const Color(0xFFFFB020));
+      expect(AppSemanticColors.dark.cardBorder, Colors.transparent);
 
       expect(AppSemanticColors.light.canvasBg, const Color(0xFFF4F4F0));
       expect(AppSemanticColors.light.surfaceCard, const Color(0xFFFFFFFF));
@@ -361,28 +361,30 @@ void main() {
       );
 
       // All tab shows monthly header + both Fuel and Service entries
+      expect(find.text('Marks'), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
       expect(find.text('Fuel'), findsOneWidget);
       expect(find.text('Service'), findsOneWidget);
       expect(find.textContaining('NOVEMBER 2026'), findsOneWidget);
       expect(find.text('#2 '), findsOneWidget);
       expect(find.text('Standard petrol'), findsOneWidget);
-      expect(find.text(' • 20 Nov'), findsOneWidget);
+      expect(find.text('20 Nov'), findsOneWidget);
       expect(find.textContaining('Chain Lube'), findsOneWidget);
       expect(find.textContaining('99.9'), findsNothing);
       expect(find.textContaining('9.87'), findsNothing);
 
-      // Switch to Fuel only
+      // Switch to Service then Fuel — verifies Service -> Fuel does NOT snap back
+      await tester.tap(find.text('Service'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Chain Lube'), findsOneWidget);
+      expect(find.text('#2 '), findsNothing);
+
       await tester.tap(find.text('Fuel'));
       await tester.pumpAndSettle();
       expect(find.text('#2 '), findsOneWidget);
       expect(find.text('Standard petrol'), findsOneWidget);
       expect(find.textContaining('Chain Lube'), findsNothing);
-
-      // Tap PDF pill in AppBar to open ReportsView
-      await tester.tap(find.text('PDF'));
-      await tester.pumpAndSettle();
-      expect(find.byType(ReportsView), findsOneWidget);
+      expect(find.text('PDF'), findsNothing);
     });
 
     testWidgets('MainShell + Log opens UploadView modal sheet cleanly', (tester) async {
@@ -456,7 +458,9 @@ void main() {
       expect(find.text('Cockpit'), findsOneWidget);
       expect(find.text('Swiss Light'), findsOneWidget);
       expect(find.text('System'), findsOneWidget);
-      expect(find.text('Tadren - 3.4.2 (31)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('settings_row_about')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tadren - 3.4.3 (32)'), findsOneWidget);
     });
   });
 }

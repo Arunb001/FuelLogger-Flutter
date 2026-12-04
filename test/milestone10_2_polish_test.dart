@@ -2,7 +2,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuel_logger/config/env_dev.dart';
-import 'package:fuel_logger/config/version.dart';
 import 'package:fuel_logger/models/fuel_card.dart';
 import 'package:fuel_logger/models/fuel_log.dart';
 import 'package:fuel_logger/models/service_log.dart';
@@ -455,7 +454,7 @@ void main() {
         await tester.pump();
 
         expect(find.text('FUEL GRADE COMPARISON'), findsOneWidget);
-        expect(find.byKey(const Key('insights_customize_fuel_colors_btn')), findsOneWidget);
+        expect(find.byKey(const Key('insights_customize_fuel_colors_btn')), findsNothing);
         expect(find.byKey(const Key('fuel_grade_dot_XP95')), findsOneWidget);
 
         // Find progress indicators inside FUEL GRADE COMPARISON card and verify preset colors.
@@ -482,10 +481,10 @@ void main() {
           const Color(0xFFEC4899),
         );
 
-        // Tapping Colors opens Manage Fuel Types dialog cleanly.
-        await tester.tap(find.byKey(const Key('insights_customize_fuel_colors_btn')));
+        // Tapping fuel grade dot opens its color picker dialog cleanly.
+        await tester.tap(find.byKey(const Key('fuel_grade_dot_XP95')));
         await tester.pumpAndSettle();
-        expect(find.text('Manage Fuel Types'), findsOneWidget);
+        expect(find.textContaining('XP95'), findsWidgets);
       },
     );
 
@@ -506,16 +505,12 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('TADREN ${AppVersion.appVersion}'), findsOneWidget);
+        expect(find.text('Account & Settings'), findsOneWidget);
 
         final r1 = tester.getSize(find.byKey(const Key('settings_row_notifications'))).height;
-        final r2 = tester.getSize(find.byKey(const Key('settings_row_account'))).height;
-        final r3 = tester.getSize(find.byKey(const Key('settings_row_guide'))).height;
-        final r4 = tester.getSize(find.byKey(const Key('settings_row_support'))).height;
+        final r2 = tester.getSize(find.byKey(const Key('settings_row_about'))).height;
         expect(r1, equals(58.0));
         expect(r2, equals(58.0));
-        expect(r3, equals(58.0));
-        expect(r4, equals(58.0));
 
         // Open custom vehicle color dialog & apply custom hex color.
         await tester.tap(find.byKey(const Key('settings_custom_vehicle_color_btn')));

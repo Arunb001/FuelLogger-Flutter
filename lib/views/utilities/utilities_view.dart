@@ -29,22 +29,35 @@ class UtilitiesView extends StatelessWidget {
 
     final String cardsStatus;
     final Color cardsBadgeColor;
+    final Color cardsIconColor;
     if (cards.isEmpty) {
       cardsStatus = 'ADD CARD';
       cardsBadgeColor = c.textMuted;
+      cardsIconColor = c.textMuted;
     } else if (primaryCard != null) {
       cardsStatus = '${cards.length} ${cards.length == 1 ? 'CARD' : 'CARDS'}';
-      cardsBadgeColor = primaryCard.balanceStatus.color(c);
+      switch (primaryCard.balanceStatus) {
+        case FuelCardStatus.healthy:
+          cardsBadgeColor = c.textSecondary;
+          cardsIconColor = c.textSecondary;
+        case FuelCardStatus.low:
+          cardsBadgeColor = c.costAmber;
+          cardsIconColor = c.costAmber;
+        case FuelCardStatus.critical:
+          cardsBadgeColor = c.accentPrimary;
+          cardsIconColor = c.accentPrimary;
+      }
     } else {
       cardsStatus = '${cards.length} ${cards.length == 1 ? 'CARD' : 'CARDS'}';
-      cardsBadgeColor = c.costAmber;
+      cardsBadgeColor = c.textSecondary;
+      cardsIconColor = c.textSecondary;
     }
 
     final pucStatus = vehicle?.pucStatus() ?? PucStatus.notSet;
     final pucDays = vehicle?.pucRemainingDays();
 
     final (String pucStatusText, Color pucColor) = switch (pucStatus) {
-      PucStatus.valid => ('${pucDays ?? 0}d OK', c.mileageGreen),
+      PucStatus.valid => ('${pucDays ?? 0}d OK', c.textSecondary),
       PucStatus.expiringSoon => (
           pucDays == 0 ? 'TODAY' : '${pucDays ?? 0}d SOON',
           c.costAmber,
@@ -59,7 +72,7 @@ class UtilitiesView extends StatelessWidget {
     final fcStatus = vehicle?.fcStatus() ?? FcStatus.notSet;
     final fcDays = vehicle?.fcRemainingDays();
     final (String fcStatusText, Color fcColor) = switch (fcStatus) {
-      FcStatus.valid => ('${fcDays ?? 0}d OK', c.mileageGreen),
+      FcStatus.valid => ('${fcDays ?? 0}d OK', c.textSecondary),
       FcStatus.expiringSoon => (
           fcDays == 0 ? 'TODAY' : '${fcDays ?? 0}d SOON',
           c.costAmber,
@@ -125,7 +138,7 @@ class UtilitiesView extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: c.surfaceCard,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.subtleBorder, width: 1),
+                      border: c.cardBoxBorder,
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
@@ -133,9 +146,7 @@ class UtilitiesView extends StatelessWidget {
                         children: [
                           _GloveboxRow(
                             icon: PhosphorIconsRegular.creditCard,
-                            iconColor: primaryCard != null
-                                ? primaryCard.balanceStatus.color(c)
-                                : c.mileageGreen,
+                            iconColor: cardsIconColor,
                             title: 'Fuel Cards',
                             subtitle: 'Monthly limits & card resets',
                             badgeText: cardsStatus,
@@ -256,7 +267,7 @@ class UtilitiesView extends StatelessWidget {
     if (activePolicies.isNotEmpty) {
       activePolicies.sort((a, b) => a.validTo.compareTo(b.validTo));
       final d = activePolicies.first.remainingDays() ?? 0;
-      return ('${d}d OK', c.mileageGreen);
+      return ('${d}d OK', c.textSecondary);
     }
     final soon = policies
         .where((p) => p.status() == InsuranceStatus.expiringSoon)
@@ -288,7 +299,25 @@ class _MatteFuelCardGauge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final isDark = context.isDarkTheme;
-    final statusColor = card.balanceStatus.color(c);
+    final status = card.balanceStatus;
+    final valueColor = switch (status) {
+      FuelCardStatus.healthy => c.textPrimary,
+      FuelCardStatus.low => c.costAmber,
+      FuelCardStatus.critical => c.accentPrimary,
+    };
+    final progressColor = switch (status) {
+      FuelCardStatus.healthy => c.accentPrimary,
+      FuelCardStatus.low => c.costAmber,
+      FuelCardStatus.critical => c.accentPrimary,
+    };
+    final pillFg = switch (status) {
+      FuelCardStatus.healthy => c.textSecondary,
+      FuelCardStatus.low => c.costAmber,
+      FuelCardStatus.critical => c.accentPrimary,
+    };
+    final pillBg = status == FuelCardStatus.healthy
+        ? c.surfaceElevated
+        : pillFg.withOpacity(0.14);
     final remText = card.cardLimit > 0 && card.remaining <= 0
         ? '₹0'
         : Formatters.currency(
@@ -308,15 +337,15 @@ class _MatteFuelCardGauge extends StatelessWidget {
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             gradient: isDark
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF1B1B1F), Color(0xFF121215)],
+                    colors: [c.surfaceElevated, c.surfaceCard],
                   )
                 : null,
             color: isDark ? null : c.surfaceCard,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.subtleBorder, width: 1),
+            border: c.cardBoxBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,7 +369,7 @@ class _MatteFuelCardGauge extends StatelessWidget {
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.14),
+                      color: pillBg,
                       borderRadius: BorderRadius.circular(5),
                     ),
                     child: Text(
@@ -348,7 +377,7 @@ class _MatteFuelCardGauge extends StatelessWidget {
                       style: AppTextStyles.mono(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w700,
-                        color: statusColor,
+                        color: pillFg,
                       ),
                     ),
                   ),
@@ -377,7 +406,7 @@ class _MatteFuelCardGauge extends StatelessWidget {
                     style: AppTextStyles.mono(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      color: statusColor,
+                      color: valueColor,
                     ),
                   ),
                 ],
@@ -389,7 +418,7 @@ class _MatteFuelCardGauge extends StatelessWidget {
                   value: card.remainingPercent,
                   minHeight: 3,
                   backgroundColor: c.subtleBorder,
-                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                  valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                 ),
               ),
               const SizedBox(height: 8),
@@ -446,52 +475,55 @@ class _GloveboxRow extends StatelessWidget {
     final c = context.appColors;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, color: iconColor, size: 20),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, color: iconColor, size: 20),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              badgeText,
-              style: AppTextStyles.mono(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: badgeColor,
+              const SizedBox(width: 8),
+              Text(
+                badgeText,
+                style: AppTextStyles.mono(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: badgeColor,
+                ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Icon(
-              PhosphorIconsRegular.caretRight,
-              color: c.textMuted,
-              size: 14,
-            ),
-          ],
+              const SizedBox(width: 6),
+              Icon(
+                PhosphorIconsRegular.caretRight,
+                color: c.textMuted,
+                size: 14,
+              ),
+            ],
+          ),
         ),
       ),
     );

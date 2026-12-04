@@ -34,7 +34,7 @@ class MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final resolvedValueColor = valueColor ?? c.mileageGreen;
+    final resolvedValueColor = valueColor ?? c.textPrimary;
     final resolvedIconColor = iconColor ?? c.textMuted;
 
     final inner = Container(
@@ -43,7 +43,7 @@ class MetricTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: onTap != null ? Colors.transparent : c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.subtleBorder, width: 1),
+        border: c.cardBoxBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

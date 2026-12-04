@@ -14,7 +14,6 @@ import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 import '../upload/upload_view.dart';
-import '../utilities/reports_view.dart';
 
 enum _LogFilter { all, fuel, service }
 
@@ -34,6 +33,7 @@ class LogsView extends StatefulWidget {
 
 class _LogsViewState extends State<LogsView> {
   late _LogFilter _filter;
+  bool _syncingExternalNotifier = false;
 
   _LogFilter _filterFromIndex(int idx) {
     switch (idx) {
@@ -87,6 +87,7 @@ class _LogsViewState extends State<LogsView> {
   }
 
   void _onExternalModeChange() {
+    if (_syncingExternalNotifier) return;
     final serviceOn = widget.serviceModeNotifier?.value ?? false;
     final next = serviceOn ? _LogFilter.service : _LogFilter.all;
     if (mounted && next != _filter) {
@@ -95,6 +96,7 @@ class _LogsViewState extends State<LogsView> {
   }
 
   void _onExternalFilterChange() {
+    if (_syncingExternalNotifier) return;
     final idx = widget.filterNotifier?.value ?? 0;
     final next = _filterFromIndex(idx);
     if (mounted && next != _filter) {
@@ -106,14 +108,19 @@ class _LogsViewState extends State<LogsView> {
     if (_filter == next) return;
     HapticFeedback.selectionClick();
     setState(() => _filter = next);
-    if (widget.filterNotifier != null) {
-      widget.filterNotifier!.value = next.index;
-    }
-    if (widget.serviceModeNotifier != null) {
-      final wantService = next == _LogFilter.service;
-      if (widget.serviceModeNotifier!.value != wantService) {
-        widget.serviceModeNotifier!.value = wantService;
+    _syncingExternalNotifier = true;
+    try {
+      if (widget.filterNotifier != null) {
+        widget.filterNotifier!.value = next.index;
       }
+      if (widget.serviceModeNotifier != null) {
+        final wantService = next == _LogFilter.service;
+        if (widget.serviceModeNotifier!.value != wantService) {
+          widget.serviceModeNotifier!.value = wantService;
+        }
+      }
+    } finally {
+      _syncingExternalNotifier = false;
     }
   }
 
@@ -568,7 +575,9 @@ class _LogsViewState extends State<LogsView> {
                       children: [
                         Icon(
                           PhosphorIconsRegular.gauge,
-                          color: c.mileageGreen,
+                          color: (!log.isPartial && log.calculatedMileage > 0)
+                              ? c.accentPrimary
+                              : c.textSecondary,
                           size: 19,
                         ),
                         const SizedBox(width: 10),
@@ -583,7 +592,7 @@ class _LogsViewState extends State<LogsView> {
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
                             color: (!log.isPartial && log.calculatedMileage > 0)
-                                ? c.mileageGreen
+                                ? c.textPrimary
                                 : c.textSecondary,
                           ),
                         ),
@@ -761,49 +770,7 @@ class _LogsViewState extends State<LogsView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const VehicleAppBarTitle(title: 'Logs'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ReportsView()),
-                );
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: c.subtleBorder, width: 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      PhosphorIconsRegular.filePdf,
-                      size: 16,
-                      color: c.accentPrimary,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'PDF',
-                      style: AppTextStyles.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+        title: const VehicleAppBarTitle(title: 'Marks'),
       ),
       body: RefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -820,7 +787,7 @@ class _LogsViewState extends State<LogsView> {
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
                   child: CockpitSegmentedBar<_LogFilter>(
                     value: _filter,
-                    height: 34,
+                    height: 38,
                     onChanged: _setFilter,
                     segments: [
                       CockpitSegment<_LogFilter>(
@@ -836,7 +803,7 @@ class _LogsViewState extends State<LogsView> {
                       CockpitSegment<_LogFilter>(
                         value: _LogFilter.service,
                         label: 'Service',
-                        activeColor: c.costAmber,
+                        activeColor: c.accentPrimary,
                       ),
                     ],
                   ),
@@ -901,6 +868,8 @@ class _LogsViewState extends State<LogsView> {
               icon: Icon(emptyIcon, size: 17, color: Colors.white),
               label: Text(btnLabel),
               style: ElevatedButton.styleFrom(
+                backgroundColor: c.accentPrimary,
+                foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
               ),
@@ -930,7 +899,7 @@ class _LogsViewState extends State<LogsView> {
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
       itemCount: months.length,
       itemBuilder: (context, mIdx) {
         final mk = months[mIdx];
@@ -1019,10 +988,9 @@ class _TimelineEvent {
 
   Color nodeColor(AppSemanticColors c) {
     if (isService) return c.costAmber;
-    final log = fuelLog!;
-    if (log.isPartial) return c.costAmber;
-    if (log.calculatedMileage > 0) return c.mileageGreen;
-    return c.accentPrimary;
+    return AppTheme.hexToColor(
+      CacheService.getFuelColorHex(fuelLog!.fuelType),
+    );
   }
 }
 
@@ -1047,7 +1015,7 @@ class _TimelineRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            width: 20,
+            width: 16,
             child: Column(
               children: [
                 SizedBox(
@@ -1081,7 +1049,7 @@ class _TimelineRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 5),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -1110,12 +1078,12 @@ class _FuelTimelineCard extends StatelessWidget {
     final String mileageText = log.isPartial
         ? 'Partial'
         : (hasMileage ? Formatters.mileage(log.calculatedMileage) : 'In Tank');
-    final Color mileageColor = hasMileage
-        ? c.mileageGreen
-        : (log.isPartial ? c.costAmber : c.textMuted);
-    final labelName = (log.stationName != null && log.stationName!.isNotEmpty)
-        ? log.stationName!
-        : log.fuelType;
+    final Color mileageColor = c.textSecondary;
+    final station = log.stationName?.trim() ?? '';
+    final hasStation = station.isNotEmpty;
+    final compactDate = Formatters.compactDate(log.date);
+    final fuelColor =
+        AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
     final leftStat = log.distanceTraveled > 0
         ? '+${Formatters.km(log.distanceTraveled.round())}'
         : 'ODO ${Formatters.odometer(log.fromOdometer)}';
@@ -1127,10 +1095,10 @@ class _FuelTimelineCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.subtleBorder, width: 1),
+            border: c.cardBoxBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1148,26 +1116,46 @@ class _FuelTimelineCard extends StatelessWidget {
                             color: c.textSecondary,
                           ),
                         ),
-                        Flexible(
-                          child: Text(
-                            labelName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
+                        if (hasStation) ...[
+                          Flexible(
+                            flex: 3,
+                            child: Text(
+                              station,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                        Text(
-                          ' • ${Formatters.compactDate(log.date)}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: c.textSecondary,
+                          Flexible(
+                            flex: 2,
+                            child: Text(
+                              ' • $compactDate',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: c.textSecondary,
+                              ),
+                            ),
                           ),
-                        ),
+                        ] else
+                          Flexible(
+                            child: Text(
+                              compactDate,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -1185,33 +1173,79 @@ class _FuelTimelineCard extends StatelessWidget {
               Divider(height: 14, color: c.subtleBorder),
               Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      leftStat,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: c.textSecondary,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 88),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        leftStat,
+                        style: AppTextStyles.mono(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: c.textSecondary,
+                        ),
                       ),
                     ),
                   ),
-                  Text(
-                    Formatters.liters(log.litersToFill),
-                    style: AppTextStyles.mono(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: c.textSecondary,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(
+                          width: 6.5,
+                          height: 6.5,
+                          decoration: BoxDecoration(
+                            color: fuelColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            log.fuelType,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 64),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              ' • ${Formatters.liters(log.litersToFill)}',
+                              style: AppTextStyles.mono(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 18),
-                  Text(
-                    Formatters.currency(log.fuelCost),
-                    style: AppTextStyles.mono(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 74),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        Formatters.currency(log.fuelCost),
+                        style: AppTextStyles.mono(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ],

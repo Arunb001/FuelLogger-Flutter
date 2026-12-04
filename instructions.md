@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Tadren - 3.4.2 (31)` (`feat/v3-dev` branch; `main` stays isolated at `v2.17.3+24`)
+- **Current DEV Version**: `Tadren - 3.4.3 (32)` (`feat/v3-dev` branch; `main` stays isolated at `v2.17.3+24`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -457,7 +457,14 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
     - [x] **Cockpit Dark & Swiss Light Design System + Offline Fonts**: Configured Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) & Swiss Light (`#F4F4F0` / `#FFFFFF` / `1px #DCDCD8`) with `#E63946` / `#D62839` Racing Red, bundled `SpaceGrotesk` & `JetBrainsMono` `.ttf` fonts cleanly offline, and migrated all icons across screens/widgets to `phosphoricons_flutter`.
     - [x] **Minimalist 1A Onboarding (`LoginView`)**: Track diagonal curve & subtle `TAD/REN` watermark backdrop canvas, Sample 19A mark + `"Every run leaves a mark."`, zero copy blurbs or version footer on welcome stage, cream Google & Email CTAs (Email Sign-In / Sign-Up / Forgot Password in bottom sheet), dark hairline `"Continue as Guest (Offline)"`, and crimson `"Create account"`.
     - [x] **Core Cockpit Overhaul (`MainShell`, `HomeView`, `UploadView`, `LogsView`, `CalculationsView`, `UtilitiesView`, `SettingsView`)**: Modal sheet `+ Log` workflow on `MainShell` hosting one-handed `UploadView` with thumb-zone custom keypad + `System`/`Cockpit` keyboard toggle and collapsible `Optional:` drawer; borderless hero mileage + sparkline & 2x2 instrument grid on `HomeView`; `All | Fuel | Service` vertical timeline rail + `[PDF]` AppBar trigger on `LogsView`; divided hairline spec grids on `CalculationsView`; Matte primary card wallet gauge + 5-row Glovebox Bay on `UtilitiesView`; `Cockpit | Swiss Light | System` visual picker on `SettingsView`.
-    - [x] **DEV SQL & Verification (`3.4.0+29`)**: Applied `supabase_migrations/008_v3_tadren_app_config_3_4.sql` on DEV Supabase (`qjwuajdcyrdlnjplvtsr`), added `test/milestone9_10_test.dart`, verified `dart analyze lib test` (`No issues found!`) and `flutter test` (`+54: All tests passed!`), and built DEV release APK.
+    ### Completed in Version 3.4.3 (Build 32 — DEV Branch `feat/v3-dev` Milestone 10.3):
+48. **Milestone 10.3 — Pure OLED Obsidian Borderless (`A2 Darker`), User Profiles, Keyboard HUD, Marks Fix & Card Symmetry (`3.4.3+32`)**:
+- [x] **DEV SQL `011_v3_user_profiles_avatars.sql`**: Created `public.user_profiles` with per-user `(select auth.uid())` RLS policies + minimal `authenticated` GRANTs, public `avatars` Storage bucket (`<=512KB`, user-folder RLS), and updated DEV `app_config` to `3.4.3` build `32`.
+- [x] **Obsidian Borderless Theme & Signal Red Lock**: Upgraded dark palette to `#000000` canvas, borderless `#0E0E12` surface cards (`cardBorder = Colors.transparent`, `#1B1B22` reserved for internal hairlines/inputs), `#17171D` elevated panels, `#050507` bottom bar, Signal Red `#E63946` across `colorScheme.secondary`, `ChoiceChip`, & CSV reports, while keeping Swiss Light crisp (`#DCDCD8` 1px borders).
+- [x] **Home, Marks & Account/Settings**: Swapped Home gear for circular `UserAvatarWidget`, removed selected pill caret/picker, set `26dp` graph gap, renamed `Logs` -> `Marks` (`68dp` minHeight bar), fixed `Service -> Fuel` filter snap-back bug, removed `PDF` AppBar icon, unified `_FuelTimelineCard` & `ServiceLogCard` (`c.cardBoxBorder`, fuel dot + fuelType always visible, grey mileage), added Profile Editor sheet (`Display Name` + compressed `<=256x256` JPEG avatar + `Reset to Default`), and consolidated `About Tadren` modal (`User Guide` & `Developer Support`).
+- [x] **Fill-Up / Service Keyboard HUD & UI Symmetry Pass**: Created `KeyboardInputHud` pinned directly above system keyboard in both Fuel & Service forms, removed modal `×` close button, widened `Fuel | Service` (`36dp`), balanced full-width Row 2 (`36dp`), unified heights via `IntrinsicHeight` & uniform `minHeight` across Home, Insights, Utilities (`60dp` rows), Reports, and Settings (`58dp` rows).
+- [x] **Verification (`3.4.3+32`)**: Added `test/milestone10_3_obsidian_test.dart`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`68/68` passing), Dark Obsidian & Swiss Light visual screenshot audits, and DEV release APK build.
+
 
 
 

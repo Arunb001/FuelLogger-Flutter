@@ -6,10 +6,12 @@ import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../config/env.dart';
+import '../../models/fuel_card.dart';
 import '../../models/fuel_log.dart';
 import '../../models/service_log.dart';
 import '../../models/telemetry_summary.dart';
 import '../../models/vehicle.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/cache_service.dart';
 import '../../services/notification_service.dart';
@@ -17,6 +19,7 @@ import '../../services/telemetry_engine.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/metric_tile.dart';
+import '../../widgets/user_avatar_widget.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 import '../notifications/notifications_view.dart';
 import '../settings/settings_view.dart';
@@ -67,7 +70,7 @@ class HomeView extends StatelessWidget {
       return (
         '${Formatters.km(remKm.round())} | $dayLabel',
         null,
-        s.isDueSoon ? c.costAmber : c.mileageGreen,
+        s.isDueSoon ? c.costAmber : c.textPrimary,
       );
     }
 
@@ -75,7 +78,7 @@ class HomeView extends StatelessWidget {
       return (
         Formatters.km(remKm.round()),
         null,
-        s.isDueSoon ? c.costAmber : c.mileageGreen,
+        s.isDueSoon ? c.costAmber : c.textPrimary,
       );
     }
 
@@ -83,7 +86,7 @@ class HomeView extends StatelessWidget {
       return (
         remDays == 0 ? 'Due today' : '${remDays}d',
         null,
-        s.isDueSoon ? c.costAmber : c.mileageGreen,
+        s.isDueSoon ? c.costAmber : c.textPrimary,
       );
     }
 
@@ -94,7 +97,7 @@ class HomeView extends StatelessWidget {
             ? Formatters.km(s.nextDueKm!)
             : Formatters.compactDate(s.nextDueDate!),
         null,
-        c.costAmber,
+        c.textPrimary,
       );
     }
 
@@ -151,7 +154,9 @@ class HomeView extends StatelessWidget {
 
     final String cardValue;
     final String cardSub;
-    final Color cardColor;
+    final Color cardValueColor;
+    final Color cardIconColor;
+    final Color cardProgressColor;
     double? cardProgress;
     if (primaryCard != null) {
       cardValue = primaryCard.cardLimit > 0 && primaryCard.remaining <= 0
@@ -162,7 +167,13 @@ class HomeView extends StatelessWidget {
             );
       cardSub =
           '${primaryCard.cardName} • of ${Formatters.currency(primaryCard.cardLimit)}';
-      cardColor = primaryCard.balanceStatus.color(c);
+      final isHealthy = primaryCard.balanceStatus == FuelCardStatus.healthy;
+      cardValueColor =
+          isHealthy ? c.textPrimary : primaryCard.balanceStatus.color(c);
+      cardIconColor =
+          isHealthy ? c.textMuted : primaryCard.balanceStatus.color(c);
+      cardProgressColor =
+          isHealthy ? c.accentPrimary : primaryCard.balanceStatus.color(c);
       cardProgress = primaryCard.cardLimit > 0
           ? primaryCard.remainingPercent
           : null;
@@ -171,8 +182,17 @@ class HomeView extends StatelessWidget {
       cardSub = garage.fuelCards.isEmpty
           ? 'Add card in Utilities'
           : 'Set primary in Utilities';
-      cardColor = c.textMuted;
+      cardValueColor = c.textMuted;
+      cardIconColor = c.textMuted;
+      cardProgressColor = c.textMuted;
       cardProgress = null;
+    }
+
+    AuthProvider? auth;
+    try {
+      auth = context.watch<AuthProvider>();
+    } on ProviderNotFoundException {
+      auth = null;
     }
 
     final (svcValue, svcSub, svcColor) = _serviceDueMeta(
@@ -304,19 +324,24 @@ class HomeView extends StatelessWidget {
               );
             },
           ),
-          IconButton(
-            tooltip: 'Settings',
-            icon: Icon(
-              PhosphorIconsRegular.gear,
-              color: c.textSecondary,
-              size: 21,
+          Padding(
+            padding: const EdgeInsets.only(right: 16, left: 4),
+            child: Center(
+              child: UserAvatarWidget(
+                key: const Key('home_profile_avatar_btn'),
+                displayName: auth?.displayName ?? 'Guest Rider',
+                avatarUrl: auth?.avatarUrl,
+                isGuest: auth?.isGuest ?? true,
+                size: 32,
+                tooltip: 'Account & Settings',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SettingsView()),
+                  );
+                },
+              ),
             ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsView()),
-              );
-            },
           ),
         ],
       ),
@@ -361,7 +386,7 @@ class HomeView extends StatelessWidget {
                     onLogTap: () => _openLogModal(context),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 26),
 
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -393,11 +418,11 @@ class HomeView extends StatelessWidget {
                                   label: 'Fuel Card Limit',
                                   value: cardValue,
                                   subtitle: cardSub.toUpperCase(),
-                                  valueColor: cardColor,
-                                  iconColor: cardColor,
+                                  valueColor: cardValueColor,
+                                  iconColor: cardIconColor,
                                   icon: PhosphorIconsRegular.creditCard,
                                   progress: cardProgress,
-                                  progressColor: cardColor,
+                                  progressColor: cardProgressColor,
                                   onTap: () {
                                     Navigator.push(
                                       context,
@@ -428,7 +453,15 @@ class HomeView extends StatelessWidget {
                                               : 'No due target set'))
                                       .toUpperCase(),
                                   valueColor: svcColor,
-                                  statusDotColor: svcColor,
+                                  statusDotColor: (serviceSummary.isOverdue ||
+                                          serviceSummary.isDueSoon)
+                                      ? svcColor
+                                      : null,
+                                  icon: (serviceSummary.isOverdue ||
+                                          serviceSummary.isDueSoon)
+                                      ? null
+                                      : PhosphorIconsRegular.wrench,
+                                  iconColor: c.textMuted,
                                   onTap: onOpenServiceLogs ??
                                       () => onSwitchTab?.call(2),
                                 ),
@@ -534,7 +567,7 @@ class _VehiclePillStrip extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: c.surfaceCard,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: c.subtleBorder, width: 1),
+                  border: c.cardBoxBorder,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -569,17 +602,9 @@ class _VehiclePillStrip extends StatelessWidget {
           return InkWell(
             borderRadius: BorderRadius.circular(18),
             onTap: () async {
+              if (isSelected) return;
               HapticFeedback.selectionClick();
-              if (isSelected && active != null) {
-                await VehicleAppBarTitle.showVehiclePickerSheet(
-                  context,
-                  garage: garage,
-                  vehicles: garage.vehicles,
-                  active: active,
-                );
-              } else {
-                await garage.switchVehicle(v);
-              }
+              await garage.switchVehicle(v);
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
@@ -588,10 +613,9 @@ class _VehiclePillStrip extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isSelected ? c.surfaceElevated : c.surfaceCard,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isSelected ? vColor : c.subtleBorder,
-                  width: isSelected ? 1.2 : 1,
-                ),
+                border: isSelected
+                    ? Border.all(color: vColor, width: 1.2)
+                    : c.cardBoxBorder,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -621,14 +645,6 @@ class _VehiclePillStrip extends StatelessWidget {
                       color: isSelected ? c.textPrimary : c.textSecondary,
                     ),
                   ),
-                  if (isSelected) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      PhosphorIconsRegular.caretDown,
-                      size: 12,
-                      color: c.textSecondary,
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -792,7 +808,7 @@ class _HeroTelemetrySection extends StatelessWidget {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: valid.isNotEmpty
-                                  ? c.mileageGreen
+                                  ? c.textPrimary
                                   : c.textMuted,
                             ),
                           ),
@@ -846,8 +862,8 @@ class _HeroTelemetrySection extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: c.subtleBorder, width: 1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: c.cardBoxBorder,
                 ),
                 child: Row(
                   children: [
@@ -1053,7 +1069,7 @@ class _RecentFuelLogCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceCard,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.subtleBorder, width: 1),
+          border: c.cardBoxBorder,
         ),
         child: Row(
           children: [
@@ -1134,7 +1150,7 @@ class _RecentFuelLogCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.subtleBorder, width: 1),
+            border: c.cardBoxBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1245,13 +1261,13 @@ class _LatestServiceCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceCard,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.subtleBorder, width: 1),
+          border: c.cardBoxBorder,
         ),
         child: Row(
           children: [
             Icon(
               PhosphorIconsRegular.wrench,
-              color: c.costAmber,
+              color: c.textSecondary,
               size: 20,
             ),
             const SizedBox(width: 12),
@@ -1322,7 +1338,7 @@ class _LatestServiceCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: c.subtleBorder, width: 1),
+            border: c.cardBoxBorder,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

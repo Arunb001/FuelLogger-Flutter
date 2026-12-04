@@ -9,11 +9,14 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/fuel_type_manager_dialog.dart';
+import '../../widgets/keyboard_input_hud.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 
 enum _FuelNumericField { cost, liters, odometer }
+
+enum _UploadInputField { cost, liters, odometer, sno, station, density, remark }
 
 class UploadView extends StatefulWidget {
   final bool initialIsService;
@@ -31,6 +34,9 @@ class UploadView extends StatefulWidget {
 
 class _UploadViewState extends State<UploadView> {
   final _formKey = GlobalKey<FormState>();
+  final _scrollController = ScrollController();
+  final _optionalKey = GlobalKey();
+  final _serviceHudNotifier = ValueNotifier<KeyboardHudData?>(null);
 
   final _snoController = TextEditingController();
   final _dateController = TextEditingController();
@@ -44,6 +50,10 @@ class _UploadViewState extends State<UploadView> {
   final _costFocus = FocusNode();
   final _litersFocus = FocusNode();
   final _odoFocus = FocusNode();
+  final _snoFocus = FocusNode();
+  final _stationFocus = FocusNode();
+  final _densityFocus = FocusNode();
+  final _remarkFocus = FocusNode();
 
   late bool _isServiceMode;
   String _selectedFuelType = 'Standard petrol';
@@ -53,6 +63,7 @@ class _UploadViewState extends State<UploadView> {
   bool _showOptional = false;
   bool _useCustomKeypad = true;
   _FuelNumericField _activeField = _FuelNumericField.cost;
+  _UploadInputField? _focusedInputField;
 
   @override
   void initState() {
@@ -67,10 +78,51 @@ class _UploadViewState extends State<UploadView> {
     if (garage.fuelTypes.isNotEmpty) {
       _selectedFuelType = garage.fuelTypes.first;
     }
+
+    _attachFocus(_costFocus, _UploadInputField.cost);
+    _attachFocus(_litersFocus, _UploadInputField.liters);
+    _attachFocus(_odoFocus, _UploadInputField.odometer);
+    _attachFocus(_snoFocus, _UploadInputField.sno);
+    _attachFocus(_stationFocus, _UploadInputField.station);
+    _attachFocus(_densityFocus, _UploadInputField.density);
+    _attachFocus(_remarkFocus, _UploadInputField.remark);
+  }
+
+  void _attachFocus(FocusNode node, _UploadInputField field) {
+    node.addListener(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (node.hasFocus) {
+          setState(() {
+            _focusedInputField = field;
+            if (field == _UploadInputField.cost) {
+              _activeField = _FuelNumericField.cost;
+            } else if (field == _UploadInputField.liters) {
+              _activeField = _FuelNumericField.liters;
+            } else if (field == _UploadInputField.odometer) {
+              _activeField = _FuelNumericField.odometer;
+            }
+          });
+          final ctx = node.context;
+          if (ctx != null) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: 0.35,
+            );
+          }
+        } else if (_focusedInputField == field) {
+          setState(() => _focusedInputField = null);
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
+    _serviceHudNotifier.dispose();
     _snoController.dispose();
     _dateController.dispose();
     _costController.dispose();
@@ -82,7 +134,130 @@ class _UploadViewState extends State<UploadView> {
     _costFocus.dispose();
     _litersFocus.dispose();
     _odoFocus.dispose();
+    _snoFocus.dispose();
+    _stationFocus.dispose();
+    _densityFocus.dispose();
+    _remarkFocus.dispose();
     super.dispose();
+  }
+
+  List<_UploadInputField> get _hudFields => _showOptional
+      ? const [
+          _UploadInputField.cost,
+          _UploadInputField.liters,
+          _UploadInputField.odometer,
+          _UploadInputField.sno,
+          _UploadInputField.station,
+          _UploadInputField.density,
+          _UploadInputField.remark,
+        ]
+      : const [
+          _UploadInputField.cost,
+          _UploadInputField.liters,
+          _UploadInputField.odometer,
+        ];
+
+  String _hudLabel(_UploadInputField f) {
+    switch (f) {
+      case _UploadInputField.cost:
+        return 'Cost (₹)';
+      case _UploadInputField.liters:
+        return 'Litres (L)';
+      case _UploadInputField.odometer:
+        return 'Odometer (km)';
+      case _UploadInputField.sno:
+        return 'Entry #';
+      case _UploadInputField.station:
+        return 'Fuel Station';
+      case _UploadInputField.density:
+        return 'Density (kg/m³)';
+      case _UploadInputField.remark:
+        return 'Remark';
+    }
+  }
+
+  TextEditingController _hudController(_UploadInputField f) {
+    switch (f) {
+      case _UploadInputField.cost:
+        return _costController;
+      case _UploadInputField.liters:
+        return _litersController;
+      case _UploadInputField.odometer:
+        return _odoController;
+      case _UploadInputField.sno:
+        return _snoController;
+      case _UploadInputField.station:
+        return _stationController;
+      case _UploadInputField.density:
+        return _densityController;
+      case _UploadInputField.remark:
+        return _remarkController;
+    }
+  }
+
+  FocusNode _hudFocusNode(_UploadInputField f) {
+    switch (f) {
+      case _UploadInputField.cost:
+        return _costFocus;
+      case _UploadInputField.liters:
+        return _litersFocus;
+      case _UploadInputField.odometer:
+        return _odoFocus;
+      case _UploadInputField.sno:
+        return _snoFocus;
+      case _UploadInputField.station:
+        return _stationFocus;
+      case _UploadInputField.density:
+        return _densityFocus;
+      case _UploadInputField.remark:
+        return _remarkFocus;
+    }
+  }
+
+  void _focusHudField(_UploadInputField f) {
+    HapticFeedback.selectionClick();
+    final needsSystemInput = f == _UploadInputField.cost ||
+        f == _UploadInputField.liters ||
+        f == _UploadInputField.odometer;
+    setState(() {
+      if (needsSystemInput && _useCustomKeypad) {
+        _useCustomKeypad = false;
+      }
+      _focusedInputField = f;
+      if (f == _UploadInputField.cost) {
+        _activeField = _FuelNumericField.cost;
+      } else if (f == _UploadInputField.liters) {
+        _activeField = _FuelNumericField.liters;
+      } else if (f == _UploadInputField.odometer) {
+        _activeField = _FuelNumericField.odometer;
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _hudFocusNode(f).requestFocus();
+    });
+  }
+
+  KeyboardHudData _buildFuelHudData() {
+    final active = _focusedInputField ??
+        (_activeField == _FuelNumericField.cost
+            ? _UploadInputField.cost
+            : _activeField == _FuelNumericField.liters
+                ? _UploadInputField.liters
+                : _UploadInputField.odometer);
+    final order = _hudFields;
+    final idx = order.indexOf(active);
+    return KeyboardHudData(
+      label: _hudLabel(active),
+      value: _hudController(active).text,
+      onPrev: idx > 0 ? () => _focusHudField(order[idx - 1]) : null,
+      onNext: (idx >= 0 && idx < order.length - 1)
+          ? () => _focusHudField(order[idx + 1])
+          : null,
+      onDone: () {
+        FocusScope.of(context).unfocus();
+        setState(() => _focusedInputField = null);
+      },
+    );
   }
 
   TextEditingController get _activeController {
@@ -109,9 +284,16 @@ class _UploadViewState extends State<UploadView> {
 
   void _selectField(_FuelNumericField field) {
     HapticFeedback.selectionClick();
-    setState(() => _activeField = field);
+    setState(() {
+      _activeField = field;
+      if (_useCustomKeypad) {
+        _focusedInputField = null;
+      }
+    });
     if (!_useCustomKeypad) {
       _activeFocusNode.requestFocus();
+    } else {
+      FocusScope.of(context).unfocus();
     }
   }
 
@@ -306,7 +488,7 @@ class _UploadViewState extends State<UploadView> {
 
     final headerWidget = widget.isModalSheet
         ? Container(
-            padding: const EdgeInsets.fromLTRB(12, 6, 8, 7),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
             decoration: BoxDecoration(
               color: c.canvasBg,
               border: Border(
@@ -342,12 +524,12 @@ class _UploadViewState extends State<UploadView> {
                                   onSwitched: (_) => _syncForActiveVehicle(),
                                 ),
                         child: Container(
-                          height: 32,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 11),
                           decoration: BoxDecoration(
                             color: c.surfaceCard,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: c.subtleBorder, width: 1),
+                            border: c.cardBoxBorder,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -363,7 +545,7 @@ class _UploadViewState extends State<UploadView> {
                               const SizedBox(width: 5),
                               Icon(
                                 activeVehicleIcon,
-                                size: 13,
+                                size: 13.5,
                                 color: c.textSecondary,
                               ),
                               const SizedBox(width: 5),
@@ -392,27 +574,12 @@ class _UploadViewState extends State<UploadView> {
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 126,
+                      width: 164,
                       child: ModeToggleBar(
-                        height: 32,
+                        height: 36,
                         isService: _isServiceMode,
                         onChanged: (val) =>
                             setState(() => _isServiceMode = val),
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    SizedBox(
-                      width: 32,
-                      height: 32,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Close',
-                        icon: Icon(
-                          PhosphorIconsRegular.x,
-                          color: c.textSecondary,
-                          size: 18,
-                        ),
-                        onPressed: () => Navigator.pop(context),
                       ),
                     ),
                   ],
@@ -423,6 +590,7 @@ class _UploadViewState extends State<UploadView> {
         : null;
 
     final bodyContent = SingleChildScrollView(
+      controller: _scrollController,
       padding: EdgeInsets.fromLTRB(12, compactViewport ? 8 : 10, 12, 10),
       child: Align(
         alignment: Alignment.topCenter,
@@ -433,7 +601,7 @@ class _UploadViewState extends State<UploadView> {
             children: [
               if (!widget.isModalSheet) ...[
                 ModeToggleBar(
-                  height: 34,
+                  height: 36,
                   isService: _isServiceMode,
                   onChanged: (val) => setState(() => _isServiceMode = val),
                 ),
@@ -445,9 +613,10 @@ class _UploadViewState extends State<UploadView> {
                   decoration: BoxDecoration(
                     color: c.surfaceCard,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: c.subtleBorder, width: 1),
+                    border: c.cardBoxBorder,
                   ),
                   child: ServiceFormBody(
+                    hudNotifier: _serviceHudNotifier,
                     onSaved: () {
                       if (mounted && widget.isModalSheet) {
                         Navigator.pop(context);
@@ -500,96 +669,96 @@ class _UploadViewState extends State<UploadView> {
                           ),
                         ),
 
-                      // Row 2: [Full Tank | Partial] + optional inline [💳 Card ▾] + [📅 Date]
+                      // Row 2: Balanced full-width [Full Tank | Partial] + [Fuel Card ▾] + [Date]
                       SizedBox(
-                        height: 32,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
+                        height: 36,
+                        child: Row(
                           children: [
                             _FillFlagChips(
                               isFull: isFull,
                               onChanged: _setFillMode,
                             ),
                             if (garage.fuelCards.isNotEmpty) ...[
-                              const SizedBox(width: 6),
-                              PopupMenuButton<String?>(
-                                initialValue: garage.fuelCards.any(
-                                        (fc) => fc.id == _selectedFuelCardId)
-                                    ? _selectedFuelCardId
-                                    : null,
-                                color: c.surfaceCard,
-                                onSelected: (val) =>
-                                    setState(() => _selectedFuelCardId = val),
-                                itemBuilder: (_) => [
-                                  const PopupMenuItem<String?>(
-                                    value: null,
-                                    child: Text('None'),
-                                  ),
-                                  ...garage.fuelCards.map(
-                                    (fc) => PopupMenuItem<String?>(
-                                      value: fc.id,
-                                      child: Text(
-                                        '${fc.cardName} (${Formatters.currency(fc.remaining)})',
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: PopupMenuButton<String?>(
+                                  initialValue: garage.fuelCards.any(
+                                          (fc) => fc.id == _selectedFuelCardId)
+                                      ? _selectedFuelCardId
+                                      : null,
+                                  color: c.surfaceCard,
+                                  onSelected: (val) =>
+                                      setState(() => _selectedFuelCardId = val),
+                                  itemBuilder: (_) => [
+                                    const PopupMenuItem<String?>(
+                                      value: null,
+                                      child: Text('None'),
                                     ),
-                                  ),
-                                ],
-                                child: Container(
-                                  height: 32,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: selectedCard != null
-                                        ? c.surfaceElevated
-                                        : c.surfaceCard,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: selectedCard != null
-                                          ? cardChipColor.withOpacity(0.65)
-                                          : c.subtleBorder,
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        PhosphorIconsRegular.creditCard,
-                                        size: 13.5,
-                                        color: cardChipColor,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 112,
-                                        ),
+                                    ...garage.fuelCards.map(
+                                      (fc) => PopupMenuItem<String?>(
+                                        value: fc.id,
                                         child: Text(
-                                          selectedCard?.cardName ?? 'Fuel Card',
-                                          maxLines: 1,
+                                          '${fc.cardName} (${Formatters.currency(fc.remaining)})',
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: selectedCard != null
-                                                ? cardChipColor
-                                                : c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  child: Container(
+                                    height: 36,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selectedCard != null
+                                          ? c.surfaceElevated
+                                          : c.surfaceCard,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: selectedCard != null
+                                          ? Border.all(
+                                              color: cardChipColor
+                                                  .withOpacity(0.65),
+                                              width: 1,
+                                            )
+                                          : c.cardBoxBorder,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          PhosphorIconsRegular.creditCard,
+                                          size: 12.5,
+                                          color: cardChipColor,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            selectedCard?.cardName ??
+                                                'Fuel Card',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: selectedCard != null
+                                                  ? cardChipColor
+                                                  : c.textPrimary,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Icon(
-                                        PhosphorIconsRegular.caretDown,
-                                        size: 11,
-                                        color: c.textMuted,
-                                      ),
-                                    ],
+                                        const SizedBox(width: 2),
+                                        Icon(
+                                          PhosphorIconsRegular.caretDown,
+                                          size: 10,
+                                          color: c.textMuted,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ],
-                            const SizedBox(width: 6),
+                            ] else
+                              const Spacer(),
+                            const SizedBox(width: 5),
                             _CompactChipButton(
                               icon: PhosphorIconsRegular.calendar,
                               label:
@@ -607,7 +776,7 @@ class _UploadViewState extends State<UploadView> {
                         children: [
                           Expanded(
                             child: SizedBox(
-                              height: 30,
+                              height: 32,
                               child: ListView.separated(
                                 scrollDirection: Axis.horizontal,
                                 itemCount: garage.fuelTypes.length,
@@ -634,12 +803,12 @@ class _UploadViewState extends State<UploadView> {
                                             ? c.surfaceElevated
                                             : c.surfaceCard,
                                         borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: selected
-                                              ? dotColor
-                                              : c.subtleBorder,
-                                          width: 1,
-                                        ),
+                                        border: selected
+                                            ? Border.all(
+                                                color: dotColor,
+                                                width: 1,
+                                              )
+                                            : c.cardBoxBorder,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -680,12 +849,12 @@ class _UploadViewState extends State<UploadView> {
                               borderRadius: BorderRadius.circular(8),
                               onTap: _showManageFuelTypesDialog,
                               child: Container(
-                                height: 30,
-                                width: 30,
+                                height: 32,
+                                width: 32,
                                 decoration: BoxDecoration(
                                   color: c.surfaceCard,
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: c.subtleBorder),
+                                  border: c.cardBoxBorder,
                                 ),
                                 child: Icon(
                                   PhosphorIconsRegular.gear,
@@ -700,51 +869,55 @@ class _UploadViewState extends State<UploadView> {
 
                       SizedBox(height: compactViewport ? 8 : 10),
 
-                      // Primary 3 Digital Telemetry Inputs
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _DigitalInputTile(
-                              label: 'COST (₹) *',
-                              unit: '₹',
-                              hint: '0',
-                              controller: _costController,
-                              focusNode: _costFocus,
-                              active: _activeField == _FuelNumericField.cost,
-                              readOnly: _useCustomKeypad,
-                              compact: compactViewport,
-                              onTap: () => _selectField(_FuelNumericField.cost),
-                              onChanged: (_) => setState(() {}),
-                              validator: (v) => (v == null ||
-                                      double.tryParse(v) == null ||
-                                      double.parse(v) <= 0)
-                                  ? 'Required *'
-                                  : null,
+                      // Primary 3 Digital Telemetry Inputs (equal height Cost + Litres)
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _DigitalInputTile(
+                                label: 'COST (₹) *',
+                                unit: '₹',
+                                hint: '0',
+                                controller: _costController,
+                                focusNode: _costFocus,
+                                active: _activeField == _FuelNumericField.cost,
+                                readOnly: _useCustomKeypad,
+                                compact: compactViewport,
+                                onTap: () =>
+                                    _selectField(_FuelNumericField.cost),
+                                onChanged: (_) => setState(() {}),
+                                validator: (v) => (v == null ||
+                                        double.tryParse(v) == null ||
+                                        double.parse(v) <= 0)
+                                    ? 'Required *'
+                                    : null,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _DigitalInputTile(
-                              label: 'LITRES (L) *',
-                              unit: 'L',
-                              hint: '0.00',
-                              controller: _litersController,
-                              focusNode: _litersFocus,
-                              active: _activeField == _FuelNumericField.liters,
-                              readOnly: _useCustomKeypad,
-                              compact: compactViewport,
-                              onTap: () =>
-                                  _selectField(_FuelNumericField.liters),
-                              onChanged: (_) => setState(() {}),
-                              validator: (v) => (v == null ||
-                                      double.tryParse(v) == null ||
-                                      double.parse(v) <= 0)
-                                  ? 'Required *'
-                                  : null,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _DigitalInputTile(
+                                label: 'LITRES (L) *',
+                                unit: 'L',
+                                hint: '0.00',
+                                controller: _litersController,
+                                focusNode: _litersFocus,
+                                active:
+                                    _activeField == _FuelNumericField.liters,
+                                readOnly: _useCustomKeypad,
+                                compact: compactViewport,
+                                onTap: () =>
+                                    _selectField(_FuelNumericField.liters),
+                                onChanged: (_) => setState(() {}),
+                                validator: (v) => (v == null ||
+                                        double.tryParse(v) == null ||
+                                        double.parse(v) <= 0)
+                                    ? 'Required *'
+                                    : null,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
 
                       SizedBox(height: compactViewport ? 7 : 8),
@@ -800,14 +973,15 @@ class _UploadViewState extends State<UploadView> {
 
                       // Live Telemetry Bar
                       Container(
+                        constraints: const BoxConstraints(minHeight: 46),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 11,
-                          vertical: 7,
+                          vertical: 10,
                         ),
                         decoration: BoxDecoration(
                           color: c.surfaceCard,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: c.subtleBorder, width: 1),
+                          border: c.cardBoxBorder,
                         ),
                         child: Row(
                           children: [
@@ -853,7 +1027,7 @@ class _UploadViewState extends State<UploadView> {
                                       ? expectedMileage.toStringAsFixed(2)
                                       : '--',
                                   valueColor: expectedMileage > 0
-                                      ? c.mileageGreen
+                                      ? c.textPrimary
                                       : c.textMuted,
                                 ),
                               ),
@@ -866,45 +1040,66 @@ class _UploadViewState extends State<UploadView> {
 
                       // Collapsible Optional Accordion (Entry # inside Optional)
                       Container(
+                        key: _optionalKey,
                         decoration: BoxDecoration(
                           color: c.surfaceCard,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: c.subtleBorder, width: 1),
+                          border: c.cardBoxBorder,
                         ),
                         child: Column(
                           children: [
                             InkWell(
                               borderRadius: BorderRadius.circular(10),
-                              onTap: () =>
-                                  setState(() => _showOptional = !_showOptional),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 11,
-                                  vertical: 8,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'Optional: Station, Density, Remark (#${_snoController.text.isEmpty ? garage.summary.nextSno : _snoController.text})',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: c.textSecondary,
+                              onTap: () {
+                                final nextOpen = !_showOptional;
+                                setState(() => _showOptional = nextOpen);
+                                if (nextOpen) {
+                                  WidgetsBinding.instance
+                                      .addPostFrameCallback((_) {
+                                    final ctx = _optionalKey.currentContext;
+                                    if (mounted && ctx != null) {
+                                      Scrollable.ensureVisible(
+                                        ctx,
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        curve: Curves.easeOut,
+                                        alignment: 0.2,
+                                      );
+                                    }
+                                  });
+                                }
+                              },
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 46),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'Optional: Station, Density, Remark (#${_snoController.text.isEmpty ? garage.summary.nextSno : _snoController.text})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: c.textSecondary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Icon(
-                                      _showOptional
-                                          ? PhosphorIconsRegular.caretDown
-                                          : PhosphorIconsRegular.caretRight,
-                                      size: 13.5,
-                                      color: c.textMuted,
-                                    ),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        _showOptional
+                                            ? PhosphorIconsRegular.caretDown
+                                            : PhosphorIconsRegular.caretRight,
+                                        size: 13.5,
+                                        color: c.textMuted,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -922,6 +1117,10 @@ class _UploadViewState extends State<UploadView> {
                                           width: 84,
                                           child: TextFormField(
                                             controller: _snoController,
+                                            focusNode: _snoFocus,
+                                            scrollPadding:
+                                                const EdgeInsets.only(
+                                                    bottom: 120),
                                             keyboardType: TextInputType.number,
                                             inputFormatters: [
                                               FilteringTextInputFormatter
@@ -942,6 +1141,11 @@ class _UploadViewState extends State<UploadView> {
                                         Expanded(
                                           child: TextFormField(
                                             controller: _stationController,
+                                            focusNode: _stationFocus,
+                                            scrollPadding:
+                                                const EdgeInsets.only(
+                                                    bottom: 120),
+                                            onChanged: (_) => setState(() {}),
                                             textCapitalization:
                                                 TextCapitalization.words,
                                             decoration: const InputDecoration(
@@ -998,6 +1202,11 @@ class _UploadViewState extends State<UploadView> {
                                         Expanded(
                                           child: TextFormField(
                                             controller: _densityController,
+                                            focusNode: _densityFocus,
+                                            scrollPadding:
+                                                const EdgeInsets.only(
+                                                    bottom: 120),
+                                            onChanged: (_) => setState(() {}),
                                             keyboardType: const TextInputType
                                                 .numberWithOptions(
                                               decimal: true,
@@ -1019,6 +1228,11 @@ class _UploadViewState extends State<UploadView> {
                                           flex: 2,
                                           child: TextFormField(
                                             controller: _remarkController,
+                                            focusNode: _remarkFocus,
+                                            scrollPadding:
+                                                const EdgeInsets.only(
+                                                    bottom: 120),
+                                            onChanged: (_) => setState(() {}),
                                             textCapitalization:
                                                 TextCapitalization.sentences,
                                             maxLength: 160,
@@ -1048,125 +1262,180 @@ class _UploadViewState extends State<UploadView> {
       ),
     );
 
-    final bottomPinnedFooter = _isServiceMode
-        ? null
-        : Container(
-            decoration: BoxDecoration(
-              color: c.canvasBg,
-              border: Border(
-                top: BorderSide(color: c.subtleBorder, width: 1),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Align(
-                heightFactor: 1.0,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 720),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      12,
-                      compactViewport ? 7 : 9,
-                      12,
-                      compactViewport ? 8 : 10,
+    final showFuelHud = !_isServiceMode &&
+        (bottomInset > 0 ||
+            _snoFocus.hasFocus ||
+            _stationFocus.hasFocus ||
+            _densityFocus.hasFocus ||
+            _remarkFocus.hasFocus ||
+            (!_useCustomKeypad &&
+                (_costFocus.hasFocus ||
+                    _litersFocus.hasFocus ||
+                    _odoFocus.hasFocus)));
+    final fuelHudData = showFuelHud ? _buildFuelHudData() : null;
+
+    final Widget bottomPinnedFooter = _isServiceMode
+        ? ValueListenableBuilder<KeyboardHudData?>(
+            valueListenable: _serviceHudNotifier,
+            builder: (context, hudData, _) {
+              final hasBottomPad = widget.isModalSheet && bottomInset > 0;
+              final showServiceHud = hudData != null && bottomInset > 0;
+              if (!showServiceHud && !hasBottomPad) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (showServiceHud)
+                    KeyboardInputHud(
+                      label: hudData.label,
+                      value: hudData.value,
+                      placeholder: hudData.placeholder,
+                      onPrev: hudData.onPrev,
+                      onNext: hudData.onNext,
+                      onDone: hudData.onDone,
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_useCustomKeypad && bottomInset == 0) ...[
-                          _CockpitNumericKeypad(
-                            onKey: _onKeypadTap,
-                            keyHeight: keyHeight,
-                          ),
-                          SizedBox(height: compactViewport ? 7 : 9),
-                        ],
-                        Row(
+                  if (hasBottomPad) SizedBox(height: bottomInset),
+                ],
+              );
+            },
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: c.canvasBg,
+                  border: Border(
+                    top: BorderSide(color: c.subtleBorder, width: 1),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Align(
+                    heightFactor: 1.0,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          12,
+                          compactViewport ? 7 : 9,
+                          12,
+                          compactViewport ? 8 : 10,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Tooltip(
-                              message: _useCustomKeypad
-                                  ? 'Use System Keyboard'
-                                  : 'Use Cockpit Keypad',
-                              child: Material(
-                                key: const Key('toggle_keyboard_btn'),
-                                color: _useCustomKeypad
-                                    ? c.surfaceCard
-                                    : c.surfaceElevated,
-                                borderRadius: BorderRadius.circular(12),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: _toggleKeyboardMode,
-                                  child: Container(
-                                    width: 44,
-                                    height: 44,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
+                            if (_useCustomKeypad && bottomInset == 0) ...[
+                              _CockpitNumericKeypad(
+                                onKey: _onKeypadTap,
+                                keyHeight: keyHeight,
+                              ),
+                              SizedBox(height: compactViewport ? 7 : 9),
+                            ],
+                            Row(
+                              children: [
+                                Tooltip(
+                                  message: _useCustomKeypad
+                                      ? 'Use System Keyboard'
+                                      : 'Use Cockpit Keypad',
+                                  child: Material(
+                                    key: const Key('toggle_keyboard_btn'),
+                                    color: _useCustomKeypad
+                                        ? c.surfaceCard
+                                        : c.surfaceElevated,
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: InkWell(
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: _useCustomKeypad
-                                            ? c.subtleBorder
-                                            : c.accentPrimary,
-                                        width: 1,
+                                      onTap: _toggleKeyboardMode,
+                                      child: Container(
+                                        width: 44,
+                                        height: 44,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border: _useCustomKeypad
+                                              ? c.cardBoxBorder
+                                              : Border.all(
+                                                  color: c.accentPrimary,
+                                                  width: 1,
+                                                ),
+                                        ),
+                                        child: Icon(
+                                          PhosphorIconsRegular.keyboard,
+                                          size: 19,
+                                          color: _useCustomKeypad
+                                              ? c.textSecondary
+                                              : c.accentPrimary,
+                                        ),
                                       ),
                                     ),
-                                    child: Icon(
-                                      PhosphorIconsRegular.keyboard,
-                                      size: 19,
-                                      color: _useCustomKeypad
-                                          ? c.textSecondary
-                                          : c.accentPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 44,
+                                    child: ElevatedButton.icon(
+                                      onPressed:
+                                          _isUploading ? null : _submitForm,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: c.accentPrimary,
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        shape: const StadiumBorder(),
+                                      ),
+                                      icon: _isUploading
+                                          ? const SizedBox.shrink()
+                                          : const Icon(
+                                              PhosphorIconsBold.check,
+                                              size: 17,
+                                              color: Colors.white,
+                                            ),
+                                      label: _isUploading
+                                          ? const SizedBox(
+                                              height: 18,
+                                              width: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Text(
+                                              'Mark Fill-Up',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: SizedBox(
-                                height: 44,
-                                child: ElevatedButton.icon(
-                                  onPressed: _isUploading ? null : _submitForm,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: c.accentPrimary,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  icon: _isUploading
-                                      ? const SizedBox.shrink()
-                                      : const Icon(
-                                          PhosphorIconsBold.check,
-                                          size: 17,
-                                          color: Colors.white,
-                                        ),
-                                  label: _isUploading
-                                      ? const SizedBox(
-                                          height: 18,
-                                          width: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.2,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Mark Fill-Up',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                ),
-                              ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+              if (fuelHudData != null)
+                KeyboardInputHud(
+                  label: fuelHudData.label,
+                  value: fuelHudData.value,
+                  onPrev: fuelHudData.onPrev,
+                  onNext: fuelHudData.onNext,
+                  onDone: fuelHudData.onDone,
+                ),
+              if (widget.isModalSheet && bottomInset > 0)
+                SizedBox(height: bottomInset),
+            ],
           );
 
     if (widget.isModalSheet) {
@@ -1176,7 +1445,7 @@ class _UploadViewState extends State<UploadView> {
           children: [
             if (headerWidget != null) headerWidget,
             Expanded(child: bodyContent),
-            if (bottomPinnedFooter != null) bottomPinnedFooter,
+            bottomPinnedFooter,
           ],
         ),
       );
@@ -1192,7 +1461,7 @@ class _UploadViewState extends State<UploadView> {
       body: Column(
         children: [
           Expanded(child: bodyContent),
-          if (bottomPinnedFooter != null) bottomPinnedFooter,
+          bottomPinnedFooter,
         ],
       ),
     );
@@ -1209,12 +1478,12 @@ class _FillFlagChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     return Container(
-      height: 32,
-      padding: const EdgeInsets.all(2),
+      height: 36,
+      padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
         color: c.surfaceCard,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.subtleBorder, width: 1),
+        border: c.cardBoxBorder,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1223,13 +1492,13 @@ class _FillFlagChips extends StatelessWidget {
             onTap: () => onChanged('F'),
             child: Container(
               height: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 7),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: isFull ? c.surfaceElevated : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
-                  color: isFull ? c.mileageGreen : Colors.transparent,
+                  color: isFull ? c.accentPrimary : Colors.transparent,
                   width: 1,
                 ),
               ),
@@ -1238,7 +1507,7 @@ class _FillFlagChips extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: isFull ? FontWeight.w700 : FontWeight.w500,
-                  color: isFull ? c.mileageGreen : c.textSecondary,
+                  color: isFull ? c.accentPrimary : c.textSecondary,
                 ),
               ),
             ),
@@ -1247,7 +1516,7 @@ class _FillFlagChips extends StatelessWidget {
             onTap: () => onChanged('P'),
             child: Container(
               height: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 7),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: !isFull ? c.surfaceElevated : Colors.transparent,
@@ -1291,18 +1560,18 @@ class _CompactChipButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       onTap: onTap,
       child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: 7.5),
         decoration: BoxDecoration(
           color: c.surfaceCard,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: c.subtleBorder, width: 1),
+          border: c.cardBoxBorder,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: c.textSecondary),
-            const SizedBox(width: 5),
+            Icon(icon, size: 12.5, color: c.textSecondary),
+            const SizedBox(width: 4),
             Text(
               label,
               style: AppTextStyles.mono(
@@ -1364,10 +1633,9 @@ class _DigitalInputTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.surfaceCard,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: active ? c.accentPrimary : c.subtleBorder,
-            width: active ? 1.4 : 1,
-          ),
+          border: active
+              ? Border.all(color: c.accentPrimary, width: 1.4)
+              : c.cardBoxBorder,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1426,6 +1694,7 @@ class _DigitalInputTile extends StatelessWidget {
             TextFormField(
               controller: controller,
               focusNode: focusNode,
+              scrollPadding: const EdgeInsets.only(bottom: 120),
               readOnly: readOnly,
               showCursor: true,
               onTap: onTap,
@@ -1579,7 +1848,7 @@ class _KeypadCell extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.subtleBorder, width: 1),
+            border: c.cardBoxBorder,
           ),
           child: isBackspace
               ? Icon(
