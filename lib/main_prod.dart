@@ -3,14 +3,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'config/env.dart';
 import 'config/env_prod.dart';
+import 'config/version.dart';
 import 'services/cache_service.dart';
 import 'services/notification_service.dart';
+import 'services/telemetry_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Initialize PROD Environment
+  // 1. Initialize PROD Environment & Firebase Telemetry (PROD flavor isolated)
   EnvProd.init();
+  await TelemetryService.init(
+    flavor: AppConfig.flavor,
+    appVersion: AppVersion.appVersion,
+    buildNumber: AppVersion.buildNumber,
+  );
 
   // 2. Initialize Cache, Supabase & Notifications
   await CacheService.init();

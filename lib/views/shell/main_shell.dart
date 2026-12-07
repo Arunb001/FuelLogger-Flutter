@@ -12,6 +12,7 @@ import '../home/home_view.dart';
 import '../logs/logs_view.dart';
 import '../notifications/notifications_view.dart';
 import '../upload/upload_view.dart';
+import '../utilities/driving_licence_view.dart';
 import '../utilities/insurance_view.dart';
 import '../utilities/pollution_certificate_view.dart';
 import '../utilities/reports_view.dart';
@@ -105,6 +106,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const VehicleFcView()),
+        );
+        break;
+      case 'driving_licence':
+        _selectTab(3);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const DrivingLicenceView()),
         );
         break;
       case 'reports':
@@ -271,105 +279,141 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
               )
             : Scaffold(
+                extendBody: true,
                 body: IndexedStack(index: _currentIndex, children: pages),
-                bottomNavigationBar: Container(
-                  decoration: BoxDecoration(
-                    color: c.navBarBg,
-                    border: Border(
-                      top: BorderSide(color: c.subtleBorder, width: 1),
-                    ),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 68),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 8,
+                bottomNavigationBar: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Container(
+                      key: const Key('floating_capsule_nav_bar'),
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: context.isDarkTheme
+                            ? const Color(0xFF18191E).withOpacity(0.94)
+                            : const Color(0xFFFFFFFF).withOpacity(0.95),
+                        borderRadius: BorderRadius.circular(34),
+                        border: Border.all(
+                          color: context.isDarkTheme
+                              ? const Color(0xFF262830)
+                              : c.subtleBorder,
+                          width: 1,
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _NavItem(
-                                icon: PhosphorIconsRegular.house,
-                                activeIcon: PhosphorIconsBold.house,
-                                label: 'Home',
-                                selected: _currentIndex == 0,
-                                onTap: () => _selectTab(0),
-                              ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(
+                              context.isDarkTheme ? 0.52 : 0.10,
                             ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: PhosphorIconsRegular.chartLineUp,
-                                activeIcon: PhosphorIconsBold.chartLineUp,
-                                label: 'Insights',
-                                selected: _currentIndex == 1,
-                                onTap: () => _selectTab(1),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: GestureDetector(
-                                onTapDown: (_) => setState(() => _logPressed = true),
-                                onTapUp: (_) => setState(() => _logPressed = false),
-                                onTapCancel: () => setState(() => _logPressed = false),
-                                onTap: () => _openLogFillUp(),
-                                child: AnimatedScale(
-                                  scale: _logPressed ? 0.94 : 1.0,
-                                  duration: const Duration(milliseconds: 110),
-                                  curve: Curves.easeOut,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 15,
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: c.accentPrimary,
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          PhosphorIconsBold.plus,
-                                          color: Colors.white,
-                                          size: 15,
-                                        ),
-                                        SizedBox(width: 5),
-                                        Text(
-                                          'Log',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 13,
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(34),
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _NavItem(
+                                    icon: PhosphorIconsRegular.house,
+                                    activeIcon: PhosphorIconsBold.house,
+                                    label: 'Home',
+                                    selected: _currentIndex == 0,
+                                    onTap: () => _selectTab(0),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _NavItem(
+                                    icon: PhosphorIconsRegular.chartLineUp,
+                                    activeIcon: PhosphorIconsBold.chartLineUp,
+                                    label: 'Insights',
+                                    selected: _currentIndex == 1,
+                                    onTap: () => _selectTab(1),
+                                  ),
+                                ),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 6),
+                                  child: Semantics(
+                                    button: true,
+                                    label: 'Log fill-up or service',
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        key: const Key('floating_nav_log_btn'),
+                                        borderRadius: BorderRadius.circular(20),
+                                        onTapDown: (_) =>
+                                            setState(() => _logPressed = true),
+                                        onTapUp: (_) =>
+                                            setState(() => _logPressed = false),
+                                        onTapCancel: () =>
+                                            setState(() => _logPressed = false),
+                                        onTap: () => _openLogFillUp(),
+                                        child: AnimatedScale(
+                                          scale: _logPressed ? 0.94 : 1.0,
+                                          duration:
+                                              const Duration(milliseconds: 110),
+                                          curve: Curves.easeOut,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 15,
+                                              vertical: 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: c.accentPrimary,
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: const Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  PhosphorIconsBold.plus,
+                                                  color: Colors.white,
+                                                  size: 15,
+                                                ),
+                                                SizedBox(width: 5),
+                                                Text(
+                                                  'Log',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
+                                Expanded(
+                                  child: _NavItem(
+                                    icon: PhosphorIconsRegular.listBullets,
+                                    activeIcon: PhosphorIconsBold.listBullets,
+                                    label: 'Marks',
+                                    selected: _currentIndex == 2,
+                                    onTap: () => _selectTab(2),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _NavItem(
+                                    icon: PhosphorIconsRegular.wrench,
+                                    activeIcon: PhosphorIconsBold.wrench,
+                                    label: 'Utilities',
+                                    selected: _currentIndex == 3,
+                                    onTap: () => _selectTab(3),
+                                  ),
+                                ),
+                              ],
                             ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: PhosphorIconsRegular.listBullets,
-                                activeIcon: PhosphorIconsBold.listBullets,
-                                label: 'Marks',
-                                selected: _currentIndex == 2,
-                                onTap: () => _selectTab(2),
-                              ),
-                            ),
-                            Expanded(
-                              child: _NavItem(
-                                icon: PhosphorIconsRegular.wrench,
-                                activeIcon: PhosphorIconsBold.wrench,
-                                label: 'Utilities',
-                                selected: _currentIndex == 3,
-                                onTap: () => _selectTab(3),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -407,38 +451,44 @@ class _NavItem extends StatelessWidget {
     final c = context.appColors;
     final color = selected ? c.accentPrimary : c.textMuted;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              color: color,
-              size: 21,
-            ),
-            const SizedBox(height: 3),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 160),
-                style: TextStyle(
-                  fontFamily: AppTextStyles.displayFontFamily,
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: color,
-                ),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                selected ? activeIcon : icon,
+                color: color,
+                size: 21,
+              ),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 160),
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.displayFontFamily,
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

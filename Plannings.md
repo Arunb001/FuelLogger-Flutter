@@ -1,6 +1,6 @@
 # Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–10.4 Built on `feat/v3-dev` (`Tadren 3.4.4+33` • DEV SQL `001`–`012` Verified) | Track A PROD stays isolated on `main` (`v2.17.3+24`) until cutover gates pass.  
+> **Status:** Milestones 1–10.5 Built on `feat/v3-dev` (`Tadren 3.4.5+34` • DEV SQL `001`–`013` Verified • OpenCode Re-Test Ready) | Track A PROD stays isolated on `main` (`v2.17.3+24`) until cutover gates pass.  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
 > **Current Production Baseline:** `Version - 2.17.3 (Build 24)` (`main` commit `ca08f25`, tag `v2.17.3-build24`)  
 > **Play Store Closed Testing Window:** Started `2026-11-24` (21 opted-in testers) • Target Production Apply Date: `~2026-12-08`  
@@ -42,8 +42,9 @@
    - **Step B (Foreground Build Monitoring):** Never leave an APK/AAB build running unmonitored in the background. Wait and check build progress until compilation completes and confirm success before finishing your turn.
    - **Step C (Docs & GitHub Push):** Update [`instructions.md`](instructions.md) (changelog & release summary) and check off completed items in this `Plannings.md`, then commit with a clear message and push to `origin` on GitHub.
    - **Step D (Notify User):** Report test results, exact build output path/size, and commit hash only after everything succeeds.
-5. **Backward-Compatible SQL Migrations:**
-   - Save every SQL change as an idempotent migration script under `supabase_migrations/` (using `IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`) and verify on DEV Supabase before ever touching PROD.
+5. **Backward-Compatible SQL Migrations & Mandatory DEV Execution Before QA Handoff:**
+   - Save every SQL change as an idempotent migration script under `supabase_migrations/` (using `IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`).
+   - **Mandatory Post-Dev DEV SQL Step:** Right after finishing feature development (before building the final DEV APK or handing off to user / OpenCode testing), the **DEV chat MUST run & verify the new migration against DEV Supabase ONLY** (`qjwuajdcyrdlnjplvtsr.supabase.co` via `supabase_mcp` — and verify dependent earlier DEV migrations like `011_v3_user_profiles_avatars.sql` are active cleanly), confirm tables/RLS/policies/`app_config` succeeded, and explicitly state SQL verification in its final handoff summary. **NEVER apply migrations to PROD (`hjprefmnofrqyjocihto`).**
 6. **Dual-Gate v3 Production Release Policy:**
    - `feat/v3-dev` (`v3.x`) **MUST NOT** be merged into `main` or released to Google Play Production until **BOTH** gates pass **and** the user gives explicit release approval:
      - **Gate 1 (Google Play Gate):** Google Play approves Production access for `com.fuellogger.app` (Closed Testing window target `~Dec 8, 2026+`).
@@ -395,7 +396,8 @@ flowchart LR
     M9 --> M10["Milestone 10–10.2 (DEV • Post-Publish)<br/>Cockpit UI, Signal Red & Symmetry"]
     M10 --> M103["Milestone 10.3 (DEV • v3.4.3+32)<br/>OLED Borderless (#0E0E12), Profiles,<br/>Input HUD, Marks & Red Reports"]
     M103 --> M104["Milestone 10.4 (DEV • v3.4.4+33)<br/>Signal-Red Tachometer Pull-to-Refresh (R1)"]
-    M104 --> QAGate["Gate 2: All DEV Features<br/>Developed & Tested"]
+    M104 --> M105["Milestone 10.5 (DEV • v3.4.5+34)<br/>Floating Nav, BUG-02/03, Driving Licence<br/>& Firebase Telemetry"]
+    M105 --> QAGate["Gate 2: All DEV Features<br/>Developed & Tested"]
     PlayDec8["Gate 1 (~Dec 8, 2026):<br/>Google Approves Production"] --> M9
     PlayDec8 --> ProdV3["Prod v3.x.0 Release<br/>(Only After Both Gates + User OK)"]
     QAGate --> ProdV3
@@ -490,7 +492,16 @@ flowchart LR
     - [x] **Build Pure-Flutter `TadrenRefreshIndicator` (`lib/widgets/tadren_refresh_indicator.dart`):** Implement custom `NotificationListener<ScrollNotification>` + `CustomPainter` (`_TachometerRefreshPainter`) with zero extra dependencies, supporting both Android `OverscrollNotification` (`ClampingScrollPhysics`) and negative overscroll (`BouncingScrollPhysics`), one-shot threshold haptic (`HapticFeedback.mediumImpact()`), `PULL RPM` -> `RELEASE` -> redline `SYNCING` needle sweep, and smooth collapse on completion across Dark Obsidian (`#000000`/`#E63946`) and Swiss Light (`#F4F4F0`/`#D62839`).
     - [x] **Replace Stock `RefreshIndicator` Across All 8 Views:** Swap `RefreshIndicator` cleanly inside [`home_view.dart`](lib/views/home/home_view.dart), [`calculations_view.dart`](lib/views/calculations/calculations_view.dart), [`logs_view.dart`](lib/views/logs/logs_view.dart), [`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart), [`insurance_view.dart`](lib/views/utilities/insurance_view.dart), [`pollution_certificate_view.dart`](lib/views/utilities/pollution_certificate_view.dart), and [`vehicle_fc_view.dart`](lib/views/utilities/vehicle_fc_view.dart).
     - [x] **QA & Version Gate (`v3.4.4+33`):** Bump `version.dart` + `pubspec.yaml` to `3.4.4+33`, add widget tests for `TadrenRefreshIndicator` (pull arc progression, threshold haptic/trigger, redline `SYNCING` state, Dark/Swiss Light rendering), run `dart analyze lib test` + `flutter test`, and verify DEV APK build.
-16. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
+16. **Milestone 10.5 — Post-Test Bug-Fix & Polish Batch (`v3.4.5+34`):** `[DONE on feat/v3-dev • DEV SQL 013 + 011 Verified • OpenCode Re-Test Ready]`
+    - [x] **BUG-02 — Retired Fuel & Service Type Persistence:** Stopped [`syncFuelTypesWithCloudAndLogs`](lib/providers/garage_provider.dart#L1131-L1289) & [`syncServiceTypesWithCloudAndLogs`](lib/providers/garage_provider.dart#L1301-L1372) from re-inserting deleted types from past logs on refresh, preserved retired `log.fuelType` inside [`LogsView._showEditDialog`](lib/views/logs/logs_view.dart#L211-L320), added history-aware delete confirmation prompts, and prevented [`updateCloudFuelTypeColor`](lib/services/supabase_service.dart#L657-L685) from re-creating active `fuel_types` rows when recoloring retired grades in `Insights`.
+    - [x] **UI-01 — Floating Capsule Bottom Navigation Bar ([`main_shell.dart`](lib/views/shell/main_shell.dart)):** Replaced full-width docked bottom bar with a detached `64dp` floating capsule (`#18191E` Dark / `#FFFFFF` Light capsule, `borderRadius: 34`), **keeping existing `_NavItem` Phosphor icons + labels + `+ Log` pill with NO oval highlight box** (selected tab turns Signal Red `c.accentPrimary`), `extendBody: true` + `100dp + viewPadding.bottom` scroll clearance across the 4 shell tabs.
+    - [x] **BUG-03 — Fix Two-Column Date Clipping (`P0-09` · [`compact_date_field.dart`](lib/widgets/compact_date_field.dart), [`insurance_view.dart`](lib/views/utilities/insurance_view.dart), [`service_editor.dart`](lib/widgets/service_editor.dart)):** Prevented `"YYYY-MM-DD"` dates from clipping in narrow side-by-side `Valid From` / `Valid To` and Service date fields on `360dp` screens (`1.0×` and `1.3×`).
+    - [x] **UI-02 — Fix PUC Title & Label Truncation (`P1-11` · [`pollution_certificate_view.dart`](lib/views/utilities/pollution_certificate_view.dart#L179-L267)):** Replaced truncated AppBar `'Pollution Certificate'` and `'PUC Expiry Date (YYYY-MM-DD)'` with `'PUC Certificate'` and `'PUC Expiry Date'`.
+    - [x] **UI-03 — Swiss Light & Input Border Contrast (`P0-08` · [`app_theme.dart`](lib/theme/app_theme.dart#L47-L85)):** Updated Swiss Light `costAmber` (`#8A5200` `5.79:1`) & `textMuted` (`#6B6B70` `4.81:1`) and added dedicated `inputBorder` (`#85857F` Light / `#6A6A76` Dark in `InputDecorationTheme`, keeping Dark `#0E0E12` cards borderless).
+    - [x] **FEAT-01 — Driving Licence Tracker ([`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`driving_licence_view.dart`](lib/views/utilities/driving_licence_view.dart), [`013_v3_driving_licences.sql`](supabase_migrations/013_v3_driving_licences.sql)):** Added user-scoped (vehicle-independent) **Driving Licence** CRUD tracker + offline cache + 30-day expiry reminders inside `UtilitiesView`.
+    - [x] **TELEM-01 — Firebase Crashlytics & Feature Analytics (`firebase_core`, `firebase_crashlytics`, `firebase_analytics`):** Added isolated DEV/PROD Firebase telemetry ([`telemetry_service.dart`](lib/services/telemetry_service.dart) + fatal crash handlers + privacy-safe feature events + Gradle plugins + DEV/PROD `google-services.json` + [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md)).
+    - [x] **DEV SQL (`013`) & OpenCode Re-Test Gate (`v3.4.5+34`):** Executed & verified `013_v3_driving_licences.sql` (plus `011` `user_profiles`/`avatars` & `app_config` `3.4.5+34`) on DEV Supabase (`qjwuajdcyrdlnjplvtsr`), bumped `version.dart` + `pubspec.yaml` to `3.4.5+34`, passed `dart analyze lib test` + `79/79` `flutter test` cases, built `--flavor dev` APK, and pushed `feat/v3-dev`.
+17. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
     - [ ] **Gate 1:** Google Play approves Production access for `com.fuellogger.app`.
     - [ ] **Gate 2:** All planned v3 & post-publish features (Section 8+) are fully implemented and signed off on DEV (`com.fuellogger.app.dev`). *(Meanwhile, any urgent live-user issue on `v2.17.3+24` is fixed strictly via Track A `hotfix/v2.17.x` from `main`.)*
     - [ ] Take a fresh pre-cutover PROD Supabase backup, confirm `AppVersion.buildNumber > latest PROD buildNumber`, apply `supabase_migrations/` (`001`–`007+`) idempotently on PROD Supabase, update Play Console store listing + Supabase Auth templates (`Tadren`), build PROD `.aab` (`--obfuscate --split-debug-info=symbols/`), then hand off Section 6 to the dedicated Paid Chat on `feat/pro-billing`.
@@ -731,5 +742,75 @@ All 28 production-ready image & Android XML assets for **Sample 19A** are alread
    - **Accent Lock:** Remains strictly **`c.accentPrimary`** (`#E63946` Dark / `#D62839` Light) regardless of selected vehicle color.
 3. **All 8 Screen Drop-In Targets:** Replace `RefreshIndicator` inside [`home_view.dart`](lib/views/home/home_view.dart), [`calculations_view.dart`](lib/views/calculations/calculations_view.dart), [`logs_view.dart`](lib/views/logs/logs_view.dart), [`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart), [`insurance_view.dart`](lib/views/utilities/insurance_view.dart), [`pollution_certificate_view.dart`](lib/views/utilities/pollution_certificate_view.dart), and [`vehicle_fc_view.dart`](lib/views/utilities/vehicle_fc_view.dart).
 4. **QA & Version Gate (`v3.4.4+33`):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to `3.4.4+33` (+ DEV `app_config` bump), add widget tests validating `TadrenRefreshIndicator` overscroll trigger -> `SYNCING` -> collapse lifecycle + `R1` painter presence on refreshed screens in Dark & Light modes, verify `dart analyze lib test` + `flutter test`, and run foreground DEV APK build (`--flavor dev`).
+
+---
+
+#### 8.12 Post-Test Bug-Fix Batch (Milestone 10.5 • Target `v3.4.5+34`) `[DONE on feat/v3-dev • DEV SQL 013 Verified • OpenCode Re-Test Ready]`
+*(Accumulating real-device test bugs & polish items one-by-one here before handing the full batch to DEV.)*
+
+1. **BUG-02 — Deleted Fuel & Service Types Stay Retired From Active Pickers While Preserving `Marks` & `Insights` History:**
+   - **Rule:** When a user deletes a Fuel Type or Service Type, it must stay removed from active selection lists (`+ Log` chips/dropdown, `Manage Fuel Types`, `Manage Service Types`) even after pull-to-refresh or app restart, while all existing historical entries keep their original type name & dot color in **`Marks` (`Logs`)** and **`Insights`**.
+   - **Fix Targets:**
+     1. **Stop Refresh Resurrection ([`garage_provider.dart`](lib/providers/garage_provider.dart#L998-L1140)):** In `syncFuelTypesWithCloudAndLogs` and `syncServiceTypesWithCloudAndLogs`, seed missing types from historical `logs` **only** when `cloudTypes.isEmpty` (first-time / legacy migration); once `cloudTypes` is non-empty, trust the cloud list and stop re-inserting retired types. Add an offline pending-delete queue in [`cache_service.dart`](lib/services/cache_service.dart) so offline deletes sync cleanly without resurrecting before cloud delete runs.
+     2. **Preserve Historical Fuel Type on Edit ([`logs_view.dart`](lib/views/logs/logs_view.dart#L215-L312)):** Update `_showEditDialog` to include `[...garage.fuelTypes, if missing: log.fuelType]` in its `DropdownButtonFormField` (matching [`service_editor.dart`](lib/widgets/service_editor.dart#L467-L474)), so editing cost/odometer/station on an older fill-up never overwrites its retired fuel grade.
+     3. **Guard Insights Color Updates ([`supabase_service.dart`](lib/services/supabase_service.dart#L657-L685)):** In `updateCloudFuelTypeColor`, only `update` existing rows in `public.fuel_types`; if the grade was retired/deleted from `fuel_types`, save the custom color hex locally via `CacheService.setFuelColorHex` without `insert`-ing it back as an active picker entry.
+     4. **Clear Delete Prompt ([`fuel_type_manager_dialog.dart`](lib/widgets/fuel_type_manager_dialog.dart), [`service_editor.dart`](lib/widgets/service_editor.dart)):** When deleting a type that has existing log history, show a brief confirmation note clarifying that past entries in `Marks` & `Insights` are kept safely.
+   - **Verification Check:** Delete a used fuel type (`XP95`) and a used custom service type $\rightarrow$ confirm both remain visible in `Marks` & `Insights`, can still be edited without losing their type, and do **not** reappear in `+ Log` or Manage dialogs after pull-to-refresh or reload (unit/widget test coverage in DEV QA).
+
+2. **UI-01 — Floating Capsule Bottom Navigation Bar (`F2` Refined • [`main_shell.dart`](lib/views/shell/main_shell.dart)):**
+   - *(Approved sample reference: [`media_1796490417353_0e98884d.jpg`](../../../.gemini/antigravity/brain/2a38ddad-6bda-483c-8101-61aa3489783a/.user_uploaded/media_1796490417353_0e98884d.jpg) & refined board [`tadren_floating_nav_sample.png`](../../../.gemini/antigravity/brain/2a38ddad-6bda-483c-8101-61aa3489783a/tadren_floating_nav_sample.png).)*
+   - **Floating Pill Container (`mobile` `< 720dp`, keeping `NavigationRail` on tablet/wide):**
+     - Set `Scaffold(extendBody: true)` in [`MainShell`](lib/views/shell/main_shell.dart#L273) so scrollable content passes smoothly beneath the detached bottom capsule.
+     - Margin: `EdgeInsets.fromLTRB(16, 0, 16, 12)` inside `SafeArea(top: false)`, height `64–66dp`, full pill shape (`StadiumBorder` / `BorderRadius.circular(34)`).
+     - Surface: `#18191E` (`0.94` opacity + subtle `1px #262830` hairline & soft shadow in Dark Obsidian; `#FFFFFF` `0.95` + `1px #DCDCD8` hairline & subtle shadow in Swiss Light).
+   - **Keep Current Icon Style, Labels & Red Active State (No Oval Highlight Box):**
+     - **Selected Tab (`Home`, `Insights`, `Marks`, `Utilities`):** Keep exact `_NavItem` layout (Phosphor bold icon + crisp label), **zero oval background highlight** — selected tab simply turns **Signal Red (`c.accentPrimary`)** while inactive tabs remain `c.textMuted` (`PhosphorIconsRegular`).
+     - **Center `+ Log` CTA:** Keep the existing Signal Red (`c.accentPrimary`) **`+ Log`** stadium pill inside the floating bar (`_logPressed` press scale).
+   - **Bottom Scroll Clearance:** Increase bottom `padding` on the 4 main shell views (`home_view.dart`, `calculations_view.dart`, `logs_view.dart`, `utilities_view.dart` from `24` $\rightarrow$ **`96–104dp`**) so the lowest card always scrolls completely above the floating capsule.
+   - **Verification Check:** Verify floating pill margin, Signal Red active icon/label (without oval background box), `+ Log` pill, and full scroll clearance of the bottom card on `360×800` in Dark Obsidian & Swiss Light.
+
+3. **BUG-03 — Fix Two-Column Date Field Clipping (`P0-09` • [`insurance_view.dart`](lib/views/utilities/insurance_view.dart#L293-L341), [`service_editor.dart`](lib/widgets/service_editor.dart)):**
+   - **Root Cause (Emulator Verified):** On `360dp` screens, side-by-side `Expanded` date `TextFormField`s inside a `Row` lose ~`72dp` to `prefixIcon` + `contentPadding`, clipping the final character (`"2026-12-07"` $\rightarrow$ `"2026-12-0"`).
+   - **Fix Targets:** Use compact `prefixIconConstraints: BoxConstraints(minWidth: 32)` + `contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 13)` (or drop `prefixIcon` / stack vertically when `< 380dp` or text scale `> 1.15×`) in both `InsuranceView` (`Valid From *` / `Valid To *`) and `ServiceFormBody` (`Service Date` / `Next Due Date`) so full `YYYY-MM-DD` dates display cleanly with zero clipping.
+
+4. **UI-02 — Fix PUC AppBar & Input Label Truncation (`P1-11` • [`pollution_certificate_view.dart`](lib/views/utilities/pollution_certificate_view.dart#L179-L267)):**
+   - Change `VehicleAppBarTitle(title: 'Pollution Certificate')` (line `179`) to **`'PUC Certificate'`** (or `'PUC'`) so the title never clips to `"Pollution Certi…"` next to the vehicle switcher pill.
+   - Change `'PUC Expiry Date (YYYY-MM-DD)'` (line `267`) to **`'PUC Expiry Date'`** so the label stays 100% readable at both `1.0×` and `1.3×`.
+
+5. **UI-03 — Swiss Light & Input Border Contrast Polish (`P0-08` • [`app_theme.dart`](lib/theme/app_theme.dart#L46-L78)):**
+   - Fix measured WCAG `< 4.5:1` Light-mode pairs from emulator audit: update `AppSemanticColors.light` `costAmber` `#B26A00` $\rightarrow$ **`#8A5200` (`5.79:1`)**, `textMuted` `#747478` $\rightarrow$ **`#6B6B70` (`4.81:1`)**, and add dedicated `inputBorder` (`#85857F` Light / `#6A6A76` Dark applied strictly inside `InputDecorationTheme`, leaving Dark `#0E0E12` cards borderless).
+   - *(All other baseline audit items in `UI test result.md` that conflict with borderless `#0E0E12` cards, custom vehicle color pills, `'km/L'`, or zero-scroll `+ Log` keypad remain intentionally excluded.)*
+
+6. **FEAT-01 — Driving Licence Multi-Entry Page (`utilities_view.dart`, `lib/views/utilities/driving_licence_view.dart`, `013_v3_driving_licences.sql`):**
+   - **Scope (User / Fleet-Level — NOT Vehicle-Dependent):** Owned strictly by `user_id` (not tied to `vehicle_id`), so switching vehicles in Garage never hides licences and fleet owners can track multiple drivers' licences in one place (`AppBar` shows plain `'Driving Licence'`, no `VehicleAppBarTitle`).
+   - **Utilities Entry ([`utilities_view.dart`](lib/views/utilities/utilities_view.dart)):** Insert a **`Driving Licence`** `_GloveboxRow` inside the Glovebox card right below `Vehicle FC` (above `Reports & Data Backup`) with `PhosphorIconsRegular.identificationCard`, subtitle `'Personal & driver licences'`, and live trailing status badge (`ADD` muted when empty, `'2 LICENCES'` white/grey, or `'Xd SOON'` amber / `'EXP'` red on imminent/expired validity).
+   - **Driving Licence Page (`DrivingLicenceView`) & Fields:**
+     - Mirrors `InsuranceView` multi-card CRUD using locked `A2 Darker` (`#0E0E12`) borderless OLED cards + Swiss Light compatibility + `TadrenRefreshIndicator`.
+     - Add / Edit Modal Bottom Sheet collects 4 fields: **`Licence No. *`** (required), **`Remark`** (optional — e.g. driver name or licence class), **`Valid From *`** (date picker), and **`Valid To *`** (date picker enforcing `valid_to >= valid_from`, using `BUG-03` non-clipping side-by-side or compact date layout).
+   - **Model, Offline Cache, Notifications & SQL (`013`):**
+     - Add `DrivingLicence` model (`lib/models/driving_licence.dart` with `<= 30 days` expiring-soon evaluation), `SupabaseService` + `CacheService` (user-scoped offline storage + Guest support) + `GarageProvider.drivingLicences` CRUD, and expiry reminder alerts in `NotificationService`.
+     - Create idempotent DEV migration [`supabase_migrations/013_v3_driving_licences.sql`](supabase_migrations/013_v3_driving_licences.sql): `public.driving_licences` (`id`, `user_id`, `licence_no`, `remark`, `valid_from`, `valid_to`, `created_at`, `updated_at`, `valid_to >= valid_from` check), `idx_driving_licences_user_valid_to`, strict `auth.uid() = user_id` RLS + `authenticated` GRANTs, and `app_config` update (`3.4.5+34`).
+
+7. **TELEM-01 — Firebase Crashlytics & Feature-Usage Analytics (`pubspec.yaml`, `lib/services/telemetry_service.dart`, `android/app/build.gradle.kts`):**
+   - **Packages (`pubspec.yaml`):** Add `firebase_core`, `firebase_crashlytics`, and `firebase_analytics` (`flutter pub add` resolved cleanly for Flutter SDK).
+   - **Dual-Flavor Isolation (Owner Firebase Console Setup Required Before Build):**
+     - Apply Google Services + Crashlytics Gradle plugins in [`android/app/build.gradle.kts`](android/app/build.gradle.kts) / `android/settings.gradle.kts`.
+     - Separate DEV vs PROD Firebase projects/apps: place `android/app/src/dev/google-services.json` (`com.fuellogger.app.dev`) and `android/app/src/prod/google-services.json` (`com.fuellogger.app`) *(never mix DEV test crashes with PROD users; if a flavor's `google-services.json` is not yet added locally, guard `Firebase.initializeApp()` gracefully in `TelemetryService` so unit/widget tests & local runs never fail)*.
+   - **Crash & Error Capture (`main_dev.dart` / `main_prod.dart` / `main.dart` + `TelemetryService`):**
+     - Wire `FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError` and `PlatformDispatcher.instance.onError` (gated via `Crashlytics.setCrashlyticsCollectionEnabled(true)` cleanly; tag `app_flavor`, `app_version`, and safe custom keys like `vehicle_count` — **no** PII/emails/notes/licence numbers).
+   - **Candidate "Tadren Pro" Feature Analytics (Privacy-Safe Events Only):**
+     - Track non-PII counts/booleans via `TelemetryService.logEvent(...)` so usage data informs future paid gating:
+       - `fuel_logged` (`is_partial`, `has_fuel_card`)
+       - `service_logged` (`service_type`)
+       - `vehicle_added` (`total_vehicles` — measures `> 2` vehicle demand)
+       - `report_exported` (`format: pdf | csv`, `scope`)
+       - `csv_imported` (`rows_count`)
+       - `fuel_card_added`, `puc_updated`, `insurance_added`, `fc_updated`, `driving_licence_added` (`total_licences` — measures fleet/driver demand)
+   - **Compliance & QA (`v3.4.5+34`):** Update [`PRIVACY_POLICY.md`](PRIVACY_POLICY.md) (`Crash logs & anonymized feature usage`) and note Play Console **Data Safety** update required before PROD cutover; add unit tests mocking/no-oping `TelemetryService` cleanly in `flutter test`.
+
+8. **Mandatory Post-Dev Execution, DEV SQL Run (`013`) & OpenCode Re-Test Handoff (`v3.4.5+34`):**
+   - **Step A (Run DEV SQL Right After Dev Completes):** As soon as `supabase_migrations/013_v3_driving_licences.sql` and all Milestone 10.5 Dart changes are implemented, the DEV chat MUST run & verify `013_v3_driving_licences.sql` directly on **DEV Supabase (`qjwuajdcyrdlnjplvtsr.supabase.co` via `supabase_mcp` `apply_migration`/`execute_sql`)** — confirming `public.driving_licences` table, RLS policies, GRANTs, `app_config` `3.4.5+34`, and verifying `011` (`user_profiles` + `avatars` bucket) is active on DEV. *(NEVER touch PROD `hjprefmnofrqyjocihto.supabase.co`.)*
+   - **Step B (Analyze, Test & Build DEV APK):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to `3.4.5+34`, add unit/widget tests covering `BUG-02`, `UI-01`, `BUG-03`, `UI-02`, `UI-03`, `FEAT-01`, and `TELEM-01`, verify `dart analyze lib test` + `flutter test`, and run synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`.
+   - **Step C (Push & Signal OpenCode Re-Test):** Update `instructions.md`, check off Milestone 10.5 in `Plannings.md`, commit & push `feat/v3-dev`, and clearly report SQL + build confirmation so OpenCode can immediately run its emulator re-test.
 
 

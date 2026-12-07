@@ -165,7 +165,44 @@ class _ManageFuelTypesDialogState extends State<_ManageFuelTypesDialog> {
                             color: c.accentPrimary,
                             size: 18,
                           ),
-                          onPressed: () {
+                          onPressed: () async {
+                            final hasHistory = garage.hasFuelTypeHistory(ft);
+                            if (hasHistory) {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (confirmCtx) => AlertDialog(
+                                  backgroundColor: c.surfaceCard,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    side: BorderSide(
+                                      color: c.subtleBorder,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  title: Text('Remove "$ft"?'),
+                                  content: const Text(
+                                    'This removes it from active fuel pickers only. Past entries in Marks & Insights are kept safely.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(confirmCtx, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: () =>
+                                          Navigator.pop(confirmCtx, true),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: c.accentPrimary,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      child: const Text('Remove'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                            }
                             garage.removeCustomFuelType(ft);
                             if (_currentSelection != null &&
                                 !garage.fuelTypes

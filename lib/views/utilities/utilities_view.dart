@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 import '../../models/fuel_card.dart';
 import '../../models/vehicle.dart';
 import '../../models/vehicle_insurance.dart';
+import '../../models/driving_licence.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
+import 'driving_licence_view.dart';
 import 'fuel_cards_view.dart';
 import 'insurance_view.dart';
 import 'pollution_certificate_view.dart';
@@ -84,6 +86,9 @@ class UtilitiesView extends StatelessWidget {
 
     final totalLogs = garage.fuelLogs.length + garage.serviceLogs.length;
     final reportsBadge = totalLogs == 0 ? 'READY' : '$totalLogs LOGS';
+    final licences = garage.drivingLicences;
+    final (String dlStatusText, Color dlColor) =
+        _drivingLicenceBadge(licences, c);
 
     return Scaffold(
       appBar: AppBar(
@@ -107,7 +112,12 @@ class UtilitiesView extends StatelessWidget {
         onRefresh: () => garage.loadGarage(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            100 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -132,7 +142,7 @@ class UtilitiesView extends StatelessWidget {
                     const SizedBox(height: 14),
                   ],
 
-                  // 5-Row Hairline Divided Glovebox List
+                  // 6-Row Hairline Divided Glovebox List
                   Container(
                     decoration: BoxDecoration(
                       color: c.surfaceCard,
@@ -222,6 +232,25 @@ class UtilitiesView extends StatelessWidget {
                           ),
                           Divider(height: 1, color: c.subtleBorder),
                           _GloveboxRow(
+                            icon: PhosphorIconsRegular.identificationCard,
+                            iconColor:
+                                licences.isEmpty ? c.textMuted : dlColor,
+                            title: 'Driving Licence',
+                            subtitle: 'Personal & driver licences',
+                            badgeText: dlStatusText,
+                            badgeColor: dlColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const DrivingLicenceView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
                             icon: PhosphorIconsRegular.export,
                             iconColor: c.accentPrimary,
                             title: 'Reports & Data Backup',
@@ -282,6 +311,31 @@ class UtilitiesView extends StatelessWidget {
       return ('UPCOMING', c.costAmber);
     }
     return ('EXP', c.accentPrimary);
+  }
+
+  (String, Color) _drivingLicenceBadge(
+    List<DrivingLicence> licences,
+    AppSemanticColors c,
+  ) {
+    if (licences.isEmpty) {
+      return ('ADD', c.textMuted);
+    }
+    final expired = licences
+        .where((l) => l.status() == DrivingLicenceStatus.expired)
+        .toList();
+    if (expired.isNotEmpty) {
+      return ('EXP', c.accentPrimary);
+    }
+    final soon = licences
+        .where((l) => l.status() == DrivingLicenceStatus.expiringSoon)
+        .toList();
+    if (soon.isNotEmpty) {
+      soon.sort((a, b) => a.validTo.compareTo(b.validTo));
+      final d = soon.first.remainingDays() ?? 0;
+      return (d == 0 ? 'TODAY' : '${d}d SOON', c.costAmber);
+    }
+    final n = licences.length;
+    return ('$n ${n == 1 ? 'LICENCE' : 'LICENCES'}', c.textSecondary);
   }
 }
 

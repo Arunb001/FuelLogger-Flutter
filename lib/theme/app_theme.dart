@@ -17,6 +17,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   final Color distanceBlue;
   final Color costAmber;
   final Color navBarBg;
+  final Color inputBorder;
 
   const AppSemanticColors({
     required this.canvasBg,
@@ -32,6 +33,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.distanceBlue,
     required this.costAmber,
     required this.navBarBg,
+    required this.inputBorder,
   });
 
   bool get isBorderless => cardBorder == Colors.transparent;
@@ -58,6 +60,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     distanceBlue: Color(0xFF4EA8DE),
     costAmber: Color(0xFFFFB020),
     navBarBg: Color(0xFF050507),
+    inputBorder: Color(0xFF6A6A76),
   );
 
   /// Option C — Swiss Light (Instrument Newsprint)
@@ -69,12 +72,13 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     subtleBorder: Color(0xFFDCDCD8),
     textPrimary: Color(0xFF121212),
     textSecondary: Color(0xFF4E4E52),
-    textMuted: Color(0xFF747478),
+    textMuted: Color(0xFF6B6B70),
     accentPrimary: Color(0xFFD62839),
     mileageGreen: Color(0xFF0E8A4D),
     distanceBlue: Color(0xFF1D6FA5),
-    costAmber: Color(0xFFB26A00),
+    costAmber: Color(0xFF8A5200),
     navBarBg: Color(0xFFFFFFFF),
+    inputBorder: Color(0xFF85857F),
   );
 
   @override
@@ -92,6 +96,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? distanceBlue,
     Color? costAmber,
     Color? navBarBg,
+    Color? inputBorder,
   }) {
     return AppSemanticColors(
       canvasBg: canvasBg ?? this.canvasBg,
@@ -107,6 +112,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       distanceBlue: distanceBlue ?? this.distanceBlue,
       costAmber: costAmber ?? this.costAmber,
       navBarBg: navBarBg ?? this.navBarBg,
+      inputBorder: inputBorder ?? this.inputBorder,
     );
   }
 
@@ -127,6 +133,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       distanceBlue: Color.lerp(distanceBlue, other.distanceBlue, t)!,
       costAmber: Color.lerp(costAmber, other.costAmber, t)!,
       navBarBg: Color.lerp(navBarBg, other.navBarBg, t)!,
+      inputBorder: Color.lerp(inputBorder, other.inputBorder, t)!,
     );
   }
 }
@@ -409,11 +416,11 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: colors.subtleBorder, width: 1),
+          borderSide: BorderSide(color: colors.inputBorder, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: colors.subtleBorder, width: 1),
+          borderSide: BorderSide(color: colors.inputBorder, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),

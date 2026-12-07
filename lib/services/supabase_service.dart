@@ -9,6 +9,7 @@ import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/driving_licence.dart';
 import '../models/app_notification.dart';
 import 'cache_service.dart';
 
@@ -598,9 +599,9 @@ class SupabaseService {
 
   // ── Fuel Types Cloud CRUD ──
 
-  /// Fetches the user's configured fuel types and colors from Supabase cloud database
-  static Future<List<Map<String, String>>> getCloudFuelTypes() async {
-    if (!isAuthenticated || userId.isEmpty) return [];
+  /// Fetches user fuel types and colors from Supabase (`null` when offline or unauthenticated).
+  static Future<List<Map<String, String>>?> getCloudFuelTypes() async {
+    if (!isAuthenticated || userId.isEmpty) return null;
     try {
       final res = await client
           .from('fuel_types')
@@ -618,7 +619,7 @@ class SupabaseService {
       }
       return result;
     } catch (_) {
-      return [];
+      return null;
     }
   }
 
@@ -671,14 +672,10 @@ class SupabaseService {
             .eq('user_id', userId)
             .ilike('name', clean);
         return true;
-      } else {
-        await client.from('fuel_types').insert({
-          'user_id': userId,
-          'name': clean,
-          'color': hexColor,
-        });
-        return true;
       }
+      // Retired grades intentionally stay out of `fuel_types` so Insights
+      // recoloring never resurrects deleted grades into active pickers.
+      return false;
     } catch (_) {
       return false;
     }
@@ -1203,6 +1200,128 @@ class SupabaseService {
       return true;
     } catch (e) {
       debugPrint('SupabaseService.deleteVehicleInsurance error: $e');
+      return false;
+    }
+  }
+
+  // ── User-Scoped Driving Licences Cloud CRUD (M10.5 FEAT-01) ──
+
+  static Future<List<DrivingLicence>> getDrivingLicences() async {
+    final uid = userId;
+    final localCached = CacheService.getCachedDrivingLicences(uid);
+    if (!isAuthenticated || uid.isEmpty) {
+      return localCached;
+    }
+
+    try {
+      final res = await client
+          .from('driving_licences')
+          .select()
+          .eq('user_id', uid)
+          .order('valid_to', ascending: false);
+
+      final cloud = (res as List)
+          .map((e) => DrivingLicence.fromJson(e as Map<String, dynamic>))
+          .toList();
+      await CacheService.saveCachedDrivingLicences(cloud, uid);
+      return cloud;
+    } catch (e) {
+      debugPrint('SupabaseService.getDrivingLicences error: $e');
+      return localCached;
+    }
+  }
+
+  static Future<DrivingLicence?> addDrivingLicence(DrivingLicence licence) async {
+    final uid = userId;
+    if (!isAuthenticated || uid.isEmpty) {
+      final local = licence.copyWith(
+        id: 'dl_${DateTime.now().millisecondsSinceEpoch}',
+        userId: uid,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      );
+      final cached = CacheService.getCachedDrivingLicences(uid);
+      cached.insert(0, local);
+      await CacheService.saveCachedDrivingLicences(cached, uid);
+      return local;
+    }
+
+    try {
+      final payload = licence.toInsertJson();
+      payload['user_id'] = uid;
+      final res = await client
+          .from('driving_licences')
+          .insert(payload)
+          .select()
+          .single();
+      final created = DrivingLicence.fromJson(res);
+      final cached = CacheService.getCachedDrivingLicences(uid);
+      cached.insert(0, created);
+      await CacheService.saveCachedDrivingLicences(cached, uid);
+      return created;
+    } catch (e) {
+      debugPrint('SupabaseService.addDrivingLicence error: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> updateDrivingLicence(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final uid = userId;
+    final cached = CacheService.getCachedDrivingLicences(uid);
+    final idx = cached.indexWhere((d) => d.id == id);
+
+    if (!isAuthenticated || uid.isEmpty || id.startsWith('dl_')) {
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(data);
+        cached[idx] = DrivingLicence.fromJson(merged);
+        await CacheService.saveCachedDrivingLicences(cached, uid);
+      }
+      return true;
+    }
+
+    try {
+      final payload = Map<String, dynamic>.from(data);
+      payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await client
+          .from('driving_licences')
+          .update(payload)
+          .eq('id', id)
+          .eq('user_id', uid);
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(data);
+        cached[idx] = DrivingLicence.fromJson(merged);
+        await CacheService.saveCachedDrivingLicences(cached, uid);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.updateDrivingLicence error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> deleteDrivingLicence(String id) async {
+    final uid = userId;
+    final cached = CacheService.getCachedDrivingLicences(uid)
+      ..removeWhere((d) => d.id == id);
+
+    if (!isAuthenticated || uid.isEmpty || id.startsWith('dl_')) {
+      await CacheService.saveCachedDrivingLicences(cached, uid);
+      return true;
+    }
+
+    try {
+      await client
+          .from('driving_licences')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', uid);
+      await CacheService.saveCachedDrivingLicences(cached, uid);
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.deleteDrivingLicence error: $e');
       return false;
     }
   }

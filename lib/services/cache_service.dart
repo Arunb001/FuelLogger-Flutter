@@ -5,6 +5,7 @@ import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/driving_licence.dart';
 import '../models/app_update_config.dart';
 import '../models/app_notification.dart';
 import 'supabase_service.dart';
@@ -21,7 +22,12 @@ class CacheService {
   static const String _keyFuelTypes = 'cached_fuel_types';
   static const String _keyFuelColors = 'cached_fuel_colors';
   static const String _keyServiceTypes = 'cached_service_types';
+  static const String _keyPendingFuelDeletesPrefix =
+      'pending_fuel_type_deletes_';
+  static const String _keyPendingServiceDeletesPrefix =
+      'pending_service_type_deletes_';
   static const String _keyFuelCardsPrefix = 'cached_fuel_cards_';
+  static const String _keyDrivingLicencesPrefix = 'cached_driving_licences_';
   static const String _keyUpdateConfig = 'cached_app_update_config';
   static const String _keyThemeMode = 'app_theme_mode';
   static const String _keyNotificationsPrefix = 'cached_notifications_';
@@ -215,10 +221,66 @@ class CacheService {
     return ['Standard petrol'];
   }
 
+  static bool hasCachedFuelTypes([String? userId]) =>
+      _prefs?.containsKey(_fuelTypesKey(userId)) ?? false;
+
   static Future<void> saveCachedFuelTypes(List<String> types, [String? userId]) async {
     final key = _fuelTypesKey(userId);
     await _prefs?.setStringList(key, types);
   }
+
+  static String _scopedKey(String prefix, [String? userId]) {
+    final uid = (userId ?? SupabaseService.userId).trim();
+    return uid.isEmpty ? '${prefix}guest' : '$prefix$uid';
+  }
+
+  static List<String> _getStringQueue(String key) {
+    final list = _prefs?.getStringList(key) ?? const [];
+    final out = <String>[];
+    final seen = <String>{};
+    for (final raw in list) {
+      final clean = raw.trim();
+      if (clean.isNotEmpty && seen.add(clean.toLowerCase())) {
+        out.add(clean);
+      }
+    }
+    return out;
+  }
+
+  static Future<void> _updateStringQueue(
+    String key,
+    String item, {
+    required bool add,
+  }) async {
+    final clean = item.trim();
+    if (clean.isEmpty) return;
+    final list = _getStringQueue(key)
+      ..removeWhere((e) => e.toLowerCase() == clean.toLowerCase());
+    if (add) {
+      list.add(clean);
+    }
+    await _prefs?.setStringList(key, list);
+  }
+
+  static List<String> getPendingFuelTypeDeletes([String? userId]) =>
+      _getStringQueue(_scopedKey(_keyPendingFuelDeletesPrefix, userId));
+
+  static Future<void> addPendingFuelTypeDelete(String name, [String? userId]) =>
+      _updateStringQueue(
+        _scopedKey(_keyPendingFuelDeletesPrefix, userId),
+        name,
+        add: true,
+      );
+
+  static Future<void> removePendingFuelTypeDelete(
+    String name, [
+    String? userId,
+  ]) =>
+      _updateStringQueue(
+        _scopedKey(_keyPendingFuelDeletesPrefix, userId),
+        name,
+        add: false,
+      );
 
   // ── Cached Service Types (P7.4) ──
 
@@ -226,6 +288,32 @@ class CacheService {
     final uid = (userId ?? SupabaseService.userId).trim();
     return uid.isNotEmpty ? '${_keyServiceTypes}_$uid' : _keyServiceTypes;
   }
+
+  static bool hasCachedServiceTypes([String? userId]) =>
+      _prefs?.containsKey(_serviceTypesKey(userId)) ?? false;
+
+  static List<String> getPendingServiceTypeDeletes([String? userId]) =>
+      _getStringQueue(_scopedKey(_keyPendingServiceDeletesPrefix, userId));
+
+  static Future<void> addPendingServiceTypeDelete(
+    String name, [
+    String? userId,
+  ]) =>
+      _updateStringQueue(
+        _scopedKey(_keyPendingServiceDeletesPrefix, userId),
+        name,
+        add: true,
+      );
+
+  static Future<void> removePendingServiceTypeDelete(
+    String name, [
+    String? userId,
+  ]) =>
+      _updateStringQueue(
+        _scopedKey(_keyPendingServiceDeletesPrefix, userId),
+        name,
+        add: false,
+      );
 
   static List<String> getCachedServiceTypes([String? userId]) {
     final list = _prefs?.getStringList(_serviceTypesKey(userId));
@@ -367,6 +455,34 @@ class CacheService {
     if (vehicleId.isEmpty) return;
     final list = policies.map((p) => p.toJson()).toList();
     await _prefs?.setString('$_keyPrefixInsurances$vehicleId', jsonEncode(list));
+  }
+
+  // ── User-Scoped Driving Licences Cache (M10.5 FEAT-01) ──
+
+  static List<DrivingLicence> getCachedDrivingLicences([String? userId]) {
+    final raw = _prefs?.getString(_scopedKey(_keyDrivingLicencesPrefix, userId));
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map((e) => DrivingLicence.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveCachedDrivingLicences(
+    List<DrivingLicence> licences, [
+    String? userId,
+  ]) async {
+    try {
+      final list = licences.map((l) => l.toJson()).toList();
+      await _prefs?.setString(
+        _scopedKey(_keyDrivingLicencesPrefix, userId),
+        jsonEncode(list),
+      );
+    } catch (_) {}
   }
 
   // ── Notifications & Announcements Cache (F6) ──

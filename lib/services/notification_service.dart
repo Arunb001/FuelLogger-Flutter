@@ -11,6 +11,7 @@ import '../models/service_log.dart';
 import '../models/telemetry_summary.dart';
 import '../models/vehicle.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/driving_licence.dart';
 import '../utils/formatters.dart';
 import 'cache_service.dart';
 import 'supabase_service.dart';
@@ -88,6 +89,8 @@ class NotificationService {
   static const int _idInsuranceReminder = 2006;
   static const int _idFcAlert = 2007;
   static const int _idFcReminder = 2008;
+  static const int _idDrivingLicenceAlert = 2009;
+  static const int _idDrivingLicenceReminder = 2010;
 
   static String? consumePendingInitialPayload() {
     final p = _pendingInitialPayload;
@@ -600,6 +603,111 @@ class NotificationService {
             whenLocal: target,
             isReminder: true,
             payload: 'insurance',
+          );
+        }
+      }
+    }
+  }
+
+  /// Evaluates user-scoped Driving Licence expiry alerts (<= 30 days).
+  static Future<void> evaluateDrivingLicences(
+    List<DrivingLicence> licences,
+  ) async {
+    final uid = SupabaseService.userId;
+    if (uid.isEmpty) return;
+    final prefs = CacheService.getNotificationPreferences();
+    if (!prefs.enabled || !prefs.serviceDueReminders) {
+      try {
+        await _plugin.cancel(id: _idDrivingLicenceReminder);
+      } catch (_) {}
+      return;
+    }
+    final triggered = CacheService.getTriggeredAlertKeys(uid);
+    await _evaluateDrivingLicences(
+      uid: uid,
+      licences: licences,
+      triggered: triggered,
+    );
+  }
+
+  static Future<void> _evaluateDrivingLicences({
+    required String uid,
+    required List<DrivingLicence> licences,
+    required Set<String> triggered,
+  }) async {
+    try {
+      await _plugin.cancel(id: _idDrivingLicenceReminder);
+    } catch (_) {}
+
+    if (licences.isEmpty) return;
+
+    DrivingLicence? nearestUpcomingReminder;
+    for (final dl in licences) {
+      final st = dl.status();
+      final days = dl.remainingDays();
+      if (days == null) continue;
+      final label = (dl.remark != null && dl.remark!.trim().isNotEmpty)
+          ? '${dl.licenceNo} (${dl.remark!.trim()})'
+          : dl.licenceNo;
+
+      if (st == DrivingLicenceStatus.expired) {
+        final key = 'dl_expired_${dl.id}_${dl.validTo}';
+        if (!triggered.contains(key)) {
+          await CacheService.addTriggeredAlertKey(key, uid);
+          await _showNow(
+            osId: _idDrivingLicenceAlert,
+            inboxId: key,
+            title: 'Driving Licence Expired',
+            body:
+                '$label expired on ${Formatters.shortDate(dl.validTo)}. Renew at the earliest.',
+            type: AppNotificationType.drivingLicenceDue,
+            isReminder: true,
+            payload: 'driving_licence',
+          );
+        }
+      } else if (st == DrivingLicenceStatus.expiringSoon) {
+        final key = 'dl_soon_${dl.id}_${dl.validTo}';
+        if (!triggered.contains(key)) {
+          await CacheService.addTriggeredAlertKey(key, uid);
+          await _showNow(
+            osId: _idDrivingLicenceAlert,
+            inboxId: key,
+            title: 'Driving Licence Expiring Soon',
+            body: days == 0
+                ? '$label expires today (${Formatters.shortDate(dl.validTo)}).'
+                : '$label expires in $days days (${Formatters.shortDate(dl.validTo)}).',
+            type: AppNotificationType.drivingLicenceDue,
+            isReminder: true,
+            payload: 'driving_licence',
+          );
+        }
+      } else if (st == DrivingLicenceStatus.active) {
+        if (nearestUpcomingReminder == null ||
+            dl.validTo.compareTo(nearestUpcomingReminder.validTo) < 0) {
+          nearestUpcomingReminder = dl;
+        }
+      }
+    }
+
+    if (nearestUpcomingReminder != null) {
+      final end = nearestUpcomingReminder.validToDateTime;
+      if (end != null) {
+        final target = DateTime(end.year, end.month, end.day, 9).subtract(
+          const Duration(days: DrivingLicence.expiringSoonDays),
+        );
+        if (target.isAfter(DateTime.now())) {
+          final label = (nearestUpcomingReminder.remark != null &&
+                  nearestUpcomingReminder.remark!.trim().isNotEmpty)
+              ? '${nearestUpcomingReminder.licenceNo} (${nearestUpcomingReminder.remark!.trim()})'
+              : nearestUpcomingReminder.licenceNo;
+          await _scheduleInexact(
+            osId: _idDrivingLicenceReminder,
+            title: 'Driving Licence Renewal Reminder',
+            body:
+                '$label expires on ${Formatters.shortDate(nearestUpcomingReminder.validTo)}.',
+            whenLocal: target,
+            isReminder: true,
+            payload: 'driving_licence',
           );
         }
       }

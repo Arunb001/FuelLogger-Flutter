@@ -176,7 +176,7 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const VehicleAppBarTitle(title: 'Pollution Certificate'),
+        title: const VehicleAppBarTitle(title: 'PUC Certificate'),
       ),
       body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -264,7 +264,7 @@ class _PollutionCertificateViewState extends State<PollutionCertificateView> {
                             readOnly: true,
                             onTap: _pickExpiryDate,
                             decoration: InputDecoration(
-                              labelText: 'PUC Expiry Date (YYYY-MM-DD)',
+                              labelText: 'PUC Expiry Date',
                               hintText: 'Tap to select expiry date',
                               prefixIcon: const Icon(PhosphorIconsRegular.calendar, size: 18),
                               suffixIcon: _expiryCtrl.text.isNotEmpty

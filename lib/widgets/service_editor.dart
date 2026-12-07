@@ -8,6 +8,7 @@ import '../models/vehicle.dart';
 import '../providers/garage_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import 'compact_date_field.dart';
 import 'custom_snackbar.dart';
 import 'keyboard_input_hud.dart';
 
@@ -345,14 +346,58 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
                             ? IconButton(
                                 tooltip: 'Delete $t',
                                 icon: Icon(PhosphorIconsRegular.trashSimple, color: c.accentPrimary, size: 18),
-                                onPressed: () {
-                                  final removed = garage.removeCustomServiceType(t);
+                                onPressed: () async {
+                                  if (garage.hasServiceTypeHistory(t)) {
+                                    final confirmed = await showDialog<bool>(
+                                      context: dialogCtx,
+                                      builder: (confirmCtx) => AlertDialog(
+                                        backgroundColor: c.surfaceCard,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          side: BorderSide(
+                                            color: c.subtleBorder,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        title: Text('Remove "$t"?'),
+                                        content: const Text(
+                                          'This removes it from active service pickers only. Past entries in Marks & Insights are kept safely.',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                              confirmCtx,
+                                              false,
+                                            ),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () => Navigator.pop(
+                                              confirmCtx,
+                                              true,
+                                            ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: c.accentPrimary,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            child: const Text('Remove'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmed != true) return;
+                                  }
+                                  final removed =
+                                      garage.removeCustomServiceType(t);
                                   if (removed && mounted) {
-                                    if (!garage.serviceTypes.contains(_selectedServiceType)) {
+                                    if (!garage.serviceTypes
+                                        .contains(_selectedServiceType)) {
                                       setState(() {
-                                        _selectedServiceType = garage.serviceTypes.isNotEmpty
-                                            ? garage.serviceTypes.first
-                                            : ServiceLog.defaultServiceType;
+                                        _selectedServiceType =
+                                            garage.serviceTypes.isNotEmpty
+                                                ? garage.serviceTypes.first
+                                                : ServiceLog.defaultServiceType;
                                       });
                                     }
                                     setDialogState(() {});
@@ -539,42 +584,39 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
           ),
           const SizedBox(height: 12),
 
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _dateCtrl,
-                  readOnly: true,
-                  onTap: () => _pickDate(_dateCtrl),
-                  decoration: const InputDecoration(
-                    labelText: 'Service Date *',
-                    prefixIcon: Icon(PhosphorIconsRegular.calendar, size: 18),
-                  ),
+          ResponsiveTwoFieldRow(
+            gap: 10,
+            left: CompactDateField(
+              controller: _dateCtrl,
+              labelText: 'Service Date *',
+              onTap: () => _pickDate(_dateCtrl),
+            ),
+            right: TextFormField(
+              controller: _odoCtrl,
+              focusNode: _odoFocus,
+              scrollPadding: const EdgeInsets.only(bottom: 120),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Odometer (km) *',
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                prefixIconConstraints: BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 34,
                 ),
+                prefixIcon: Icon(PhosphorIconsRegular.gauge, size: 16),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextFormField(
-                  controller: _odoCtrl,
-                  focusNode: _odoFocus,
-                  scrollPadding: const EdgeInsets.only(bottom: 120),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Odometer (km) *',
-                    prefixIcon: Icon(PhosphorIconsRegular.gauge, size: 18),
-                  ),
-                  validator: (v) {
-                    final val = double.tryParse((v ?? '').trim());
-                    if (val == null || val <= 0) return 'Enter km';
-                    return null;
-                  },
-                ),
-              ),
-            ],
+              validator: (v) {
+                final val = double.tryParse((v ?? '').trim());
+                if (val == null || val <= 0) return 'Enter km';
+                return null;
+              },
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -653,43 +695,36 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _nextKmCtrl,
-                  focusNode: _nextKmFocus,
-                  scrollPadding: const EdgeInsets.only(bottom: 120),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                  ],
-                  decoration: const InputDecoration(
-                    labelText: 'Next Due km',
-                    prefixIcon: Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
-                  ),
+          ResponsiveTwoFieldRow(
+            gap: 10,
+            left: TextFormField(
+              controller: _nextKmCtrl,
+              focusNode: _nextKmFocus,
+              scrollPadding: const EdgeInsets.only(bottom: 120),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Next Due km',
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                prefixIconConstraints: BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 34,
                 ),
+                prefixIcon:
+                    Icon(PhosphorIconsRegular.arrowsClockwise, size: 16),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextFormField(
-                  controller: _nextDateCtrl,
-                  readOnly: true,
-                  onTap: () => _pickDate(_nextDateCtrl),
-                  decoration: InputDecoration(
-                    labelText: 'Next Due Date',
-                    prefixIcon: const Icon(PhosphorIconsRegular.calendar, size: 18),
-                    suffixIcon: _nextDateCtrl.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(PhosphorIconsRegular.xCircle, size: 16),
-                            onPressed: () => setState(() => _nextDateCtrl.clear()),
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-            ],
+            ),
+            right: CompactDateField(
+              controller: _nextDateCtrl,
+              labelText: 'Next Due Date',
+              onTap: () => _pickDate(_nextDateCtrl),
+              onClear: () => setState(() => _nextDateCtrl.clear()),
+            ),
           ),
           const SizedBox(height: 12),
 

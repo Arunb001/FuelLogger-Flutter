@@ -350,7 +350,12 @@ class HomeView extends StatelessWidget {
         onRefresh: () => garage.loadGarage(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
+          padding: EdgeInsets.fromLTRB(
+            0,
+            4,
+            0,
+            100 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(

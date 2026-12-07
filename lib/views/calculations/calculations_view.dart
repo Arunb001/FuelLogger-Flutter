@@ -35,7 +35,12 @@ class _CalculationsViewState extends State<CalculationsView> {
         onRefresh: () => garage.loadGarage(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            14,
+            16,
+            100 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(

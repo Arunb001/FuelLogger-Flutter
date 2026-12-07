@@ -4,9 +4,11 @@ import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/driving_licence.dart';
 import '../models/telemetry_summary.dart';
 import '../services/supabase_service.dart';
 import '../services/telemetry_engine.dart';
+import '../services/telemetry_service.dart';
 import '../services/cache_service.dart';
 import '../services/csv_service.dart';
 import '../services/notification_service.dart';
@@ -18,6 +20,8 @@ class GarageProvider extends ChangeNotifier {
   List<ServiceLog> _serviceLogs = [];
   List<FuelCard> _fuelCards = [];
   List<VehicleInsurance> _insurances = [];
+  List<DrivingLicence> _drivingLicences = [];
+  final List<Future<void>> _inFlightTypeOps = [];
   TelemetrySummary _summary = TelemetrySummary.empty();
   ServiceSummary _serviceSummary = ServiceSummary.empty();
   bool _isLoading = false;
@@ -38,6 +42,7 @@ class GarageProvider extends ChangeNotifier {
     _serviceLogs = [];
     _fuelCards = [];
     _insurances = [];
+    _drivingLicences = [];
     _summary = TelemetrySummary.empty();
     _serviceSummary = ServiceSummary.empty();
     _fuelTypes = CacheService.getCachedFuelTypes();
@@ -110,12 +115,21 @@ class GarageProvider extends ChangeNotifier {
         _insurances = _sortInsurances(cachedInsurances);
       }
     }
+    _drivingLicences = _sortDrivingLicences(
+      CacheService.getCachedDrivingLicences(),
+    );
     _fuelTypes = CacheService.getCachedFuelTypes();
     _serviceTypes = CacheService.getCachedServiceTypes();
   }
 
   List<VehicleInsurance> _sortInsurances(List<VehicleInsurance> items) {
     final sorted = List<VehicleInsurance>.from(items);
+    sorted.sort((a, b) => b.validTo.compareTo(a.validTo));
+    return sorted;
+  }
+
+  List<DrivingLicence> _sortDrivingLicences(List<DrivingLicence> items) {
+    final sorted = List<DrivingLicence>.from(items);
     sorted.sort((a, b) => b.validTo.compareTo(a.validTo));
     return sorted;
   }
@@ -137,6 +151,7 @@ class GarageProvider extends ChangeNotifier {
   List<ServiceLog> get serviceLogs => _serviceLogs;
   List<FuelCard> get fuelCards => _fuelCards;
   List<VehicleInsurance> get insurances => _insurances;
+  List<DrivingLicence> get drivingLicences => _drivingLicences;
   FuelCard? get primaryFuelCard {
     for (final c in _fuelCards) {
       if (c.isPrimary) return c;
@@ -206,6 +221,8 @@ class GarageProvider extends ChangeNotifier {
 
       await _loadLogsForActiveVehicle();
       await _loadFuelCardsAndResetIfNeeded();
+      await _loadDrivingLicences();
+      TelemetryService.updateVehicleCount(_vehicles.length);
       NotificationService.syncRemoteAnnouncements();
     } catch (_) {
     } finally {
@@ -335,6 +352,11 @@ class GarageProvider extends ChangeNotifier {
         _vehicles.add(created);
       }
       await switchVehicle(created);
+      TelemetryService.updateVehicleCount(_vehicles.length);
+      TelemetryService.logEvent(
+        'vehicle_added',
+        {'total_vehicles': _vehicles.length},
+      );
       return true;
     }
     return false;
@@ -395,6 +417,7 @@ class GarageProvider extends ChangeNotifier {
       } else {
         notifyListeners();
       }
+      TelemetryService.updateVehicleCount(_vehicles.length);
       return true;
     }
     return false;
@@ -444,6 +467,7 @@ class GarageProvider extends ChangeNotifier {
     if (updatedVehicle != null) {
       await NotificationService.evaluatePucForVehicle(updatedVehicle!);
     }
+    TelemetryService.logEvent('puc_updated');
     notifyListeners();
     return true;
   }
@@ -535,6 +559,7 @@ class GarageProvider extends ChangeNotifier {
     if (updatedVehicle != null) {
       await NotificationService.evaluateFcForVehicle(updatedVehicle!);
     }
+    TelemetryService.logEvent('fc_updated');
     notifyListeners();
     return true;
   }
@@ -606,6 +631,7 @@ class GarageProvider extends ChangeNotifier {
       _insurances = _sortInsurances(fresh);
       await NotificationService.evaluateInsuranceForVehicle(
           _activeVehicle!, _insurances);
+      TelemetryService.logEvent('insurance_added');
       notifyListeners();
       return true;
     }
@@ -640,6 +666,75 @@ class GarageProvider extends ChangeNotifier {
       await CacheService.saveCachedInsurances(vehicleId, _insurances);
       await NotificationService.evaluateInsuranceForVehicle(
           _activeVehicle!, _insurances);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  // ── User-Scoped Driving Licences CRUD (M10.5 FEAT-01) ──
+
+  Future<void> _loadDrivingLicences() async {
+    final fetched = await SupabaseService.getDrivingLicences();
+    _drivingLicences = _sortDrivingLicences(fetched);
+    await NotificationService.evaluateDrivingLicences(_drivingLicences);
+  }
+
+  Future<bool> addDrivingLicence({
+    required String licenceNo,
+    String? remark,
+    required String validFrom,
+    required String validTo,
+  }) async {
+    final cleanNo = licenceNo.trim();
+    if (cleanNo.isEmpty) return false;
+    final cleanRemark =
+        (remark != null && remark.trim().isNotEmpty) ? remark.trim() : null;
+
+    final entry = DrivingLicence(
+      id: '',
+      userId: SupabaseService.userId,
+      licenceNo: cleanNo,
+      remark: cleanRemark,
+      validFrom: validFrom.trim(),
+      validTo: validTo.trim(),
+    );
+    final created = await SupabaseService.addDrivingLicence(entry);
+    if (created != null) {
+      final fresh = await SupabaseService.getDrivingLicences();
+      _drivingLicences = _sortDrivingLicences(fresh);
+      await NotificationService.evaluateDrivingLicences(_drivingLicences);
+      TelemetryService.logEvent(
+        'driving_licence_added',
+        {'total_licences': _drivingLicences.length},
+      );
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> updateDrivingLicence(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final ok = await SupabaseService.updateDrivingLicence(id, data);
+    if (ok) {
+      final fresh = await SupabaseService.getDrivingLicences();
+      _drivingLicences = _sortDrivingLicences(fresh);
+      await NotificationService.evaluateDrivingLicences(_drivingLicences);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> deleteDrivingLicence(String id) async {
+    final ok = await SupabaseService.deleteDrivingLicence(id);
+    if (ok) {
+      _drivingLicences.removeWhere((d) => d.id == id);
+      await CacheService.saveCachedDrivingLicences(_drivingLicences);
+      await NotificationService.evaluateDrivingLicences(_drivingLicences);
       notifyListeners();
       return true;
     }
@@ -715,6 +810,10 @@ class GarageProvider extends ChangeNotifier {
         await _adjustFuelCardUsage(cleanCardId, fuelCost);
       }
       await _loadLogsForActiveVehicle();
+      TelemetryService.logEvent('fuel_logged', {
+        'is_partial': fuelFillFlag != 'F',
+        'has_fuel_card': cleanCardId != null,
+      });
       return true;
     }
     return false;
@@ -845,6 +944,7 @@ class GarageProvider extends ChangeNotifier {
     final created = await SupabaseService.addFuelCard(entry);
     if (created != null) {
       await _loadFuelCardsAndResetIfNeeded();
+      TelemetryService.logEvent('fuel_card_added');
       notifyListeners();
       return true;
     }
@@ -938,6 +1038,10 @@ class GarageProvider extends ChangeNotifier {
     final created = await SupabaseService.addServiceLog(entry);
     if (created != null) {
       await _loadLogsForActiveVehicle();
+      TelemetryService.logEvent(
+        'service_logged',
+        {'service_type': entry.serviceType},
+      );
       return true;
     }
     return false;
@@ -987,6 +1091,10 @@ class GarageProvider extends ChangeNotifier {
     );
 
     await _loadLogsForActiveVehicle();
+    TelemetryService.logEvent(
+      'csv_imported',
+      {'rows_count': parsed.length},
+    );
     return parsed.length;
   }
 
@@ -994,67 +1102,156 @@ class GarageProvider extends ChangeNotifier {
     return CsvService.exportLogsToCsv(_fuelLogs);
   }
 
+  Future<void> _drainInFlightTypeOps() async {
+    while (_inFlightTypeOps.isNotEmpty) {
+      final batch = List<Future<void>>.from(_inFlightTypeOps);
+      _inFlightTypeOps.clear();
+      await Future.wait(batch);
+    }
+  }
+
+  /// Checks whether any cached or loaded fuel log uses [fuelType].
+  bool hasFuelTypeHistory(String fuelType) {
+    final clean = fuelType.trim().toLowerCase();
+    if (clean.isEmpty) return false;
+    if (_fuelLogs.any((l) => l.fuelType.trim().toLowerCase() == clean)) {
+      return true;
+    }
+    for (final v in _vehicles) {
+      if (CacheService.getCachedLogs(v.id)
+          .any((l) => l.fuelType.trim().toLowerCase() == clean)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Checks whether any cached or loaded service log uses [serviceType].
+  bool hasServiceTypeHistory(String serviceType) {
+    final clean = serviceType.trim().toLowerCase();
+    if (clean.isEmpty) return false;
+    if (_serviceLogs.any((s) => s.serviceType.trim().toLowerCase() == clean)) {
+      return true;
+    }
+    for (final v in _vehicles) {
+      if (CacheService.getCachedServiceLogs(v.id)
+          .any((s) => s.serviceType.trim().toLowerCase() == clean)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Synchronizes active fuel types and user-defined colors between Supabase DB, local cache, and vehicle logs.
+  ///
+  /// Retired/deleted fuel types are never re-inserted from historical [logs] once
+  /// active cloud types (or local user customization) already exist.
   Future<void> syncFuelTypesWithCloudAndLogs(List<FuelLog> logs) async {
     final uid = SupabaseService.userId;
+    await _drainInFlightTypeOps();
 
-    // 1. Fetch from cloud database (Supabase fuel_types table)
-    final cloudTypes = await SupabaseService.getCloudFuelTypes();
+    // Flush any queued offline/race deletes before reading cloud list.
+    final pendingDeletes = CacheService.getPendingFuelTypeDeletes(uid);
+    final Set<String> remainingPendingLower = {};
+    for (final pending in pendingDeletes) {
+      final deleted = await SupabaseService.deleteCloudFuelType(pending);
+      if (deleted) {
+        await CacheService.removePendingFuelTypeDelete(pending, uid);
+      } else {
+        remainingPendingLower.add(pending.toLowerCase().trim());
+      }
+    }
+
+    final bool hadSavedLocal = CacheService.hasCachedFuelTypes(uid);
+
+    // 1. Fetch from cloud database (Supabase fuel_types table; null when offline/guest)
+    var cloudTypes = await SupabaseService.getCloudFuelTypes();
 
     // Check if cloud entries are the legacy trigger defaults:
     // (In earlier Supabase setup, trigger on_auth_user_created automatically inserted XP95, XP100, Unleaded, Power)
-    final legacyTriggerNames = {'xp95', 'xp100', 'unleaded', 'power'};
-    final cloudNamesLower = cloudTypes.map((c) => c['name']!.toLowerCase().trim()).toSet();
-    final bool isLegacyTriggerDefault = logs.isEmpty &&
-        ((cloudNamesLower.length == 4 && cloudNamesLower.containsAll(legacyTriggerNames)) ||
-         (cloudNamesLower.contains('unleaded') && cloudNamesLower.contains('power') && cloudNamesLower.length >= 3));
+    if (cloudTypes != null && logs.isEmpty) {
+      final legacyTriggerNames = {'xp95', 'xp100', 'unleaded', 'power'};
+      final cloudNamesLower =
+          cloudTypes.map((c) => c['name']!.toLowerCase().trim()).toSet();
+      final bool isLegacyTriggerDefault =
+          (cloudNamesLower.length == 4 &&
+              cloudNamesLower.containsAll(legacyTriggerNames)) ||
+          (cloudNamesLower.contains('unleaded') &&
+              cloudNamesLower.contains('power') &&
+              cloudNamesLower.length >= 3);
 
-    if (isLegacyTriggerDefault) {
-      // Clean legacy trigger fuel types out of the cloud DB for this new user
-      for (final item in cloudTypes) {
-        await SupabaseService.deleteCloudFuelType(item['name']!);
+      if (isLegacyTriggerDefault) {
+        // Clean legacy trigger fuel types out of the cloud DB for this new user
+        for (final item in cloudTypes) {
+          await SupabaseService.deleteCloudFuelType(item['name']!);
+        }
+        cloudTypes = [];
       }
-      cloudTypes.clear();
     }
 
     final List<String> result = [];
-    if (cloudTypes.isNotEmpty) {
+    final Set<String> seenLower = {};
+
+    void addUnique(String name) {
+      final clean = name.trim();
+      final lower = clean.toLowerCase();
+      if (clean.isEmpty || remainingPendingLower.contains(lower)) return;
+      if (seenLower.add(lower)) {
+        result.add(clean);
+      }
+    }
+
+    if (cloudTypes != null && cloudTypes.isNotEmpty) {
       for (final item in cloudTypes) {
         final rawName = item['name']!;
         final color = item['color']!;
-        final name = (rawName == 'Standard / Unleaded') ? 'Standard petrol' : rawName;
-        if (!result.contains(name)) {
-          result.add(name);
+        final name =
+            (rawName == 'Standard / Unleaded') ? 'Standard petrol' : rawName;
+        if (!remainingPendingLower.contains(name.toLowerCase().trim())) {
+          addUnique(name);
+          await CacheService.setFuelColorHex(name, color, uid);
         }
-        await CacheService.setFuelColorHex(name, color, uid);
+      }
+    } else if (cloudTypes != null && cloudTypes.isEmpty) {
+      // Cloud returned empty rows: seed from logs ONLY for first-time / legacy migration.
+      if (hadSavedLocal) {
+        for (final c in CacheService.getCachedFuelTypes(uid)) {
+          final name = (c == 'Standard / Unleaded') ? 'Standard petrol' : c;
+          addUnique(name);
+        }
+      } else {
+        for (final l in logs) {
+          final lt = l.fuelType.trim();
+          if (lt.isEmpty) continue;
+          final name = (lt == 'Standard / Unleaded') ? 'Standard petrol' : lt;
+          final lower = name.toLowerCase();
+          if (!remainingPendingLower.contains(lower) && seenLower.add(lower)) {
+            result.add(name);
+            final cHex = CacheService.getFuelColorHex(name, uid);
+            await SupabaseService.addCloudFuelType(name, cHex);
+            await CacheService.setFuelColorHex(name, cHex, uid);
+          }
+        }
       }
     } else {
-      // Fallback to local user-scoped cache
-      final cached = CacheService.getCachedFuelTypes(uid);
-      for (final c in cached) {
-        final name = (c == 'Standard / Unleaded') ? 'Standard petrol' : c;
-        if (!result.contains(name)) {
-          result.add(name);
+      // Guest or offline (`cloudTypes == null`): respect previously saved active list
+      // without resurrecting deleted types from historical logs.
+      if (hadSavedLocal) {
+        for (final c in CacheService.getCachedFuelTypes(uid)) {
+          final name = (c == 'Standard / Unleaded') ? 'Standard petrol' : c;
+          addUnique(name);
+        }
+      } else {
+        for (final l in logs) {
+          final lt = l.fuelType.trim();
+          if (lt.isEmpty) continue;
+          final name = (lt == 'Standard / Unleaded') ? 'Standard petrol' : lt;
+          addUnique(name);
         }
       }
     }
 
-    // 2. Self-heal from user's actual fuel logs:
-    // If the user's logs contain fuel types (e.g. 'XP95', 'XP100', 'Standard petrol'),
-    // EVERY fuel type in their logs must be available in their active fuel types list!
-    final logFuelTypes = logs.map((l) => l.fuelType.trim()).where((t) => t.isNotEmpty).toSet();
-    for (final lt in logFuelTypes) {
-      final name = (lt == 'Standard / Unleaded') ? 'Standard petrol' : lt;
-      if (!result.contains(name)) {
-        result.add(name);
-        final cHex = CacheService.getFuelColorHex(name, uid);
-        await SupabaseService.addCloudFuelType(name, cHex);
-        await CacheService.setFuelColorHex(name, cHex, uid);
-      }
-    }
-
-    // 3. For a brand new user (0 cloud entries, 0 logs, empty list):
-    // Strictly ONE default fuel: "Standard petrol"
+    // For a brand new user with 0 entries, ensure at least ONE default fuel: "Standard petrol"
     if (result.isEmpty) {
       result.add('Standard petrol');
       await SupabaseService.addCloudFuelType('Standard petrol', '#FF5252');
@@ -1068,24 +1265,41 @@ class GarageProvider extends ChangeNotifier {
 
   void addCustomFuelType(String name) {
     final clean = name.trim();
-    if (clean.isNotEmpty && !_fuelTypes.contains(clean)) {
+    if (clean.isNotEmpty &&
+        !_fuelTypes.any((e) => e.toLowerCase() == clean.toLowerCase())) {
       _fuelTypes.insert(0, clean);
       final uid = SupabaseService.userId;
       final colorHex = CacheService.getFuelColorHex(clean, uid);
       CacheService.saveCachedFuelTypes(_fuelTypes, uid);
-      SupabaseService.addCloudFuelType(clean, colorHex);
+      final op = () async {
+        await CacheService.removePendingFuelTypeDelete(clean, uid);
+        await SupabaseService.addCloudFuelType(clean, colorHex);
+      }();
+      _inFlightTypeOps.add(op);
       notifyListeners();
     }
   }
 
   void removeCustomFuelType(String name) {
-    if (_fuelTypes.length > 1) {
-      _fuelTypes.remove(name);
-      final uid = SupabaseService.userId;
-      CacheService.saveCachedFuelTypes(_fuelTypes, uid);
-      SupabaseService.deleteCloudFuelType(name);
-      notifyListeners();
-    }
+    if (_fuelTypes.length <= 1) return;
+    final cleanTarget = name.trim().toLowerCase();
+    final idx = _fuelTypes.indexWhere(
+      (existing) => existing.trim().toLowerCase() == cleanTarget,
+    );
+    if (idx == -1) return;
+
+    final removed = _fuelTypes.removeAt(idx);
+    final uid = SupabaseService.userId;
+    CacheService.saveCachedFuelTypes(_fuelTypes, uid);
+    final op = () async {
+      await CacheService.addPendingFuelTypeDelete(removed, uid);
+      final ok = await SupabaseService.deleteCloudFuelType(removed);
+      if (ok) {
+        await CacheService.removePendingFuelTypeDelete(removed, uid);
+      }
+    }();
+    _inFlightTypeOps.add(op);
+    notifyListeners();
   }
 
   Future<void> updateFuelTypeColor(String name, String hexColor) async {
@@ -1095,10 +1309,24 @@ class GarageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ── Service Types CRUD & Sync (P7.4) ──
+  // ── Service Types CRUD & Sync (P7.4 / BUG-02) ──
 
   Future<void> syncServiceTypesWithCloudAndLogs(List<ServiceLog> logs) async {
     final uid = SupabaseService.userId;
+    await _drainInFlightTypeOps();
+
+    final pendingDeletes = CacheService.getPendingServiceTypeDeletes(uid);
+    final Set<String> remainingPendingLower = {};
+    for (final pending in pendingDeletes) {
+      final deleted = await SupabaseService.deleteCloudServiceType(pending);
+      if (deleted) {
+        await CacheService.removePendingServiceTypeDelete(pending, uid);
+      } else {
+        remainingPendingLower.add(pending.toLowerCase().trim());
+      }
+    }
+
+    final bool hadSavedLocal = CacheService.hasCachedServiceTypes(uid);
     final cloudTypes = await SupabaseService.getCloudServiceTypes();
 
     final List<String> result = [];
@@ -1106,7 +1334,9 @@ class GarageProvider extends ChangeNotifier {
 
     void addUnique(String raw) {
       final clean = raw.trim();
-      if (clean.isNotEmpty && seen.add(clean.toLowerCase())) {
+      final lower = clean.toLowerCase();
+      if (clean.isEmpty || remainingPendingLower.contains(lower)) return;
+      if (seen.add(lower)) {
         result.add(clean);
       }
     }
@@ -1115,17 +1345,20 @@ class GarageProvider extends ChangeNotifier {
       for (final item in cloudTypes) {
         addUnique(item);
       }
-    } else {
+    } else if (hadSavedLocal) {
       for (final item in CacheService.getCachedServiceTypes(uid)) {
         addUnique(item);
       }
-    }
-
-    for (final s in logs) {
-      final t = s.serviceType.trim();
-      if (t.isNotEmpty && seen.add(t.toLowerCase())) {
-        result.add(t);
-        await SupabaseService.addCloudServiceType(t);
+    } else {
+      for (final s in logs) {
+        final t = s.serviceType.trim();
+        final lower = t.toLowerCase();
+        if (t.isNotEmpty &&
+            !remainingPendingLower.contains(lower) &&
+            seen.add(lower)) {
+          result.add(t);
+          await SupabaseService.addCloudServiceType(t);
+        }
       }
     }
 
@@ -1150,7 +1383,11 @@ class GarageProvider extends ChangeNotifier {
     _serviceTypes.add(clean);
     final uid = SupabaseService.userId;
     CacheService.saveCachedServiceTypes(_serviceTypes, uid);
-    SupabaseService.addCloudServiceType(clean);
+    final op = () async {
+      await CacheService.removePendingServiceTypeDelete(clean, uid);
+      await SupabaseService.addCloudServiceType(clean);
+    }();
+    _inFlightTypeOps.add(op);
     notifyListeners();
     return true;
   }
@@ -1165,7 +1402,14 @@ class GarageProvider extends ChangeNotifier {
     final removed = _serviceTypes.removeAt(idx);
     final uid = SupabaseService.userId;
     CacheService.saveCachedServiceTypes(_serviceTypes, uid);
-    SupabaseService.deleteCloudServiceType(removed);
+    final op = () async {
+      await CacheService.addPendingServiceTypeDelete(removed, uid);
+      final ok = await SupabaseService.deleteCloudServiceType(removed);
+      if (ok) {
+        await CacheService.removePendingServiceTypeDelete(removed, uid);
+      }
+    }();
+    _inFlightTypeOps.add(op);
     notifyListeners();
     return true;
   }

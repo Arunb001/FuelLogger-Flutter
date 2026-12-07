@@ -212,9 +212,24 @@ class _LogsViewState extends State<LogsView> {
     final c = context.appColors;
     final garage = context.read<GarageProvider>();
     String editDate = log.date;
-    String editFuelType = garage.fuelTypes.contains(log.fuelType)
-        ? log.fuelType
-        : (garage.fuelTypes.isNotEmpty ? garage.fuelTypes.first : log.fuelType);
+    final List<String> availableFuelTypes = List<String>.from(garage.fuelTypes);
+    final rawLogFuel = log.fuelType.trim();
+    if (rawLogFuel.isNotEmpty &&
+        !availableFuelTypes.any(
+          (ft) => ft.toLowerCase() == rawLogFuel.toLowerCase(),
+        )) {
+      availableFuelTypes.insert(0, rawLogFuel);
+    }
+    String editFuelType = rawLogFuel.isNotEmpty
+        ? availableFuelTypes.firstWhere(
+            (ft) => ft.toLowerCase() == rawLogFuel.toLowerCase(),
+            orElse: () => availableFuelTypes.isNotEmpty
+                ? availableFuelTypes.first
+                : rawLogFuel,
+          )
+        : (availableFuelTypes.isNotEmpty
+            ? availableFuelTypes.first
+            : log.fuelType);
     String? editCardId = garage.fuelCards.any((fc) => fc.id == log.fuelCardId)
         ? log.fuelCardId
         : null;
@@ -287,11 +302,12 @@ class _LogsViewState extends State<LogsView> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    if (garage.fuelTypes.isNotEmpty) ...[
+                    if (availableFuelTypes.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
-                        value: garage.fuelTypes.contains(editFuelType)
+                        isExpanded: true,
+                        value: availableFuelTypes.contains(editFuelType)
                             ? editFuelType
-                            : garage.fuelTypes.first,
+                            : availableFuelTypes.first,
                         decoration: const InputDecoration(
                           labelText: 'Fuel Type',
                           prefixIcon: Icon(
@@ -299,9 +315,16 @@ class _LogsViewState extends State<LogsView> {
                             size: 18,
                           ),
                         ),
-                        items: garage.fuelTypes
-                            .map((ft) =>
-                                DropdownMenuItem(value: ft, child: Text(ft)))
+                        items: availableFuelTypes
+                            .map(
+                              (ft) => DropdownMenuItem(
+                                value: ft,
+                                child: Text(
+                                  ft,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            )
                             .toList(),
                         onChanged: (val) {
                           if (val != null) {
@@ -840,7 +863,12 @@ class _LogsViewState extends State<LogsView> {
       child: Container(
         height: MediaQuery.sizeOf(context).height * 0.56,
         alignment: Alignment.center,
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(
+          24,
+          24,
+          24,
+          100 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -898,7 +926,12 @@ class _LogsViewState extends State<LogsView> {
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        8,
+        12,
+        100 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       itemCount: months.length,
       itemBuilder: (context, mIdx) {
         final mk = months[mIdx];

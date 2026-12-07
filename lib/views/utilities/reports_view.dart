@@ -7,6 +7,7 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/report_service.dart';
+import '../../services/telemetry_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/vehicle_appbar_title.dart';
@@ -52,6 +53,10 @@ class _ReportsViewState extends State<ReportsView> {
         mimeType: 'text/csv',
       );
       if (mounted && res != null) {
+        TelemetryService.logEvent(
+          'report_exported',
+          {'format': 'csv', 'scope': 'backup'},
+        );
         showCustomSnackBar(context, '$fileName downloaded!');
       }
     } catch (e) {
@@ -165,6 +170,10 @@ class _ReportsViewState extends State<ReportsView> {
       );
 
       if (mounted && saved != null) {
+        TelemetryService.logEvent(
+          'report_exported',
+          {'format': ext, 'scope': scopeSlug},
+        );
         showCustomSnackBar(context, '$fileName saved!');
       }
     } catch (e) {

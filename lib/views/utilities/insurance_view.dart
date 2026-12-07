@@ -7,6 +7,7 @@ import '../../models/vehicle_insurance.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/compact_date_field.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
@@ -290,55 +291,34 @@ class InsuranceView extends StatelessWidget {
                                   : null,
                         ),
                         const SizedBox(height: 12),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: fromCtrl,
-                                readOnly: true,
-                                onTap: () =>
-                                    pickDate(modalCtx, fromCtrl, setModalState),
-                                decoration: const InputDecoration(
-                                  labelText: 'Valid From *',
-                                  prefixIcon: Icon(
-                                    PhosphorIconsRegular.calendar,
-                                    size: 18,
-                                  ),
-                                ),
-                                validator: (v) =>
-                                    DateTime.tryParse((v ?? '').trim()) == null
-                                        ? 'Required'
-                                        : null,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextFormField(
-                                controller: toCtrl,
-                                readOnly: true,
-                                onTap: () =>
-                                    pickDate(modalCtx, toCtrl, setModalState),
-                                decoration: const InputDecoration(
-                                  labelText: 'Valid To *',
-                                  prefixIcon: Icon(
-                                    PhosphorIconsRegular.calendar,
-                                    size: 18,
-                                  ),
-                                ),
-                                validator: (v) {
-                                  final end = DateTime.tryParse((v ?? '').trim());
-                                  if (end == null) return 'Required';
-                                  final start =
-                                      DateTime.tryParse(fromCtrl.text.trim());
-                                  if (start != null && end.isBefore(start)) {
-                                    return 'Must be >= Valid From';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                          ],
+                        ResponsiveTwoFieldRow(
+                          gap: 10,
+                          left: CompactDateField(
+                            controller: fromCtrl,
+                            labelText: 'Valid From *',
+                            onTap: () =>
+                                pickDate(modalCtx, fromCtrl, setModalState),
+                            validator: (v) =>
+                                DateTime.tryParse((v ?? '').trim()) == null
+                                    ? 'Required'
+                                    : null,
+                          ),
+                          right: CompactDateField(
+                            controller: toCtrl,
+                            labelText: 'Valid To *',
+                            onTap: () =>
+                                pickDate(modalCtx, toCtrl, setModalState),
+                            validator: (v) {
+                              final end = DateTime.tryParse((v ?? '').trim());
+                              if (end == null) return 'Required';
+                              final start =
+                                  DateTime.tryParse(fromCtrl.text.trim());
+                              if (start != null && end.isBefore(start)) {
+                                return 'Must be >= Valid From';
+                              }
+                              return null;
+                            },
+                          ),
                         ),
                         const SizedBox(height: 20),
                         ElevatedButton.icon(

@@ -1,6 +1,6 @@
 # Privacy Policy for Tadren
 
-**Last Updated:** December 3, 2026  
+**Last Updated:** December 7, 2026  
 **Effective Date:** November 23, 2026
 
 Welcome to **Tadren** ("we", "our", or "us"). This Privacy Policy explains how we collect, use, store, and protect your information when you use our mobile application ("App"), developed by Arun Baalaji.
@@ -13,11 +13,12 @@ By installing and using Tadren, you agree to the collection and use of informati
 
 ### A. Information You Provide Directly
 * **Account Information:** When you sign up or log in using Email/Password or Google Sign-In, we collect your email address and authentication identifier to authenticate your account and synchronize your data across devices.
-* **Vehicle & Telemetry Data:** Vehicle nicknames, optional Pollution Certificate (PUC) expiry dates and renewal cycles, optional Vehicle Fitness Certificate (FC) validity dates and renewal intervals, optional user-entered motor insurance policy names and validity dates, fuel fill-up logs (odometer readings, fuel volume in liters, fuel price/cost, fuel type, fuel density, optional fuel station name, optional personal remarks, optional link to a user-created fuel card label, and timestamps), optional fuel card names with user-entered monthly spending budgets and reset day, vehicle service & maintenance records (service date, odometer, service type, optional service name, cost, workshop name, next service target, and notes), and custom fuel and service type preferences.
+* **Vehicle & Telemetry Data:** Vehicle nicknames, optional Pollution Certificate (PUC) expiry dates and renewal cycles, optional Vehicle Fitness Certificate (FC) validity dates and renewal intervals, optional user-entered motor insurance policy names and validity dates, optional personal or driver licence reference details and validity dates, fuel fill-up logs (odometer readings, fuel volume in liters, fuel price/cost, fuel type, fuel density, optional fuel station name, optional personal remarks, optional link to a user-created fuel card label, and timestamps), optional fuel card names with user-entered monthly spending budgets and reset day, vehicle service & maintenance records (service date, odometer, service type, optional service name, cost, workshop name, next service target, and notes), and custom fuel and service type preferences.
 
-### B. Automatically Stored Local Data
-* **Local Offline Cache:** To provide fast, offline-first performance, vehicle preferences, recent telemetry calculations, fuel card budget progress, notification inbox history, reminder settings, and fuel types are cached locally on your device using Android private storage (`SharedPreferences`).
-* **Local Notification Permission (`POST_NOTIFICATIONS`):** With your permission on Android 13+, Tadren schedules local on-device reminders for upcoming maintenance due dates/km, fill-up check-ins, mileage milestones, and occasional in-app announcements/wishes. Notifications can be turned off anytime in the App's Settings or Android System Settings.
+### B. Automatically Stored Local Data & Diagnostics
+* **Local Offline Cache:** To provide fast, offline-first performance, vehicle preferences, recent telemetry calculations, fuel card budget progress, driving licence validity records, notification inbox history, reminder settings, and fuel types are cached locally on your device using Android private storage (`SharedPreferences`).
+* **Crash Logs & Anonymized Feature Usage:** Tadren uses **Firebase Crashlytics** and **Firebase Analytics** solely to diagnose unexpected app crashes and measure anonymous, non-PII feature usage counts (such as fill-up logging, report exports, CSV imports, and glovebox tracker usage) to improve reliability and guide future product updates. Crash diagnostics and analytics events never include personal emails, notes, remarks, or licence numbers.
+* **Local Notification Permission (`POST_NOTIFICATIONS`):** With your permission on Android 13+, Tadren schedules local on-device reminders for upcoming maintenance due dates/km, PUC/FC/Insurance/Driving Licence expiry dates, fill-up check-ins, mileage milestones, and occasional in-app announcements/wishes. Notifications can be turned off anytime in the App's Settings or Android System Settings.
 
 ### C. Information We DO NOT Collect
 * **No Real-Time GPS / Location Data:** We do not track, collect, or monitor your geographic location or GPS coordinates.
@@ -31,7 +32,7 @@ By installing and using Tadren, you agree to the collection and use of informati
 
 We use the collected information exclusively to:
 * Provide, calculate, and display fuel economy, average mileage, cost per kilometer, maintenance schedules, and distance telemetry.
-* Deliver local vehicle maintenance, PUC, Insurance, and Vehicle FC reminders, fill-up nudges, and milestone notifications on your device.
+* Deliver local vehicle maintenance, PUC, Insurance, Vehicle FC, and Driving Licence reminders, fill-up nudges, and milestone notifications on your device.
 * Synchronize your garage, fill-up records, and service history securely with cloud storage (Supabase PostgreSQL).
 * Authenticate your identity and protect against unauthorized access.
 * Allow seamless data export, offline PDF/CSV report generation, and backup (CSV transfer).
@@ -51,6 +52,7 @@ We use the collected information exclusively to:
 Tadren utilizes the following third-party infrastructure to deliver core functionality:
 * **Supabase (Backend as a Service):** Used for cloud database hosting (PostgreSQL) and user authentication. Supabase complies with SOC 2 Type II and GDPR standards.
 * **Google Play Services (Google Sign-In):** Used solely for optional, native one-tap authentication if you choose to sign in with your Google Account.
+* **Google Firebase (Crashlytics & Analytics):** Used for anonymized crash diagnostics and non-PII feature usage analytics (configured strictly in isolated DEV and PROD Firebase environments).
 
 ---
 
