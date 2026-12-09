@@ -316,7 +316,7 @@ void main() {
       await tester.tap(find.text('Service'));
       await tester.pumpAndSettle();
 
-      final segTopY = tester.getTopLeft(find.byType(ModeToggleBar)).dy;
+      final segTopY = tester.getTopLeft(find.byWidgetPredicate((w) => w is CockpitSegmentedBar)).dy;
       expect(segTopY, lessThan(130));
 
       await tester.pumpWidget(_wrap(garage: garage, child: const LogsView()));

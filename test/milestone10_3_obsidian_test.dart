@@ -398,7 +398,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byTooltip('Close'), findsNothing);
-        expect(tester.getSize(find.byType(ModeToggleBar)).height, equals(36.0));
+        expect(
+          tester
+              .getSize(find.byWidgetPredicate((w) => w is CockpitSegmentedBar))
+              .height,
+          equals(36.0),
+        );
         expect(
           tester.getBottomRight(find.text('Mark Fill-Up')).dy,
           lessThanOrEqualTo(780.0),
@@ -502,7 +507,12 @@ void main() {
         await tester.pump();
 
         expect(find.byKey(const Key('insights_customize_fuel_colors_btn')), findsNothing);
-        expect(tester.getSize(find.byType(ModeToggleBar)).height, equals(38.0));
+        expect(
+          tester
+              .getSize(find.byWidgetPredicate((w) => w is CockpitSegmentedBar))
+              .height,
+          equals(38.0),
+        );
         final avgText = tester.widget<Text>(find.text('35.00 km/l').first);
         expect(avgText.style?.color, AppSemanticColors.dark.textPrimary);
 

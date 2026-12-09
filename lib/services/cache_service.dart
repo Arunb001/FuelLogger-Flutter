@@ -5,7 +5,9 @@ import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/vehicle_permit.dart';
 import '../models/driving_licence.dart';
+import '../models/trip.dart';
 import '../models/app_update_config.dart';
 import '../models/app_notification.dart';
 import 'supabase_service.dart';
@@ -18,6 +20,8 @@ class CacheService {
   static const String _keyPrefixLogs = 'cached_logs_';
   static const String _keyPrefixServiceLogs = 'cached_service_logs_';
   static const String _keyPrefixInsurances = 'cached_insurances_';
+  static const String _keyPrefixPermits = 'cached_permits_';
+  static const String _keyPrefixTrips = 'cached_trips_';
   static const String _keyHomeSummary = 'cached_home_summary_';
   static const String _keyFuelTypes = 'cached_fuel_types';
   static const String _keyFuelColors = 'cached_fuel_colors';
@@ -455,6 +459,56 @@ class CacheService {
     if (vehicleId.isEmpty) return;
     final list = policies.map((p) => p.toJson()).toList();
     await _prefs?.setString('$_keyPrefixInsurances$vehicleId', jsonEncode(list));
+  }
+
+  // ── Commercial Vehicle Permits Cache (M11 FEAT-02) ──
+
+  static List<VehiclePermit> getCachedPermits(String vehicleId) {
+    if (vehicleId.isEmpty) return [];
+    final raw = _prefs?.getString('$_keyPrefixPermits$vehicleId');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map((e) => VehiclePermit.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveCachedPermits(
+      String vehicleId, List<VehiclePermit> permits) async {
+    if (vehicleId.isEmpty) return;
+    try {
+      final list = permits.map((p) => p.toJson()).toList();
+      await _prefs?.setString('$_keyPrefixPermits$vehicleId', jsonEncode(list));
+    } catch (_) {}
+  }
+
+  // ── Trips & Trip Items Cache (M11 FEAT-03) ──
+
+  static List<Trip> getCachedTrips(String vehicleId) {
+    if (vehicleId.isEmpty) return [];
+    final raw = _prefs?.getString('$_keyPrefixTrips$vehicleId');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .map((e) => Trip.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> saveCachedTrips(
+      String vehicleId, List<Trip> trips) async {
+    if (vehicleId.isEmpty) return;
+    try {
+      final list = trips.map((t) => t.toJson()).toList();
+      await _prefs?.setString('$_keyPrefixTrips$vehicleId', jsonEncode(list));
+    } catch (_) {}
   }
 
   // ── User-Scoped Driving Licences Cache (M10.5 FEAT-01) ──

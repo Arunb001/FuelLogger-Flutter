@@ -4,11 +4,15 @@ import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/vehicle_permit.dart';
 import '../models/driving_licence.dart';
+import '../models/trip.dart';
+import '../models/trip_item.dart';
 import '../models/telemetry_summary.dart';
 import '../services/supabase_service.dart';
 import '../services/telemetry_engine.dart';
 import '../services/telemetry_service.dart';
+import '../services/trip_cost_calculator.dart';
 import '../services/cache_service.dart';
 import '../services/csv_service.dart';
 import '../services/notification_service.dart';
@@ -20,7 +24,10 @@ class GarageProvider extends ChangeNotifier {
   List<ServiceLog> _serviceLogs = [];
   List<FuelCard> _fuelCards = [];
   List<VehicleInsurance> _insurances = [];
+  List<VehiclePermit> _permits = [];
   List<DrivingLicence> _drivingLicences = [];
+  List<Trip> _trips = [];
+  String? _lastTripError;
   final List<Future<void>> _inFlightTypeOps = [];
   TelemetrySummary _summary = TelemetrySummary.empty();
   ServiceSummary _serviceSummary = ServiceSummary.empty();
@@ -42,7 +49,10 @@ class GarageProvider extends ChangeNotifier {
     _serviceLogs = [];
     _fuelCards = [];
     _insurances = [];
+    _permits = [];
     _drivingLicences = [];
+    _trips = [];
+    _lastTripError = null;
     _summary = TelemetrySummary.empty();
     _serviceSummary = ServiceSummary.empty();
     _fuelTypes = CacheService.getCachedFuelTypes();
@@ -114,6 +124,14 @@ class GarageProvider extends ChangeNotifier {
       if (cachedInsurances.isNotEmpty) {
         _insurances = _sortInsurances(cachedInsurances);
       }
+      final cachedPermits = CacheService.getCachedPermits(_activeVehicle!.id);
+      if (cachedPermits.isNotEmpty) {
+        _permits = _sortPermits(cachedPermits);
+      }
+      final cachedTrips = CacheService.getCachedTrips(_activeVehicle!.id);
+      if (cachedTrips.isNotEmpty) {
+        _trips = _sortTrips(cachedTrips);
+      }
     }
     _drivingLicences = _sortDrivingLicences(
       CacheService.getCachedDrivingLicences(),
@@ -125,6 +143,25 @@ class GarageProvider extends ChangeNotifier {
   List<VehicleInsurance> _sortInsurances(List<VehicleInsurance> items) {
     final sorted = List<VehicleInsurance>.from(items);
     sorted.sort((a, b) => b.validTo.compareTo(a.validTo));
+    return sorted;
+  }
+
+  List<VehiclePermit> _sortPermits(List<VehiclePermit> items) {
+    final sorted = List<VehiclePermit>.from(items);
+    sorted.sort((a, b) => b.validTo.compareTo(a.validTo));
+    return sorted;
+  }
+
+  List<Trip> _sortTrips(List<Trip> items) {
+    final sorted = List<Trip>.from(items);
+    sorted.sort((a, b) {
+      final cmp = b.startedAt.compareTo(a.startedAt);
+      if (cmp != 0) return cmp;
+      if (a.createdAt != null && b.createdAt != null) {
+        return b.createdAt!.compareTo(a.createdAt!);
+      }
+      return 0;
+    });
     return sorted;
   }
 
@@ -151,7 +188,80 @@ class GarageProvider extends ChangeNotifier {
   List<ServiceLog> get serviceLogs => _serviceLogs;
   List<FuelCard> get fuelCards => _fuelCards;
   List<VehicleInsurance> get insurances => _insurances;
+  List<VehiclePermit> get permits => _permits;
   List<DrivingLicence> get drivingLicences => _drivingLicences;
+  List<Trip> get trips => _trips;
+  String? get lastTripError => _lastTripError;
+
+  void clearTripError() {
+    _lastTripError = null;
+  }
+
+  Trip? get openTripForActiveVehicle {
+    for (final t in _trips) {
+      if (t.isOpen) return t;
+    }
+    return null;
+  }
+
+  Trip? tripById(String id) {
+    if (id.isEmpty) return null;
+    for (final t in _trips) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  Set<String> get linkedFuelLogIds {
+    final ids = <String>{};
+    for (final t in _trips) {
+      ids.addAll(t.linkedFuelLogIds);
+    }
+    return ids;
+  }
+
+  Set<String> get linkedServiceLogIds {
+    final ids = <String>{};
+    for (final t in _trips) {
+      ids.addAll(t.linkedServiceLogIds);
+    }
+    return ids;
+  }
+
+  String? tripNameForFuelLog(String fuelLogId) {
+    if (fuelLogId.isEmpty) return null;
+    for (final t in _trips) {
+      if (t.linkedFuelLogIds.contains(fuelLogId)) {
+        return t.tripName;
+      }
+    }
+    return null;
+  }
+
+  String? tripNameForServiceLog(String serviceLogId) {
+    if (serviceLogId.isEmpty) return null;
+    for (final t in _trips) {
+      if (t.linkedServiceLogIds.contains(serviceLogId)) {
+        return t.tripName;
+      }
+    }
+    return null;
+  }
+
+  bool isFuelLogLinked(String fuelLogId) =>
+      fuelLogId.isNotEmpty && linkedFuelLogIds.contains(fuelLogId);
+
+  bool isServiceLogLinked(String serviceLogId) =>
+      serviceLogId.isNotEmpty && linkedServiceLogIds.contains(serviceLogId);
+
+  TripCostBreakdown tripCostBreakdown(Trip trip) {
+    return TripCostCalculator.calculate(
+      trip: trip,
+      vehicleFuelLogs: _fuelLogs,
+      vehicleServiceLogs: _serviceLogs,
+      vehicleSummary: _summary,
+    );
+  }
   FuelCard? get primaryFuelCard {
     for (final c in _fuelCards) {
       if (c.isPrimary) return c;
@@ -264,6 +374,10 @@ class GarageProvider extends ChangeNotifier {
     _insurances = cachedInsurances.isNotEmpty
         ? _sortInsurances(cachedInsurances)
         : [];
+    final cachedPermits = CacheService.getCachedPermits(v.id);
+    _permits = cachedPermits.isNotEmpty ? _sortPermits(cachedPermits) : [];
+    final cachedTrips = CacheService.getCachedTrips(v.id);
+    _trips = cachedTrips.isNotEmpty ? _sortTrips(cachedTrips) : [];
     notifyListeners();
 
     // Revalidate with cloud
@@ -275,6 +389,8 @@ class GarageProvider extends ChangeNotifier {
       _fuelLogs = [];
       _serviceLogs = [];
       _insurances = [];
+      _permits = [];
+      _trips = [];
       _summary = TelemetrySummary.empty();
       _serviceSummary = ServiceSummary.empty();
       notifyListeners();
@@ -286,13 +402,18 @@ class GarageProvider extends ChangeNotifier {
     final rawLogs = await SupabaseService.getFuelLogs(vehicleId);
     final rawServices = await SupabaseService.getServiceLogs(vehicleId);
     final rawInsurances = await SupabaseService.getVehicleInsurances(vehicleId);
+    final rawPermits = await SupabaseService.getVehiclePermits(vehicleId);
+    final rawTrips = await SupabaseService.getTrips(vehicleId);
     _serviceLogs = _sortServiceLogsDesc(rawServices);
     _insurances = _sortInsurances(rawInsurances);
+    _permits = _sortPermits(rawPermits);
+    _trips = _sortTrips(rawTrips);
 
     if (rawLogs.isEmpty) {
       _fuelLogs = [];
       _summary = TelemetrySummary.empty();
       _serviceSummary = ServiceSummary.compute(_serviceLogs, 0.0);
+      await _recalculateTripsIfNeeded(vehicleId, const []);
       CacheService.saveCachedHomeSummary(vehicleId, 0.0, 0.0);
       CacheService.saveCachedLogs(vehicleId, []);
       await syncFuelTypesWithCloudAndLogs([]);
@@ -304,6 +425,7 @@ class GarageProvider extends ChangeNotifier {
         serviceLogs: _serviceLogs,
         serviceSummary: _serviceSummary,
         insurances: _insurances,
+        permits: _permits,
       );
       notifyListeners();
       return;
@@ -314,6 +436,7 @@ class GarageProvider extends ChangeNotifier {
     _summary = TelemetryEngine.computeSummary(recalculated);
     _serviceSummary =
         ServiceSummary.compute(_serviceLogs, _summary.latestOdometer);
+    await _recalculateTripsIfNeeded(vehicleId, recalculated);
 
     // Synchronize user fuel & service types from cloud DB and actual logs
     await syncFuelTypesWithCloudAndLogs(rawLogs);
@@ -337,8 +460,56 @@ class GarageProvider extends ChangeNotifier {
       serviceLogs: _serviceLogs,
       serviceSummary: _serviceSummary,
       insurances: _insurances,
+      permits: _permits,
     );
     notifyListeners();
+  }
+
+  Future<void> _recalculateTripsIfNeeded(
+    String vehicleId,
+    List<FuelLog> recalculatedLogs,
+  ) async {
+    if (_trips.isEmpty) return;
+    bool anyChanged = false;
+    final updatedTrips = List<Trip>.from(_trips);
+
+    for (var i = 0; i < updatedTrips.length; i++) {
+      final trip = updatedTrips[i];
+      final hasDistance =
+          trip.endOdometer != null && trip.endOdometer! > trip.startOdometer;
+      if (!hasDistance || trip.linkedFuelLogIds.isEmpty) continue;
+
+      final recalced = TripCostCalculator.recalculateTrip(
+        trip,
+        vehicleFuelLogs: recalculatedLogs,
+        vehicleServiceLogs: _serviceLogs,
+        vehicleSummary: _summary,
+      );
+
+      final oldCost = trip.computedUsedFuelCost;
+      final newCost = recalced.computedUsedFuelCost;
+      final bool costChanged = (oldCost == null && newCost != null) ||
+          (oldCost != null && newCost == null) ||
+          (oldCost != null &&
+              newCost != null &&
+              (oldCost - newCost).abs() > 0.01);
+      final bool estChanged =
+          trip.usedFuelIsEstimated != recalced.usedFuelIsEstimated;
+
+      if (costChanged || estChanged) {
+        anyChanged = true;
+        updatedTrips[i] = recalced;
+        await SupabaseService.updateTripDetails(trip.id, vehicleId, {
+          'computed_used_fuel_cost': recalced.computedUsedFuelCost,
+          'used_fuel_is_estimated': recalced.usedFuelIsEstimated,
+        });
+      }
+    }
+
+    if (anyChanged) {
+      _trips = _sortTrips(updatedTrips);
+      await CacheService.saveCachedTrips(vehicleId, _trips);
+    }
   }
 
   Future<bool> addVehicle(String name) async {
@@ -604,6 +775,71 @@ class GarageProvider extends ChangeNotifier {
     );
   }
 
+  /// Saves per-vehicle Commercial Road Tax validity window (or clears when null).
+  Future<bool> updateVehicleRoadTax({
+    String? vehicleId,
+    String? roadTaxValidFrom,
+    String? roadTaxValidTo,
+  }) async {
+    final targetId = (vehicleId != null && vehicleId.isNotEmpty)
+        ? vehicleId
+        : (_activeVehicle?.id ?? '');
+    if (targetId.isEmpty) return false;
+
+    final cleanFrom =
+        (roadTaxValidFrom != null && roadTaxValidFrom.trim().isNotEmpty)
+            ? roadTaxValidFrom.trim().split('T').first
+            : null;
+    final cleanTo =
+        (roadTaxValidTo != null && roadTaxValidTo.trim().isNotEmpty)
+            ? roadTaxValidTo.trim().split('T').first
+            : null;
+
+    if (cleanFrom != null && cleanTo != null) {
+      final start = DateTime.tryParse(cleanFrom);
+      final end = DateTime.tryParse(cleanTo);
+      if (start != null && end != null && end.isBefore(start)) {
+        return false;
+      }
+    }
+
+    final ok = await SupabaseService.updateVehicleRoadTax(
+      targetId,
+      roadTaxValidFrom: cleanFrom,
+      roadTaxValidTo: cleanTo,
+    );
+    if (!ok) return false;
+
+    Vehicle? updatedVehicle;
+    _vehicles = _vehicles.map((v) {
+      if (v.id == targetId) {
+        updatedVehicle = v.copyWith(
+          roadTaxValidFrom: cleanFrom,
+          clearRoadTaxValidFrom: cleanFrom == null,
+          roadTaxValidTo: cleanTo,
+          clearRoadTaxValidTo: cleanTo == null,
+        );
+        return updatedVehicle!;
+      }
+      return v;
+    }).toList();
+
+    if (_activeVehicle?.id == targetId && updatedVehicle != null) {
+      _activeVehicle = updatedVehicle;
+    }
+    await CacheService.saveCachedVehicles(_vehicles);
+
+    if (updatedVehicle != null) {
+      await NotificationService.evaluateRoadTaxForVehicle(updatedVehicle!);
+    }
+    TelemetryService.logEvent(
+      'road_tax_updated',
+      {'has_dates': cleanTo != null},
+    );
+    notifyListeners();
+    return true;
+  }
+
   // ── Vehicle Insurance Policies CRUD (F11) ──
 
   Future<bool> addVehicleInsurance({
@@ -666,6 +902,93 @@ class GarageProvider extends ChangeNotifier {
       await CacheService.saveCachedInsurances(vehicleId, _insurances);
       await NotificationService.evaluateInsuranceForVehicle(
           _activeVehicle!, _insurances);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  // ── Commercial Vehicle Permits CRUD (M11 FEAT-02) ──
+
+  Future<bool> addVehiclePermit({
+    required String permitFor,
+    required String validFrom,
+    required String validTo,
+  }) async {
+    if (_activeVehicle == null) return false;
+    final cleanFor = permitFor.trim();
+    final cleanFrom = validFrom.trim().split('T').first;
+    final cleanTo = validTo.trim().split('T').first;
+    if (cleanFor.isEmpty || cleanFrom.isEmpty || cleanTo.isEmpty) {
+      return false;
+    }
+    final startDt = DateTime.tryParse(cleanFrom);
+    final endDt = DateTime.tryParse(cleanTo);
+    if (startDt != null && endDt != null && endDt.isBefore(startDt)) {
+      return false;
+    }
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final entry = VehiclePermit(
+      id: '',
+      userId: SupabaseService.userId,
+      vehicleId: vehicleId,
+      permitFor: cleanFor,
+      validFrom: cleanFrom,
+      validTo: cleanTo,
+    );
+    final created = await SupabaseService.addVehiclePermit(entry);
+    if (created != null) {
+      final fresh = await SupabaseService.getVehiclePermits(vehicleId);
+      _permits = _sortPermits(fresh);
+      await NotificationService.evaluatePermitsForVehicle(
+        _activeVehicle!,
+        _permits,
+      );
+      TelemetryService.logEvent(
+        'permit_added',
+        {'is_short_permit': created.isShortPermit},
+      );
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> updateVehiclePermit(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    if (_activeVehicle == null) return false;
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok = await SupabaseService.updateVehiclePermit(id, vehicleId, data);
+    if (ok) {
+      final fresh = await SupabaseService.getVehiclePermits(vehicleId);
+      _permits = _sortPermits(fresh);
+      await NotificationService.evaluatePermitsForVehicle(
+        _activeVehicle!,
+        _permits,
+      );
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<bool> deleteVehiclePermit(String id) async {
+    if (_activeVehicle == null) return false;
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok = await SupabaseService.deleteVehiclePermit(id, vehicleId);
+    if (ok) {
+      _permits.removeWhere((p) => p.id == id);
+      await CacheService.saveCachedPermits(vehicleId, _permits);
+      await NotificationService.evaluatePermitsForVehicle(
+        _activeVehicle!,
+        _permits,
+      );
       notifyListeners();
       return true;
     }
@@ -739,6 +1062,565 @@ class GarageProvider extends ChangeNotifier {
       return true;
     }
     return false;
+  }
+
+  // ── Trips & Trip Items CRUD (M11 FEAT-03) ──
+
+  Future<bool> startTrip({
+    required String tripName,
+    required String startLocation,
+    required double startOdometer,
+    bool isRoundTrip = false,
+    DateTime? startedAt,
+    List<TripItem> initialItems = const [],
+  }) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+
+    final cleanName = tripName.trim();
+    final cleanStart = startLocation.trim();
+    if (cleanName.isEmpty || cleanStart.isEmpty || startOdometer < 0) {
+      _lastTripError = 'Trip name, start location, and valid odometer are required.';
+      return false;
+    }
+
+    for (final item in initialItems) {
+      if (item.isFuel &&
+          item.fuelLogId != null &&
+          item.fuelLogId!.trim().isNotEmpty) {
+        final conflictName = tripNameForFuelLog(item.fuelLogId!.trim());
+        if (conflictName != null) {
+          _lastTripError = 'This fuel log is already linked to "$conflictName".';
+          return false;
+        }
+      }
+      if (item.isService &&
+          item.serviceLogId != null &&
+          item.serviceLogId!.trim().isNotEmpty) {
+        final conflictName = tripNameForServiceLog(item.serviceLogId!.trim());
+        if (conflictName != null) {
+          _lastTripError =
+              'This service log is already linked to "$conflictName".';
+          return false;
+        }
+      }
+    }
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final entry = Trip(
+      id: '',
+      userId: SupabaseService.userId,
+      vehicleId: vehicleId,
+      tripName: cleanName,
+      startLocation: cleanStart,
+      isRoundTrip: isRoundTrip,
+      startOdometer: startOdometer,
+      status: TripStatus.open,
+      startedAt: startedAt ?? DateTime.now(),
+    );
+
+    final created = await SupabaseService.createTripWithItems(
+      entry,
+      items: initialItems,
+    );
+    if (created == null) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+
+    _trips = _sortTrips([created, ..._trips.where((t) => t.id != created.id)]);
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    TelemetryService.logEvent(
+      'trip_started',
+      {'is_round_trip': isRoundTrip},
+    );
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> addTripItem({
+    required String tripId,
+    required TripItemType itemType,
+    required String title,
+    String? fuelLogId,
+    String? serviceLogId,
+    String? expenseCategory,
+    double amount = 0.0,
+  }) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+
+    final cleanTitle = title.trim();
+    if (cleanTitle.isEmpty || amount < 0) {
+      _lastTripError = 'Valid item title and non-negative amount are required.';
+      return false;
+    }
+
+    final cleanFuelId =
+        itemType == TripItemType.fuel &&
+                fuelLogId != null &&
+                fuelLogId.trim().isNotEmpty
+            ? fuelLogId.trim()
+            : null;
+    final cleanServiceId =
+        itemType == TripItemType.service &&
+                serviceLogId != null &&
+                serviceLogId.trim().isNotEmpty
+            ? serviceLogId.trim()
+            : null;
+
+    if (itemType == TripItemType.fuel) {
+      if (cleanFuelId == null) {
+        _lastTripError = 'Fuel log selection is required.';
+        return false;
+      }
+      final existingTrip = tripNameForFuelLog(cleanFuelId);
+      if (existingTrip != null) {
+        _lastTripError = 'This fuel log is already linked to "$existingTrip".';
+        return false;
+      }
+    }
+    if (itemType == TripItemType.service) {
+      if (cleanServiceId == null) {
+        _lastTripError = 'Service log selection is required.';
+        return false;
+      }
+      final existingTrip = tripNameForServiceLog(cleanServiceId);
+      if (existingTrip != null) {
+        _lastTripError =
+            'This service log is already linked to "$existingTrip".';
+        return false;
+      }
+    }
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final normalizedCategory = itemType == TripItemType.expense
+        ? (TripItem.normalizeExpenseCategory(expenseCategory) ?? 'Other')
+        : null;
+
+    final item = TripItem(
+      id: '',
+      tripId: tripId,
+      userId: SupabaseService.userId,
+      itemOrder: target.nextItemOrder,
+      itemType: itemType,
+      title: cleanTitle,
+      fuelLogId: cleanFuelId,
+      serviceLogId: cleanServiceId,
+      expenseCategory: normalizedCategory,
+      amount: amount,
+    );
+
+    final created = await SupabaseService.addTripItem(
+      item,
+      vehicleId: vehicleId,
+    );
+    if (created == null) {
+      _lastTripError = SupabaseService.lastTripError;
+      if (_lastTripError != null &&
+          _lastTripError!.toLowerCase().contains('already linked')) {
+        _trips = _sortTrips(await SupabaseService.getTrips(vehicleId));
+        notifyListeners();
+      }
+      return false;
+    }
+
+    var updatedTrip = target.copyWith(
+      items: [...target.sortedItems, created],
+    );
+    if (updatedTrip.endOdometer != null &&
+        updatedTrip.endOdometer! > updatedTrip.startOdometer) {
+      final recalced = TripCostCalculator.recalculateTrip(
+        updatedTrip,
+        vehicleFuelLogs: _fuelLogs,
+        vehicleServiceLogs: _serviceLogs,
+        vehicleSummary: _summary,
+      );
+      if (recalced.computedUsedFuelCost != updatedTrip.computedUsedFuelCost ||
+          recalced.usedFuelIsEstimated != updatedTrip.usedFuelIsEstimated) {
+        updatedTrip = recalced;
+        await SupabaseService.updateTripDetails(tripId, vehicleId, {
+          'computed_used_fuel_cost': recalced.computedUsedFuelCost,
+          'used_fuel_is_estimated': recalced.usedFuelIsEstimated,
+        });
+      }
+    }
+
+    _trips = _sortTrips(
+      _trips.map((t) => t.id == tripId ? updatedTrip : t).toList(),
+    );
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> addTripLocation({
+    required String tripId,
+    required String locationName,
+  }) {
+    return addTripItem(
+      tripId: tripId,
+      itemType: TripItemType.location,
+      title: locationName,
+    );
+  }
+
+  Future<bool> addFuelLogToTrip({
+    required String tripId,
+    required FuelLog fuelLog,
+  }) {
+    final title =
+        '${fuelLog.fuelType} • ${fuelLog.litersToFill.toStringAsFixed(2)} L';
+    return addTripItem(
+      tripId: tripId,
+      itemType: TripItemType.fuel,
+      title: title,
+      fuelLogId: fuelLog.id,
+      amount: fuelLog.fuelCost,
+    );
+  }
+
+  Future<bool> addServiceLogToTrip({
+    required String tripId,
+    required ServiceLog serviceLog,
+  }) {
+    final title = (serviceLog.serviceName != null &&
+            serviceLog.serviceName!.trim().isNotEmpty)
+        ? serviceLog.serviceName!.trim()
+        : serviceLog.serviceType;
+    return addTripItem(
+      tripId: tripId,
+      itemType: TripItemType.service,
+      title: title,
+      serviceLogId: serviceLog.id,
+      amount: serviceLog.totalCost,
+    );
+  }
+
+  Future<bool> addTripExpense({
+    required String tripId,
+    required String expenseName,
+    required String expenseCategory,
+    required double amount,
+  }) {
+    return addTripItem(
+      tripId: tripId,
+      itemType: TripItemType.expense,
+      title: expenseName,
+      expenseCategory: expenseCategory,
+      amount: amount,
+    );
+  }
+
+  Future<bool> updateTripItem(
+    String tripId,
+    String itemId,
+    Map<String, dynamic> data,
+  ) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok = await SupabaseService.updateTripItem(
+      itemId,
+      tripId,
+      vehicleId,
+      data,
+    );
+    if (!ok) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+
+    final refreshed = CacheService.getCachedTrips(vehicleId);
+    if (refreshed.isNotEmpty) {
+      _trips = _sortTrips(refreshed);
+    }
+    final latest = tripById(tripId);
+    if (latest != null &&
+        latest.endOdometer != null &&
+        latest.endOdometer! > latest.startOdometer) {
+      final recalced = TripCostCalculator.recalculateTrip(
+        latest,
+        vehicleFuelLogs: _fuelLogs,
+        vehicleServiceLogs: _serviceLogs,
+        vehicleSummary: _summary,
+      );
+      if (recalced.computedUsedFuelCost != latest.computedUsedFuelCost ||
+          recalced.usedFuelIsEstimated != latest.usedFuelIsEstimated) {
+        await SupabaseService.updateTripDetails(tripId, vehicleId, {
+          'computed_used_fuel_cost': recalced.computedUsedFuelCost,
+          'used_fuel_is_estimated': recalced.usedFuelIsEstimated,
+        });
+        _trips = _sortTrips(
+          _trips.map((t) => t.id == tripId ? recalced : t).toList(),
+        );
+        await CacheService.saveCachedTrips(vehicleId, _trips);
+      }
+    }
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> deleteTripItem(String tripId, String itemId) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok = await SupabaseService.deleteTripItem(itemId, tripId, vehicleId);
+    if (!ok) return false;
+
+    var updatedTrip = target.copyWith(
+      items: target.items.where((i) => i.id != itemId).toList(),
+    );
+    if (updatedTrip.endOdometer != null &&
+        updatedTrip.endOdometer! > updatedTrip.startOdometer) {
+      final recalced = TripCostCalculator.recalculateTrip(
+        updatedTrip,
+        vehicleFuelLogs: _fuelLogs,
+        vehicleServiceLogs: _serviceLogs,
+        vehicleSummary: _summary,
+      );
+      if (recalced.computedUsedFuelCost != updatedTrip.computedUsedFuelCost ||
+          recalced.usedFuelIsEstimated != updatedTrip.usedFuelIsEstimated) {
+        updatedTrip = recalced;
+        await SupabaseService.updateTripDetails(tripId, vehicleId, {
+          'computed_used_fuel_cost': recalced.computedUsedFuelCost,
+          'used_fuel_is_estimated': recalced.usedFuelIsEstimated,
+        });
+      }
+    }
+
+    _trips = _sortTrips(
+      _trips.map((t) => t.id == tripId ? updatedTrip : t).toList(),
+    );
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> closeTrip(
+    String tripId, {
+    required double endOdometer,
+    double? usedFuelCostOverride,
+    bool clearUsedFuelCostOverride = false,
+    DateTime? endedAt,
+  }) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+    if (endOdometer < target.startOdometer) {
+      _lastTripError = 'End odometer cannot be less than start odometer.';
+      return false;
+    }
+    if (usedFuelCostOverride != null && usedFuelCostOverride < 0) {
+      _lastTripError = 'Used fuel cost override cannot be negative.';
+      return false;
+    }
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final breakdown = TripCostCalculator.calculate(
+      trip: target,
+      vehicleFuelLogs: _fuelLogs,
+      vehicleServiceLogs: _serviceLogs,
+      vehicleSummary: _summary,
+      endOdometerOverride: endOdometer,
+      usedFuelCostOverride: usedFuelCostOverride,
+      clearUsedFuelCostOverride: clearUsedFuelCostOverride,
+    );
+
+    final closed = await SupabaseService.closeTrip(
+      tripId,
+      vehicleId,
+      endOdometer: endOdometer,
+      computedUsedFuelCost: breakdown.usedFuelCost,
+      usedFuelIsEstimated: breakdown.computedIsEstimated,
+      usedFuelCostOverride: usedFuelCostOverride,
+      clearUsedFuelCostOverride: clearUsedFuelCostOverride,
+      endedAt: endedAt,
+    );
+    if (closed == null) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+
+    _trips = _sortTrips(
+      _trips.map((t) => t.id == tripId ? closed : t).toList(),
+    );
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    TelemetryService.logEvent('trip_closed', {
+      'items_count': closed.items.length,
+      'has_service': closed.serviceItems.isNotEmpty,
+      'has_expenses': closed.expenseItems.isNotEmpty,
+    });
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> reopenTrip(
+    String tripId, {
+    bool clearEndOdometer = false,
+  }) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final reopened = await SupabaseService.reopenTrip(
+      tripId,
+      vehicleId,
+      clearEndOdometer: clearEndOdometer,
+    );
+    if (reopened == null) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+
+    _trips = _sortTrips(
+      _trips.map((t) => t.id == tripId ? reopened : t).toList(),
+    );
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> updateTripDetails(
+    String tripId, {
+    String? tripName,
+    String? startLocation,
+    bool? isRoundTrip,
+    double? startOdometer,
+    double? endOdometer,
+    bool clearEndOdometer = false,
+    double? usedFuelCostOverride,
+    bool clearUsedFuelCostOverride = false,
+  }) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+
+    final nextName = tripName != null ? tripName.trim() : target.tripName;
+    final nextStartLoc =
+        startLocation != null ? startLocation.trim() : target.startLocation;
+    final nextStartOdo = startOdometer ?? target.startOdometer;
+    final nextEndOdo =
+        clearEndOdometer ? null : (endOdometer ?? target.endOdometer);
+    final nextRoundTrip = isRoundTrip ?? target.isRoundTrip;
+
+    if (nextName.isEmpty || nextStartLoc.isEmpty || nextStartOdo < 0) {
+      _lastTripError = 'Trip name, start location, and valid odometer are required.';
+      return false;
+    }
+    if (nextEndOdo != null && nextEndOdo < nextStartOdo) {
+      _lastTripError = 'End odometer cannot be less than start odometer.';
+      return false;
+    }
+    if (usedFuelCostOverride != null && usedFuelCostOverride < 0) {
+      _lastTripError = 'Used fuel cost override cannot be negative.';
+      return false;
+    }
+
+    final previewTrip = target.copyWith(
+      tripName: nextName,
+      startLocation: nextStartLoc,
+      isRoundTrip: nextRoundTrip,
+      startOdometer: nextStartOdo,
+      endOdometer: nextEndOdo,
+      clearEndOdometer: nextEndOdo == null,
+      usedFuelCostOverride: usedFuelCostOverride,
+      clearUsedFuelCostOverride:
+          clearUsedFuelCostOverride && usedFuelCostOverride == null,
+    );
+
+    final double? nextComputedFuel;
+    final bool nextIsEstimated;
+    if (nextEndOdo != null && nextEndOdo > nextStartOdo) {
+      final breakdown = TripCostCalculator.calculate(
+        trip: previewTrip,
+        vehicleFuelLogs: _fuelLogs,
+        vehicleServiceLogs: _serviceLogs,
+        vehicleSummary: _summary,
+        endOdometerOverride: nextEndOdo,
+        usedFuelCostOverride: usedFuelCostOverride,
+        clearUsedFuelCostOverride: clearUsedFuelCostOverride,
+      );
+      nextComputedFuel = breakdown.usedFuelCost;
+      nextIsEstimated = breakdown.computedIsEstimated;
+    } else {
+      nextComputedFuel = nextEndOdo == null ? null : 0.0;
+      nextIsEstimated = false;
+    }
+
+    final payload = <String, dynamic>{
+      'trip_name': nextName,
+      'start_location': nextStartLoc,
+      'is_round_trip': nextRoundTrip,
+      'start_odometer': double.parse(nextStartOdo.toStringAsFixed(1)),
+      'end_odometer': nextEndOdo != null
+          ? double.parse(nextEndOdo.toStringAsFixed(1))
+          : null,
+      'computed_used_fuel_cost': nextComputedFuel,
+      'used_fuel_is_estimated': nextIsEstimated,
+    };
+    if (usedFuelCostOverride != null) {
+      payload['used_fuel_cost_override'] =
+          double.parse(usedFuelCostOverride.toStringAsFixed(2));
+    } else if (clearUsedFuelCostOverride) {
+      payload['used_fuel_cost_override'] = null;
+    }
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok =
+        await SupabaseService.updateTripDetails(tripId, vehicleId, payload);
+    if (!ok) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+
+    final updated = previewTrip.copyWith(
+      computedUsedFuelCost: nextComputedFuel,
+      clearComputedUsedFuelCost: nextComputedFuel == null,
+      usedFuelIsEstimated: nextIsEstimated,
+      updatedAt: DateTime.now(),
+    );
+    _trips = _sortTrips(
+      _trips.map((t) => t.id == tripId ? updated : t).toList(),
+    );
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> deleteTrip(String tripId) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final ok = await SupabaseService.deleteTrip(tripId, vehicleId);
+    if (!ok) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+    _trips.removeWhere((t) => t.id == tripId);
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    notifyListeners();
+    return true;
   }
 
   List<String> get stationSuggestions {

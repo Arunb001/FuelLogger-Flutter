@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../models/fuel_card.dart';
 import '../../models/vehicle.dart';
 import '../../models/vehicle_insurance.dart';
+import '../../models/vehicle_permit.dart';
 import '../../models/driving_licence.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
@@ -13,12 +14,15 @@ import '../../widgets/tadren_refresh_indicator.dart';
 import 'driving_licence_view.dart';
 import 'fuel_cards_view.dart';
 import 'insurance_view.dart';
+import 'permits_view.dart';
 import 'pollution_certificate_view.dart';
 import 'reports_view.dart';
+import 'road_tax_view.dart';
 import 'vehicle_fc_view.dart';
 
 /// Utilities Cockpit Glovebox Bay hub linking to [FuelCardsView],
-/// [PollutionCertificateView], [InsuranceView], [VehicleFcView], and [ReportsView].
+/// [PollutionCertificateView], [InsuranceView], [VehicleFcView],
+/// [RoadTaxView], [PermitsView], [DrivingLicenceView], and [ReportsView].
 class UtilitiesView extends StatelessWidget {
   const UtilitiesView({super.key});
 
@@ -84,6 +88,22 @@ class UtilitiesView extends StatelessWidget {
       FcStatus.notSet => ('SET NOW', c.textMuted),
     };
 
+    final rtStatus = vehicle?.roadTaxStatus() ?? RoadTaxStatus.notSet;
+    final rtDays = vehicle?.roadTaxRemainingDays();
+    final (String rtStatusText, Color rtColor) = switch (rtStatus) {
+      RoadTaxStatus.valid => ('${rtDays ?? 0}d OK', c.textSecondary),
+      RoadTaxStatus.expiringSoon => (
+          rtDays == 0 ? 'TODAY' : '${rtDays ?? 0}d SOON',
+          c.costAmber,
+        ),
+      RoadTaxStatus.expired => ('EXP', c.accentPrimary),
+      RoadTaxStatus.notSet => ('SET NOW', c.textMuted),
+    };
+
+    final permits = garage.permits;
+    final (String permitStatusText, Color permitColor) =
+        _permitBadge(permits, c);
+
     final totalLogs = garage.fuelLogs.length + garage.serviceLogs.length;
     final reportsBadge = totalLogs == 0 ? 'READY' : '$totalLogs LOGS';
     final licences = garage.drivingLicences;
@@ -94,15 +114,30 @@ class UtilitiesView extends StatelessWidget {
       appBar: AppBar(
         title: Row(
           children: [
-            const Text('Utilities'),
-            const Spacer(),
-            Text(
-              'GLOVEBOX BAY',
-              style: AppTextStyles.mono(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: c.textMuted,
+            const Expanded(
+              child: Text(
+                'Utilities',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'GLOVEBOX BAY',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTextStyles.mono(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: c.textMuted,
+                  ),
+                ),
               ),
             ),
           ],
@@ -142,7 +177,7 @@ class UtilitiesView extends StatelessWidget {
                     const SizedBox(height: 14),
                   ],
 
-                  // 6-Row Hairline Divided Glovebox List
+                  // 8-Row Hairline Divided Glovebox List
                   Container(
                     decoration: BoxDecoration(
                       color: c.surfaceCard,
@@ -226,6 +261,45 @@ class UtilitiesView extends StatelessWidget {
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => const VehicleFcView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.receipt,
+                            iconColor: rtStatus == RoadTaxStatus.notSet
+                                ? c.textMuted
+                                : rtColor,
+                            title: 'Road Tax (Commercial)',
+                            subtitle: 'Commercial tax validity & alerts',
+                            badgeText: rtStatusText,
+                            badgeColor: rtColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RoadTaxView(),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: c.subtleBorder),
+                          _GloveboxRow(
+                            icon: PhosphorIconsRegular.stamp,
+                            iconColor:
+                                permits.isEmpty ? c.textMuted : permitColor,
+                            title: 'Permits (Commercial)',
+                            subtitle: 'Route & short-term permits',
+                            badgeText: permitStatusText,
+                            badgeColor: permitColor,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const PermitsView(),
                                 ),
                               );
                             },
@@ -336,6 +410,38 @@ class UtilitiesView extends StatelessWidget {
     }
     final n = licences.length;
     return ('$n ${n == 1 ? 'LICENCE' : 'LICENCES'}', c.textSecondary);
+  }
+
+  (String, Color) _permitBadge(
+    List<VehiclePermit> permits,
+    AppSemanticColors c,
+  ) {
+    if (permits.isEmpty) {
+      return ('SET NOW', c.textMuted);
+    }
+    final expired = permits
+        .where((p) => p.status() == VehiclePermitStatus.expired)
+        .toList();
+    if (expired.isNotEmpty) {
+      return ('EXP', c.accentPrimary);
+    }
+    final soon = permits
+        .where((p) => p.status() == VehiclePermitStatus.expiringSoon)
+        .toList();
+    if (soon.isNotEmpty) {
+      soon.sort((a, b) => a.validTo.compareTo(b.validTo));
+      final d = soon.first.remainingDays() ?? 0;
+      return (d == 0 ? 'TODAY' : '${d}d SOON', c.costAmber);
+    }
+    final active = permits
+        .where((p) => p.status() == VehiclePermitStatus.active)
+        .toList();
+    if (active.isNotEmpty) {
+      active.sort((a, b) => a.validTo.compareTo(b.validTo));
+      final d = active.first.remainingDays() ?? 0;
+      return ('${d}d OK', c.textSecondary);
+    }
+    return ('UPCOMING', c.costAmber);
   }
 }
 
@@ -563,6 +669,8 @@ class _GloveboxRow extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 badgeText,
+                maxLines: 1,
+                softWrap: false,
                 style: AppTextStyles.mono(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,

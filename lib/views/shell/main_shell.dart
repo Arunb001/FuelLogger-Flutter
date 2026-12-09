@@ -14,8 +14,10 @@ import '../notifications/notifications_view.dart';
 import '../upload/upload_view.dart';
 import '../utilities/driving_licence_view.dart';
 import '../utilities/insurance_view.dart';
+import '../utilities/permits_view.dart';
 import '../utilities/pollution_certificate_view.dart';
 import '../utilities/reports_view.dart';
+import '../utilities/road_tax_view.dart';
 import '../utilities/utilities_view.dart';
 import '../utilities/vehicle_fc_view.dart';
 
@@ -81,6 +83,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       case 'logs':
         _openLogsTab(serviceMode: false);
         break;
+      case 'trips':
+        _openLogsTab(filterIndex: 3);
+        break;
+      case 'trip_log':
+        _openLogFillUp(initialModeIndex: 2);
+        break;
       case 'insights':
         _selectTab(1);
         break;
@@ -106,6 +114,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const VehicleFcView()),
+        );
+        break;
+      case 'road_tax':
+        _selectTab(3);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const RoadTaxView()),
+        );
+        break;
+      case 'permits':
+        _selectTab(3);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PermitsView()),
         );
         break;
       case 'driving_licence':
@@ -154,7 +176,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     setState(() => _currentIndex = idx);
   }
 
-  Future<void> _openLogFillUp({bool initialIsService = false}) async {
+  Future<void> _openLogFillUp({
+    bool initialIsService = false,
+    int? initialModeIndex,
+  }) async {
     HapticFeedback.lightImpact();
     final c = context.appColors;
     await showModalBottomSheet<void>(
@@ -173,6 +198,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
             child: UploadView(
               initialIsService: initialIsService,
+              initialModeIndex: initialModeIndex,
               isModalSheet: true,
             ),
           ),

@@ -5,8 +5,10 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../models/fuel_log.dart';
 import '../../models/service_log.dart';
+import '../../models/trip.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/cache_service.dart';
+import '../../services/trip_cost_calculator.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
@@ -15,8 +17,9 @@ import '../../widgets/service_editor.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
 import '../upload/upload_view.dart';
+import 'trip_detail_sheet.dart';
 
-enum _LogFilter { all, fuel, service }
+enum _LogFilter { all, fuel, service, trips }
 
 class LogsView extends StatefulWidget {
   final ValueNotifier<bool>? serviceModeNotifier;
@@ -42,6 +45,8 @@ class _LogsViewState extends State<LogsView> {
         return _LogFilter.fuel;
       case 2:
         return _LogFilter.service;
+      case 3:
+        return _LogFilter.trips;
       default:
         return _LogFilter.all;
     }
@@ -125,16 +130,20 @@ class _LogsViewState extends State<LogsView> {
     }
   }
 
-  void _openLogModal(BuildContext context, {bool initialIsService = false}) {
+  void _openLogModal(
+    BuildContext context, {
+    bool initialIsService = false,
+    int? initialModeIndex,
+  }) {
     final c = context.appColors;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: c.canvasBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        side: BorderSide(color: c.subtleBorder, width: 1),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        side: BorderSide(color: Colors.transparent, width: 1),
       ),
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.93,
@@ -142,6 +151,7 @@ class _LogsViewState extends State<LogsView> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
           child: UploadView(
             initialIsService: initialIsService,
+            initialModeIndex: initialModeIndex,
             isModalSheet: true,
           ),
         ),
@@ -748,6 +758,8 @@ class _LogsViewState extends State<LogsView> {
   List<_TimelineEvent> _buildTimelineEvents(
     List<FuelLog> fuelLogs,
     List<ServiceLog> serviceLogs,
+    List<Trip> trips,
+    GarageProvider garage,
   ) {
     final events = <_TimelineEvent>[];
     if (_filter == _LogFilter.all || _filter == _LogFilter.fuel) {
@@ -760,9 +772,18 @@ class _LogsViewState extends State<LogsView> {
         events.add(_TimelineEvent.service(s));
       }
     }
+    if (_filter == _LogFilter.all || _filter == _LogFilter.trips) {
+      for (final t in trips) {
+        events.add(_TimelineEvent.trip(t, garage.tripCostBreakdown(t)));
+      }
+    }
     events.sort((a, b) {
       final dc = b.date.compareTo(a.date);
       if (dc != 0) return dc;
+      if (a.isTrip && b.isTrip) {
+        final ts = b.trip!.startedAt.compareTo(a.trip!.startedAt);
+        if (ts != 0) return ts;
+      }
       return b.sortOdo.compareTo(a.sortOdo);
     });
     return events;
@@ -790,7 +811,8 @@ class _LogsViewState extends State<LogsView> {
     final garage = context.watch<GarageProvider>();
     final fuelLogs = garage.fuelLogs;
     final serviceLogs = garage.serviceLogs;
-    final events = _buildTimelineEvents(fuelLogs, serviceLogs);
+    final trips = garage.trips;
+    final events = _buildTimelineEvents(fuelLogs, serviceLogs, trips, garage);
 
     return Scaffold(
       appBar: AppBar(
@@ -827,6 +849,11 @@ class _LogsViewState extends State<LogsView> {
                         label: 'Service',
                         activeColor: c.accentPrimary,
                       ),
+                      CockpitSegment<_LogFilter>(
+                        value: _LogFilter.trips,
+                        label: 'Trips',
+                        activeColor: c.accentPrimary,
+                      ),
                     ],
                   ),
                 ),
@@ -849,14 +876,18 @@ class _LogsViewState extends State<LogsView> {
     AppSemanticColors c,
   ) {
     final bool isService = _filter == _LogFilter.service;
-    final bool isFuel = _filter == _LogFilter.fuel;
-    final String title = isService
-        ? 'No Service Logs Recorded'
-        : (isFuel ? 'No Fill-Up Logs Recorded' : 'No Fill-Up Logs Recorded');
-    final IconData emptyIcon = isService
-        ? PhosphorIconsRegular.wrench
-        : PhosphorIconsRegular.gasPump;
-    final String btnLabel = isService ? 'Log First Service' : 'Log First Fill-Up';
+    final bool isTrips = _filter == _LogFilter.trips;
+    final String title = isTrips
+        ? 'No Trips Recorded'
+        : (isService ? 'No Service Logs Recorded' : 'No Fill-Up Logs Recorded');
+    final IconData emptyIcon = isTrips
+        ? PhosphorIconsRegular.mapTrifold
+        : (isService
+            ? PhosphorIconsRegular.wrench
+            : PhosphorIconsRegular.gasPump);
+    final String btnLabel = isTrips
+        ? '+ Log Trip'
+        : (isService ? 'Log First Service' : 'Log First Fill-Up');
 
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -884,14 +915,19 @@ class _LogsViewState extends State<LogsView> {
             ),
             const SizedBox(height: 6),
             Text(
-              'No logs recorded for \'${garage.activeVehicleName}\' yet.',
+              isTrips
+                  ? 'No trips logged for \'${garage.activeVehicleName}\' yet.'
+                  : 'No logs recorded for \'${garage.activeVehicleName}\' yet.',
               textAlign: TextAlign.center,
               style: TextStyle(color: c.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
-              onPressed: () =>
-                  _openLogModal(context, initialIsService: isService),
+              onPressed: () => _openLogModal(
+                context,
+                initialIsService: isService,
+                initialModeIndex: isTrips ? 2 : (isService ? 1 : 0),
+              ),
               icon: Icon(emptyIcon, size: 17, color: Colors.white),
               label: Text(btnLabel),
               style: ElevatedButton.styleFrom(
@@ -940,9 +976,16 @@ class _LogsViewState extends State<LogsView> {
             list.fold<double>(0.0, (sum, e) => sum + e.cost);
         final double totalKm = list.fold<double>(
           0.0,
-          (sum, e) => (!e.isService && (e.fuelLog?.distanceTraveled ?? 0) > 0)
-              ? sum + e.fuelLog!.distanceTraveled
-              : sum,
+          (sum, e) {
+            if (_filter == _LogFilter.trips && e.isTrip) {
+              final d = e.trip?.distanceKm ?? 0.0;
+              return d > 0 ? sum + d : sum;
+            }
+            if (!e.isService && !e.isTrip && (e.fuelLog?.distanceTraveled ?? 0) > 0) {
+              return sum + e.fuelLog!.distanceTraveled;
+            }
+            return sum;
+          },
         );
         final summaryText = totalKm > 0
             ? '${Formatters.km(totalKm.round()).toUpperCase()} • ${Formatters.currency(totalSpend)}'
@@ -982,21 +1025,30 @@ class _LogsViewState extends State<LogsView> {
                 isFirst: i == 0,
                 isLast: i == list.length - 1,
                 dotColor: list[i].nodeColor(c),
-                child: list[i].isService
-                    ? ServiceLogCard(
-                        log: list[i].serviceLog!,
-                        onTap: () => showServiceLogDetailModal(
-                          context,
-                          list[i].serviceLog!,
-                        ),
-                      )
-                    : _FuelTimelineCard(
-                        log: list[i].fuelLog!,
+                child: list[i].isTrip
+                    ? TripTimelineCard(
+                        trip: list[i].trip!,
+                        breakdown: list[i].tripBreakdown!,
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          _showLogDetailSheet(context, list[i].fuelLog!);
+                          TripDetailSheet.show(context, list[i].trip!);
                         },
-                      ),
+                      )
+                    : (list[i].isService
+                        ? ServiceLogCard(
+                            log: list[i].serviceLog!,
+                            onTap: () => showServiceLogDetailModal(
+                              context,
+                              list[i].serviceLog!,
+                            ),
+                          )
+                        : _FuelTimelineCard(
+                            log: list[i].fuelLog!,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              _showLogDetailSheet(context, list[i].fuelLog!);
+                            },
+                          )),
               ),
           ],
         );
@@ -1008,17 +1060,35 @@ class _LogsViewState extends State<LogsView> {
 class _TimelineEvent {
   final FuelLog? fuelLog;
   final ServiceLog? serviceLog;
+  final Trip? trip;
+  final TripCostBreakdown? tripBreakdown;
 
-  _TimelineEvent.fuel(this.fuelLog) : serviceLog = null;
-  _TimelineEvent.service(this.serviceLog) : fuelLog = null;
+  _TimelineEvent.fuel(this.fuelLog)
+      : serviceLog = null,
+        trip = null,
+        tripBreakdown = null;
+  _TimelineEvent.service(this.serviceLog)
+      : fuelLog = null,
+        trip = null,
+        tripBreakdown = null;
+  _TimelineEvent.trip(this.trip, this.tripBreakdown)
+      : fuelLog = null,
+        serviceLog = null;
 
   bool get isService => serviceLog != null;
-  String get date => isService ? serviceLog!.serviceDate : fuelLog!.date;
-  double get cost => isService ? serviceLog!.totalCost : fuelLog!.fuelCost;
-  double get sortOdo =>
-      isService ? serviceLog!.odometer : fuelLog!.fromOdometer;
+  bool get isTrip => trip != null;
+  String get date => isTrip
+      ? DateFormat('yyyy-MM-dd').format(trip!.startedAt.toLocal())
+      : (isService ? serviceLog!.serviceDate : fuelLog!.date);
+  double get cost => isTrip
+      ? (tripBreakdown?.totalTripCost ?? trip!.totalTripCost)
+      : (isService ? serviceLog!.totalCost : fuelLog!.fuelCost);
+  double get sortOdo => isTrip
+      ? trip!.startOdometer
+      : (isService ? serviceLog!.odometer : fuelLog!.fromOdometer);
 
   Color nodeColor(AppSemanticColors c) {
+    if (isTrip) return c.distanceBlue;
     if (isService) return c.costAmber;
     return AppTheme.hexToColor(
       CacheService.getFuelColorHex(fuelLog!.fuelType),

@@ -11,6 +11,7 @@ import '../models/service_log.dart';
 import '../models/telemetry_summary.dart';
 import '../models/vehicle.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/vehicle_permit.dart';
 import '../models/driving_licence.dart';
 import '../utils/formatters.dart';
 import 'cache_service.dart';
@@ -91,6 +92,10 @@ class NotificationService {
   static const int _idFcReminder = 2008;
   static const int _idDrivingLicenceAlert = 2009;
   static const int _idDrivingLicenceReminder = 2010;
+  static const int _idRoadTaxAlert = 2011;
+  static const int _idRoadTaxReminder = 2012;
+  static const int _idPermitAlert = 2013;
+  static const int _idPermitReminder = 2014;
 
   static String? consumePendingInitialPayload() {
     final p = _pendingInitialPayload;
@@ -336,6 +341,7 @@ class NotificationService {
     required List<ServiceLog> serviceLogs,
     required ServiceSummary serviceSummary,
     List<VehicleInsurance> insurances = const [],
+    List<VehiclePermit> permits = const [],
   }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
@@ -380,11 +386,24 @@ class NotificationService {
         vehicle: vehicle,
         triggered: triggered,
       );
+      await _evaluateRoadTaxReminders(
+        uid: uid,
+        vehicle: vehicle,
+        triggered: triggered,
+      );
+      await _evaluatePermitReminders(
+        uid: uid,
+        vehicle: vehicle,
+        permits: permits,
+        triggered: triggered,
+      );
     } else {
       try {
         await _plugin.cancel(id: _idPucReminder);
         await _plugin.cancel(id: _idInsuranceReminder);
         await _plugin.cancel(id: _idFcReminder);
+        await _plugin.cancel(id: _idRoadTaxReminder);
+        await _plugin.cancel(id: _idPermitReminder);
       } catch (_) {}
     }
 
@@ -800,6 +819,209 @@ class NotificationService {
           payload: 'fc',
         );
       }
+    }
+  }
+
+  /// Immediately re-evaluates Commercial Road Tax alerts after saving/clearing dates.
+  static Future<void> evaluateRoadTaxForVehicle(Vehicle vehicle) async {
+    final uid = SupabaseService.userId;
+    if (uid.isEmpty) return;
+    final prefs = CacheService.getNotificationPreferences();
+    if (!prefs.enabled || !prefs.serviceDueReminders) {
+      try {
+        await _plugin.cancel(id: _idRoadTaxReminder);
+      } catch (_) {}
+      return;
+    }
+    final triggered = CacheService.getTriggeredAlertKeys(uid);
+    await _evaluateRoadTaxReminders(
+      uid: uid,
+      vehicle: vehicle,
+      triggered: triggered,
+    );
+  }
+
+  static Future<void> _evaluateRoadTaxReminders({
+    required String uid,
+    required Vehicle vehicle,
+    required Set<String> triggered,
+  }) async {
+    final status = vehicle.roadTaxStatus();
+    final days = vehicle.roadTaxRemainingDays();
+    final validToStr = vehicle.roadTaxValidTo;
+
+    try {
+      await _plugin.cancel(id: _idRoadTaxReminder);
+    } catch (_) {}
+
+    if (status == RoadTaxStatus.notSet || validToStr == null || days == null) {
+      return;
+    }
+
+    if (status == RoadTaxStatus.expired) {
+      final key = 'road_tax_expired_${vehicle.id}_$validToStr';
+      if (!triggered.contains(key)) {
+        await CacheService.addTriggeredAlertKey(key, uid);
+        await _showNow(
+          osId: _idRoadTaxAlert,
+          inboxId: key,
+          title: '${vehicle.name}: Road Tax Expired',
+          body:
+              'Commercial Road Tax expired on ${Formatters.shortDate(validToStr)}. Renew at the earliest.',
+          type: AppNotificationType.roadTaxDue,
+          isReminder: true,
+          payload: 'road_tax',
+          vehicleId: vehicle.id,
+        );
+      }
+      return;
+    }
+
+    if (status == RoadTaxStatus.expiringSoon) {
+      final key = 'road_tax_soon_${vehicle.id}_$validToStr';
+      if (!triggered.contains(key)) {
+        await CacheService.addTriggeredAlertKey(key, uid);
+        await _showNow(
+          osId: _idRoadTaxAlert,
+          inboxId: key,
+          title: '${vehicle.name}: Road Tax Expiring Soon',
+          body: days == 0
+              ? 'Commercial Road Tax expires today (${Formatters.shortDate(validToStr)}).'
+              : 'Commercial Road Tax expires in $days days (${Formatters.shortDate(validToStr)}).',
+          type: AppNotificationType.roadTaxDue,
+          isReminder: true,
+          payload: 'road_tax',
+          vehicleId: vehicle.id,
+        );
+      }
+      return;
+    }
+
+    final expiry = vehicle.roadTaxValidToDateTime;
+    if (expiry != null) {
+      final target = DateTime(expiry.year, expiry.month, expiry.day, 9)
+          .subtract(const Duration(days: Vehicle.roadTaxExpiringSoonDays));
+      if (target.isAfter(DateTime.now())) {
+        await _scheduleInexact(
+          osId: _idRoadTaxReminder,
+          title: '${vehicle.name}: Road Tax Renewal Reminder',
+          body:
+              'Commercial Road Tax expires on ${Formatters.shortDate(validToStr)}.',
+          whenLocal: target,
+          isReminder: true,
+          payload: 'road_tax',
+        );
+      }
+    }
+  }
+
+  /// Immediately re-evaluates Commercial Permit expiry alerts (5d short / 15d standard threshold).
+  static Future<void> evaluatePermitsForVehicle(
+    Vehicle vehicle,
+    List<VehiclePermit> permits,
+  ) async {
+    final uid = SupabaseService.userId;
+    if (uid.isEmpty) return;
+    final prefs = CacheService.getNotificationPreferences();
+    if (!prefs.enabled || !prefs.serviceDueReminders) {
+      try {
+        await _plugin.cancel(id: _idPermitReminder);
+      } catch (_) {}
+      return;
+    }
+    final triggered = CacheService.getTriggeredAlertKeys(uid);
+    await _evaluatePermitReminders(
+      uid: uid,
+      vehicle: vehicle,
+      permits: permits,
+      triggered: triggered,
+    );
+  }
+
+  static Future<void> _evaluatePermitReminders({
+    required String uid,
+    required Vehicle vehicle,
+    required List<VehiclePermit> permits,
+    required Set<String> triggered,
+  }) async {
+    try {
+      await _plugin.cancel(id: _idPermitReminder);
+    } catch (_) {}
+
+    if (permits.isEmpty) return;
+
+    VehiclePermit? nearestReminderPermit;
+    DateTime? nearestReminderAt;
+
+    for (final p in permits) {
+      final st = p.status();
+      final days = p.remainingDays();
+      if (days == null) continue;
+      final label = p.permitFor.trim().isNotEmpty
+          ? p.permitFor.trim()
+          : 'Commercial Permit';
+
+      if (st == VehiclePermitStatus.expired) {
+        final key = 'permit_expired_${p.id}_${p.validTo}';
+        if (!triggered.contains(key)) {
+          await CacheService.addTriggeredAlertKey(key, uid);
+          await _showNow(
+            osId: _idPermitAlert,
+            inboxId: key,
+            title: '${vehicle.name}: Permit Expired',
+            body:
+                '$label expired on ${Formatters.shortDate(p.validTo)}. Renew at the earliest.',
+            type: AppNotificationType.permitDue,
+            isReminder: true,
+            payload: 'permits',
+            vehicleId: vehicle.id,
+          );
+        }
+      } else if (st == VehiclePermitStatus.expiringSoon) {
+        final key = 'permit_soon_${p.id}_${p.validTo}_${p.alertThresholdDays}';
+        if (!triggered.contains(key)) {
+          await CacheService.addTriggeredAlertKey(key, uid);
+          await _showNow(
+            osId: _idPermitAlert,
+            inboxId: key,
+            title: '${vehicle.name}: Permit Expiring Soon',
+            body: days == 0
+                ? '$label expires today (${Formatters.shortDate(p.validTo)}).'
+                : '$label expires in $days days (${Formatters.shortDate(p.validTo)}).',
+            type: AppNotificationType.permitDue,
+            isReminder: true,
+            payload: 'permits',
+            vehicleId: vehicle.id,
+          );
+        }
+      } else if (st == VehiclePermitStatus.active ||
+          st == VehiclePermitStatus.upcoming) {
+        final end = p.validToDateTime;
+        if (end != null) {
+          final target = DateTime(end.year, end.month, end.day, 9)
+              .subtract(Duration(days: p.alertThresholdDays));
+          if (target.isAfter(DateTime.now()) &&
+              (nearestReminderAt == null || target.isBefore(nearestReminderAt))) {
+            nearestReminderAt = target;
+            nearestReminderPermit = p;
+          }
+        }
+      }
+    }
+
+    if (nearestReminderPermit != null && nearestReminderAt != null) {
+      final label = nearestReminderPermit.permitFor.trim().isNotEmpty
+          ? nearestReminderPermit.permitFor.trim()
+          : 'Commercial Permit';
+      await _scheduleInexact(
+        osId: _idPermitReminder,
+        title: '${vehicle.name}: Permit Renewal Reminder',
+        body:
+            '$label expires on ${Formatters.shortDate(nearestReminderPermit.validTo)}.',
+        whenLocal: nearestReminderAt,
+        isReminder: true,
+        payload: 'permits',
+      );
     }
   }
 

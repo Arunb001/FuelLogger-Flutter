@@ -7,6 +7,8 @@ enum AppNotificationType {
   insuranceDue,
   fcDue,
   drivingLicenceDue,
+  roadTaxDue,
+  permitDue,
   fillUpNudge,
   milestone,
   announcement,
@@ -29,6 +31,10 @@ extension AppNotificationTypeX on AppNotificationType {
         return 'fc_due';
       case AppNotificationType.drivingLicenceDue:
         return 'driving_licence_due';
+      case AppNotificationType.roadTaxDue:
+        return 'road_tax_due';
+      case AppNotificationType.permitDue:
+        return 'permit_due';
       case AppNotificationType.fillUpNudge:
         return 'fill_up_nudge';
       case AppNotificationType.milestone:
@@ -54,6 +60,10 @@ extension AppNotificationTypeX on AppNotificationType {
         return 'Vehicle FC Expiry';
       case AppNotificationType.drivingLicenceDue:
         return 'Driving Licence Expiry';
+      case AppNotificationType.roadTaxDue:
+        return 'Road Tax Expiry';
+      case AppNotificationType.permitDue:
+        return 'Permit Expiry';
       case AppNotificationType.fillUpNudge:
         return 'Fill-Up Reminder';
       case AppNotificationType.milestone:
@@ -79,6 +89,10 @@ extension AppNotificationTypeX on AppNotificationType {
         return AppNotificationType.fcDue;
       case 'driving_licence_due':
         return AppNotificationType.drivingLicenceDue;
+      case 'road_tax_due':
+        return AppNotificationType.roadTaxDue;
+      case 'permit_due':
+        return AppNotificationType.permitDue;
       case 'fill_up_nudge':
         return AppNotificationType.fillUpNudge;
       case 'milestone':

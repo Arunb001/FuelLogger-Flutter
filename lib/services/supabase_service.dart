@@ -9,7 +9,10 @@ import '../models/fuel_log.dart';
 import '../models/fuel_card.dart';
 import '../models/service_log.dart';
 import '../models/vehicle_insurance.dart';
+import '../models/vehicle_permit.dart';
 import '../models/driving_licence.dart';
+import '../models/trip.dart';
+import '../models/trip_item.dart';
 import '../models/app_notification.dart';
 import 'cache_service.dart';
 
@@ -143,6 +146,9 @@ class SupabaseService {
           final icon = CacheService.getVehicleIcon(v.name);
           final color = CacheService.getVehicleColor(v.name);
           final hasCloudPuc = x is Map && x.containsKey('puc_expiry_date');
+          final hasCloudRoadTax = x is Map &&
+              (x.containsKey('road_tax_valid_from') ||
+                  x.containsKey('road_tax_valid_to'));
           final prior = priorCached[v.id];
           return v.copyWith(
             iconKey: icon,
@@ -151,6 +157,12 @@ class SupabaseService {
                 (!hasCloudPuc && prior != null) ? prior.pucExpiryDate : null,
             pucRenewalMonths:
                 (!hasCloudPuc && prior != null) ? prior.pucRenewalMonths : null,
+            roadTaxValidFrom: (!hasCloudRoadTax && prior != null)
+                ? prior.roadTaxValidFrom
+                : null,
+            roadTaxValidTo: (!hasCloudRoadTax && prior != null)
+                ? prior.roadTaxValidTo
+                : null,
           );
         }).toList();
 
@@ -384,6 +396,61 @@ class SupabaseService {
     return true;
   }
 
+  /// Updates a vehicle's Commercial Road Tax validity window.
+  static Future<bool> updateVehicleRoadTax(
+    String vehicleId, {
+    String? roadTaxValidFrom,
+    String? roadTaxValidTo,
+  }) async {
+    if (vehicleId.isEmpty) return false;
+    final cleanFrom =
+        (roadTaxValidFrom != null && roadTaxValidFrom.trim().isNotEmpty)
+            ? roadTaxValidFrom.trim().split('T').first
+            : null;
+    final cleanTo =
+        (roadTaxValidTo != null && roadTaxValidTo.trim().isNotEmpty)
+            ? roadTaxValidTo.trim().split('T').first
+            : null;
+
+    if (cleanFrom != null && cleanTo != null) {
+      final start = DateTime.tryParse(cleanFrom);
+      final end = DateTime.tryParse(cleanTo);
+      if (start != null && end != null && end.isBefore(start)) {
+        return false;
+      }
+    }
+
+    if (isAuthenticated && !vehicleId.startsWith('local_')) {
+      try {
+        await client
+            .from('vehicles')
+            .update({
+              'road_tax_valid_from': cleanFrom,
+              'road_tax_valid_to': cleanTo,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            })
+            .eq('id', vehicleId)
+            .eq('user_id', userId);
+      } catch (e) {
+        debugPrint('SupabaseService.updateVehicleRoadTax error: $e');
+        return false;
+      }
+    }
+
+    final cached = CacheService.getCachedVehicles();
+    final idx = cached.indexWhere((v) => v.id == vehicleId);
+    if (idx != -1) {
+      cached[idx] = cached[idx].copyWith(
+        roadTaxValidFrom: cleanFrom,
+        clearRoadTaxValidFrom: cleanFrom == null,
+        roadTaxValidTo: cleanTo,
+        clearRoadTaxValidTo: cleanTo == null,
+      );
+      await CacheService.saveCachedVehicles(cached);
+    }
+    return true;
+  }
+
   // ── Fuel Logs CRUD ──
 
   static Future<List<FuelLog>> getFuelLogs(String vehicleId) async {
@@ -548,6 +615,7 @@ class SupabaseService {
     final list = CacheService.getCachedLogs(vehicleId);
     list.removeWhere((x) => x.id == id);
     await CacheService.saveCachedLogs(vehicleId, list);
+    await _clearDeletedLogFromCachedTrips(vehicleId, fuelLogId: id);
     return true;
   }
 
@@ -867,6 +935,7 @@ class SupabaseService {
         vehicleId.startsWith('local_') ||
         id.startsWith('svc_')) {
       await CacheService.saveCachedServiceLogs(vehicleId, cached);
+      await _clearDeletedLogFromCachedTrips(vehicleId, serviceLogId: id);
       return true;
     }
 
@@ -877,6 +946,7 @@ class SupabaseService {
           .eq('id', id)
           .eq('user_id', userId);
       await CacheService.saveCachedServiceLogs(vehicleId, cached);
+      await _clearDeletedLogFromCachedTrips(vehicleId, serviceLogId: id);
       return true;
     } catch (e) {
       debugPrint('SupabaseService.deleteServiceLog error: $e');
@@ -1200,6 +1270,976 @@ class SupabaseService {
       return true;
     } catch (e) {
       debugPrint('SupabaseService.deleteVehicleInsurance error: $e');
+      return false;
+    }
+  }
+
+  // ── Commercial Vehicle Permits CRUD (M11 FEAT-02) ──
+
+  static Future<List<VehiclePermit>> getVehiclePermits(String vehicleId) async {
+    if (vehicleId.isEmpty) return [];
+    final localCached = CacheService.getCachedPermits(vehicleId);
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_')) {
+      return localCached;
+    }
+
+    try {
+      final res = await client
+          .from('vehicle_permits')
+          .select()
+          .eq('vehicle_id', vehicleId)
+          .order('valid_to', ascending: false);
+
+      final cloud = (res as List)
+          .map((e) => VehiclePermit.fromJson(e as Map<String, dynamic>))
+          .toList();
+      await CacheService.saveCachedPermits(vehicleId, cloud);
+      return cloud;
+    } catch (e) {
+      debugPrint('SupabaseService.getVehiclePermits error: $e');
+      return localCached;
+    }
+  }
+
+  static Future<VehiclePermit?> addVehiclePermit(VehiclePermit permit) async {
+    final cleanFor = permit.permitFor.trim();
+    final cleanFrom = permit.validFrom.trim().split('T').first;
+    final cleanTo = permit.validTo.trim().split('T').first;
+    if (permit.vehicleId.isEmpty ||
+        cleanFor.isEmpty ||
+        cleanFrom.isEmpty ||
+        cleanTo.isEmpty) {
+      return null;
+    }
+    final startDt = DateTime.tryParse(cleanFrom);
+    final endDt = DateTime.tryParse(cleanTo);
+    if (startDt != null && endDt != null && endDt.isBefore(startDt)) {
+      return null;
+    }
+
+    final normalized = permit.copyWith(
+      permitFor: cleanFor,
+      validFrom: cleanFrom,
+      validTo: cleanTo,
+    );
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        normalized.vehicleId.startsWith('local_')) {
+      final now = DateTime.now();
+      final local = normalized.copyWith(
+        id: 'perm_${now.microsecondsSinceEpoch}',
+        userId: userId,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final cached = CacheService.getCachedPermits(normalized.vehicleId);
+      cached.insert(0, local);
+      await CacheService.saveCachedPermits(normalized.vehicleId, cached);
+      return local;
+    }
+
+    try {
+      final payload = normalized.toInsertJson();
+      payload['user_id'] = userId;
+      final res = await client
+          .from('vehicle_permits')
+          .insert(payload)
+          .select()
+          .single();
+      final created = VehiclePermit.fromJson(res);
+      final cached = CacheService.getCachedPermits(normalized.vehicleId);
+      cached.insert(0, created);
+      await CacheService.saveCachedPermits(normalized.vehicleId, cached);
+      return created;
+    } catch (e) {
+      debugPrint('SupabaseService.addVehiclePermit error: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> updateVehiclePermit(
+    String id,
+    String vehicleId,
+    Map<String, dynamic> data,
+  ) async {
+    if (id.isEmpty || vehicleId.isEmpty) return false;
+    final cached = CacheService.getCachedPermits(vehicleId);
+    final idx = cached.indexWhere((p) => p.id == id);
+
+    final payload = Map<String, dynamic>.from(data);
+    if (payload.containsKey('permit_for')) {
+      final cleanFor = payload['permit_for']?.toString().trim() ?? '';
+      if (cleanFor.isEmpty) return false;
+      payload['permit_for'] = cleanFor;
+    }
+    if (payload.containsKey('valid_from') && payload['valid_from'] != null) {
+      payload['valid_from'] =
+          payload['valid_from'].toString().trim().split('T').first;
+    }
+    if (payload.containsKey('valid_to') && payload['valid_to'] != null) {
+      payload['valid_to'] =
+          payload['valid_to'].toString().trim().split('T').first;
+    }
+    if (idx != -1) {
+      final merged = cached[idx].toJson()..addAll(payload);
+      final candidate = VehiclePermit.fromJson(merged);
+      final startDt = candidate.validFromDateTime;
+      final endDt = candidate.validToDateTime;
+      if (candidate.permitFor.trim().isEmpty ||
+          (startDt != null && endDt != null && endDt.isBefore(startDt))) {
+        return false;
+      }
+    }
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        id.startsWith('perm_')) {
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(payload);
+        cached[idx] = VehiclePermit.fromJson(merged);
+        await CacheService.saveCachedPermits(vehicleId, cached);
+      }
+      return true;
+    }
+
+    try {
+      payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await client
+          .from('vehicle_permits')
+          .update(payload)
+          .eq('id', id)
+          .eq('user_id', userId);
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(payload);
+        cached[idx] = VehiclePermit.fromJson(merged);
+        await CacheService.saveCachedPermits(vehicleId, cached);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.updateVehiclePermit error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> deleteVehiclePermit(String id, String vehicleId) async {
+    if (id.isEmpty || vehicleId.isEmpty) return false;
+    final cached = CacheService.getCachedPermits(vehicleId)
+      ..removeWhere((p) => p.id == id);
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        id.startsWith('perm_')) {
+      await CacheService.saveCachedPermits(vehicleId, cached);
+      return true;
+    }
+
+    try {
+      await client
+          .from('vehicle_permits')
+          .delete()
+          .eq('id', id)
+          .eq('user_id', userId);
+      await CacheService.saveCachedPermits(vehicleId, cached);
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.deleteVehiclePermit error: $e');
+      return false;
+    }
+  }
+
+  // ── Trips & Trip Items Cloud CRUD (M11 FEAT-03) ──
+
+  static String? lastTripError;
+
+  static bool _isUniqueViolation(Object e) {
+    if (e is PostgrestException) {
+      if (e.code == '23505') return true;
+      final msg = '${e.message} ${e.details ?? ''}'.toLowerCase();
+      return msg.contains('duplicate key') ||
+          msg.contains('unique') ||
+          msg.contains('idx_trip_items_unique_');
+    }
+    return false;
+  }
+
+  static String _uniqueConflictMessage(Object e) {
+    final raw = e is PostgrestException
+        ? '${e.message} ${e.details ?? ''}'.toLowerCase()
+        : e.toString().toLowerCase();
+    if (raw.contains('service_log')) {
+      return 'This service log is already linked to another trip.';
+    }
+    if (raw.contains('fuel_log')) {
+      return 'This fuel log is already linked to another trip.';
+    }
+    return 'This log is already linked to another trip.';
+  }
+
+  static List<Trip> _allCachedTripsForConflictCheck([String? extraVehicleId]) {
+    final seenVehicleIds = <String>{};
+    final allTrips = <Trip>[];
+    for (final v in CacheService.getCachedVehicles()) {
+      if (v.id.isNotEmpty && seenVehicleIds.add(v.id)) {
+        allTrips.addAll(CacheService.getCachedTrips(v.id));
+      }
+    }
+    if (extraVehicleId != null &&
+        extraVehicleId.isNotEmpty &&
+        seenVehicleIds.add(extraVehicleId)) {
+      allTrips.addAll(CacheService.getCachedTrips(extraVehicleId));
+    }
+    if (seenVehicleIds.add('local_primary')) {
+      allTrips.addAll(CacheService.getCachedTrips('local_primary'));
+    }
+    return allTrips;
+  }
+
+  static Trip? _findTripConflictForFuelLog(
+    String fuelLogId, {
+    String? extraVehicleId,
+  }) {
+    if (fuelLogId.isEmpty) return null;
+    for (final trip in _allCachedTripsForConflictCheck(extraVehicleId)) {
+      if (trip.linkedFuelLogIds.contains(fuelLogId)) {
+        return trip;
+      }
+    }
+    return null;
+  }
+
+  static Trip? _findTripConflictForServiceLog(
+    String serviceLogId, {
+    String? extraVehicleId,
+  }) {
+    if (serviceLogId.isEmpty) return null;
+    for (final trip in _allCachedTripsForConflictCheck(extraVehicleId)) {
+      if (trip.linkedServiceLogIds.contains(serviceLogId)) {
+        return trip;
+      }
+    }
+    return null;
+  }
+
+  static String? _resolveVehicleIdForTrip(String tripId) {
+    for (final v in CacheService.getCachedVehicles()) {
+      if (CacheService.getCachedTrips(v.id).any((t) => t.id == tripId)) {
+        return v.id;
+      }
+    }
+    if (CacheService.getCachedTrips('local_primary')
+        .any((t) => t.id == tripId)) {
+      return 'local_primary';
+    }
+    return null;
+  }
+
+  static Future<void> _clearDeletedLogFromCachedTrips(
+    String vehicleId, {
+    String? fuelLogId,
+    String? serviceLogId,
+  }) async {
+    if (vehicleId.isEmpty) return;
+    final cached = CacheService.getCachedTrips(vehicleId);
+    if (cached.isEmpty) return;
+    bool changed = false;
+    final updated = cached.map((trip) {
+      bool tripChanged = false;
+      final newItems = trip.items.map((item) {
+        if (fuelLogId != null &&
+            fuelLogId.isNotEmpty &&
+            item.fuelLogId == fuelLogId) {
+          tripChanged = true;
+          return item.copyWith(clearFuelLogId: true);
+        }
+        if (serviceLogId != null &&
+            serviceLogId.isNotEmpty &&
+            item.serviceLogId == serviceLogId) {
+          tripChanged = true;
+          return item.copyWith(clearServiceLogId: true);
+        }
+        return item;
+      }).toList();
+      if (tripChanged) {
+        changed = true;
+        return trip.copyWith(items: newItems);
+      }
+      return trip;
+    }).toList();
+    if (changed) {
+      await CacheService.saveCachedTrips(vehicleId, updated);
+    }
+  }
+
+  static Future<List<Trip>> getTrips(String vehicleId) async {
+    if (vehicleId.isEmpty) return [];
+    final localCached = CacheService.getCachedTrips(vehicleId);
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_')) {
+      return localCached;
+    }
+
+    try {
+      final res = await client
+          .from('trips')
+          .select('*, trip_items(*)')
+          .eq('vehicle_id', vehicleId)
+          .order('started_at', ascending: false);
+
+      final cloud = (res as List)
+          .map((e) => Trip.fromJson(e as Map<String, dynamic>))
+          .toList();
+      await CacheService.saveCachedTrips(vehicleId, cloud);
+      return cloud;
+    } catch (e) {
+      debugPrint('SupabaseService.getTrips error: $e');
+      return localCached;
+    }
+  }
+
+  static Future<Trip?> createTripWithItems(
+    Trip trip, {
+    List<TripItem> items = const [],
+  }) async {
+    lastTripError = null;
+    final cleanName = trip.tripName.trim();
+    final cleanStart = trip.startLocation.trim();
+    if (trip.vehicleId.isEmpty ||
+        cleanName.isEmpty ||
+        cleanStart.isEmpty ||
+        trip.startOdometer < 0) {
+      lastTripError = 'Trip name, start location, and valid odometer are required.';
+      return null;
+    }
+    if (trip.endOdometer != null && trip.endOdometer! < trip.startOdometer) {
+      lastTripError = 'End odometer cannot be less than start odometer.';
+      return null;
+    }
+
+    final seedItems = items.isNotEmpty ? items : trip.sortedItems;
+    final seenFuel = <String>{};
+    final seenService = <String>{};
+    for (final item in seedItems) {
+      if (item.isFuel &&
+          item.fuelLogId != null &&
+          item.fuelLogId!.trim().isNotEmpty) {
+        final fid = item.fuelLogId!.trim();
+        if (!seenFuel.add(fid)) {
+          lastTripError = 'A fuel log cannot be linked twice in the same trip.';
+          return null;
+        }
+        final conflict = _findTripConflictForFuelLog(
+          fid,
+          extraVehicleId: trip.vehicleId,
+        );
+        if (conflict != null) {
+          lastTripError =
+              'This fuel log is already linked to "${conflict.tripName}".';
+          return null;
+        }
+      }
+      if (item.isService &&
+          item.serviceLogId != null &&
+          item.serviceLogId!.trim().isNotEmpty) {
+        final sid = item.serviceLogId!.trim();
+        if (!seenService.add(sid)) {
+          lastTripError =
+              'A service log cannot be linked twice in the same trip.';
+          return null;
+        }
+        final conflict = _findTripConflictForServiceLog(
+          sid,
+          extraVehicleId: trip.vehicleId,
+        );
+        if (conflict != null) {
+          lastTripError =
+              'This service log is already linked to "${conflict.tripName}".';
+          return null;
+        }
+      }
+    }
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        trip.vehicleId.startsWith('local_')) {
+      final now = DateTime.now();
+      final baseMicros = now.microsecondsSinceEpoch;
+      final localTripId =
+          (trip.id.isNotEmpty && trip.id.startsWith('trip_'))
+              ? trip.id
+              : 'trip_$baseMicros';
+      final localItems = <TripItem>[];
+      for (var i = 0; i < seedItems.length; i++) {
+        final raw = seedItems[i];
+        localItems.add(
+          raw.copyWith(
+            id: raw.id.isNotEmpty ? raw.id : 'ti_${baseMicros}_$i',
+            tripId: localTripId,
+            userId: userId,
+            itemOrder: raw.itemOrder >= 0 ? raw.itemOrder : i,
+            createdAt: raw.createdAt ?? now,
+            updatedAt: now,
+          ),
+        );
+      }
+      final localTrip = trip.copyWith(
+        id: localTripId,
+        userId: userId,
+        tripName: cleanName,
+        startLocation: cleanStart,
+        createdAt: trip.createdAt ?? now,
+        updatedAt: now,
+        items: localItems,
+      );
+      final cached = CacheService.getCachedTrips(trip.vehicleId);
+      cached.insert(0, localTrip);
+      await CacheService.saveCachedTrips(trip.vehicleId, cached);
+      return localTrip;
+    }
+
+    String? createdTripId;
+    try {
+      final tripPayload = trip
+          .copyWith(tripName: cleanName, startLocation: cleanStart)
+          .toInsertJson();
+      tripPayload['user_id'] = userId;
+      final tripRow = await client
+          .from('trips')
+          .insert(tripPayload)
+          .select()
+          .single();
+      final createdHeader = Trip.fromJson(tripRow);
+      createdTripId = createdHeader.id;
+
+      final createdItems = <TripItem>[];
+      if (seedItems.isNotEmpty) {
+        final itemPayloads = <Map<String, dynamic>>[];
+        for (var i = 0; i < seedItems.length; i++) {
+          final normalized = seedItems[i].copyWith(
+            tripId: createdHeader.id,
+            userId: userId,
+            itemOrder:
+                seedItems[i].itemOrder >= 0 ? seedItems[i].itemOrder : i,
+          );
+          final m = normalized.toInsertJson();
+          m['user_id'] = userId;
+          m['trip_id'] = createdHeader.id;
+          itemPayloads.add(m);
+        }
+        final insertedRows =
+            await client.from('trip_items').insert(itemPayloads).select();
+        for (final row in insertedRows as List) {
+          createdItems.add(TripItem.fromJson(row as Map<String, dynamic>));
+        }
+        createdItems.sort((a, b) => a.itemOrder.compareTo(b.itemOrder));
+      }
+
+      final fullTrip = createdHeader.copyWith(items: createdItems);
+      final cached = CacheService.getCachedTrips(trip.vehicleId);
+      cached.insert(0, fullTrip);
+      await CacheService.saveCachedTrips(trip.vehicleId, cached);
+      return fullTrip;
+    } catch (e) {
+      if (createdTripId != null && createdTripId.isNotEmpty) {
+        try {
+          await client
+              .from('trips')
+              .delete()
+              .eq('id', createdTripId)
+              .eq('user_id', userId);
+        } catch (_) {}
+      }
+      lastTripError = _isUniqueViolation(e)
+          ? _uniqueConflictMessage(e)
+          : 'Could not create trip.';
+      debugPrint('SupabaseService.createTripWithItems error: $e');
+      return null;
+    }
+  }
+
+  static Future<TripItem?> addTripItem(
+    TripItem item, {
+    String? vehicleId,
+  }) async {
+    lastTripError = null;
+    final cleanTitle = item.title.trim();
+    if (item.tripId.isEmpty || cleanTitle.isEmpty || item.amount < 0) {
+      lastTripError = 'Valid trip item title and amount are required.';
+      return null;
+    }
+
+    final resolvedVehicleId =
+        (vehicleId != null && vehicleId.isNotEmpty)
+            ? vehicleId
+            : _resolveVehicleIdForTrip(item.tripId);
+
+    if (item.isFuel) {
+      final fid = item.fuelLogId?.trim() ?? '';
+      if (fid.isEmpty) {
+        lastTripError = 'Fuel log ID is required.';
+        return null;
+      }
+      final conflict = _findTripConflictForFuelLog(
+        fid,
+        extraVehicleId: resolvedVehicleId,
+      );
+      if (conflict != null) {
+        lastTripError =
+            'This fuel log is already linked to "${conflict.tripName}".';
+        return null;
+      }
+    }
+    if (item.isService) {
+      final sid = item.serviceLogId?.trim() ?? '';
+      if (sid.isEmpty) {
+        lastTripError = 'Service log ID is required.';
+        return null;
+      }
+      final conflict = _findTripConflictForServiceLog(
+        sid,
+        extraVehicleId: resolvedVehicleId,
+      );
+      if (conflict != null) {
+        lastTripError =
+            'This service log is already linked to "${conflict.tripName}".';
+        return null;
+      }
+    }
+
+    final normalizedCategory = item.isExpense
+        ? (TripItem.normalizeExpenseCategory(item.expenseCategory) ?? 'Other')
+        : null;
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        (resolvedVehicleId != null &&
+            resolvedVehicleId.startsWith('local_')) ||
+        item.tripId.startsWith('trip_')) {
+      final now = DateTime.now();
+      int resolvedOrder = item.itemOrder;
+      if (resolvedVehicleId != null) {
+        final cached = CacheService.getCachedTrips(resolvedVehicleId);
+        final idx = cached.indexWhere((t) => t.id == item.tripId);
+        if (idx != -1 && resolvedOrder < 0) {
+          resolvedOrder = cached[idx].nextItemOrder;
+        }
+      }
+      if (resolvedOrder < 0) resolvedOrder = 0;
+
+      final localItem = item.copyWith(
+        id: 'ti_${now.microsecondsSinceEpoch}',
+        userId: userId,
+        itemOrder: resolvedOrder,
+        title: cleanTitle,
+        expenseCategory: normalizedCategory,
+        clearExpenseCategory: !item.isExpense,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      if (resolvedVehicleId != null) {
+        final cached = CacheService.getCachedTrips(resolvedVehicleId);
+        final idx = cached.indexWhere((t) => t.id == item.tripId);
+        if (idx != -1) {
+          final updatedItems = [...cached[idx].sortedItems, localItem]
+            ..sort((a, b) => a.itemOrder.compareTo(b.itemOrder));
+          cached[idx] = cached[idx].copyWith(items: updatedItems);
+          await CacheService.saveCachedTrips(resolvedVehicleId, cached);
+        }
+      }
+      return localItem;
+    }
+
+    try {
+      final prepared = item.copyWith(
+        userId: userId,
+        itemOrder: item.itemOrder < 0 ? 0 : item.itemOrder,
+        title: cleanTitle,
+        expenseCategory: normalizedCategory,
+        clearExpenseCategory: !item.isExpense,
+      );
+      final payload = prepared.toInsertJson();
+      payload['user_id'] = userId;
+      final res = await client
+          .from('trip_items')
+          .insert(payload)
+          .select()
+          .single();
+      final created = TripItem.fromJson(res);
+
+      if (resolvedVehicleId != null) {
+        final cached = CacheService.getCachedTrips(resolvedVehicleId);
+        final idx = cached.indexWhere((t) => t.id == item.tripId);
+        if (idx != -1) {
+          final updatedItems = [...cached[idx].sortedItems, created]
+            ..sort((a, b) => a.itemOrder.compareTo(b.itemOrder));
+          cached[idx] = cached[idx].copyWith(items: updatedItems);
+          await CacheService.saveCachedTrips(resolvedVehicleId, cached);
+        }
+      }
+      return created;
+    } catch (e) {
+      lastTripError = _isUniqueViolation(e)
+          ? _uniqueConflictMessage(e)
+          : 'Could not add item to trip.';
+      debugPrint('SupabaseService.addTripItem error: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> updateTripItem(
+    String itemId,
+    String tripId,
+    String vehicleId,
+    Map<String, dynamic> data,
+  ) async {
+    if (itemId.isEmpty || tripId.isEmpty || vehicleId.isEmpty) return false;
+    final payload = Map<String, dynamic>.from(data);
+    if (payload.containsKey('title')) {
+      final cleanTitle = payload['title']?.toString().trim() ?? '';
+      if (cleanTitle.isEmpty) return false;
+      payload['title'] = cleanTitle;
+    }
+    if (payload.containsKey('amount') && payload['amount'] is num) {
+      final amt = (payload['amount'] as num).toDouble();
+      if (amt < 0) return false;
+      payload['amount'] = double.parse(amt.toStringAsFixed(2));
+    }
+    if (payload.containsKey('expense_category') &&
+        payload['expense_category'] != null) {
+      payload['expense_category'] =
+          TripItem.normalizeExpenseCategory(payload['expense_category']);
+    }
+
+    final cached = CacheService.getCachedTrips(vehicleId);
+    final tripIdx = cached.indexWhere((t) => t.id == tripId);
+
+    void applyCache() {
+      if (tripIdx == -1) return;
+      final items = List<TripItem>.from(cached[tripIdx].items);
+      final itemIdx = items.indexWhere((i) => i.id == itemId);
+      if (itemIdx != -1) {
+        final merged = items[itemIdx].toJson()..addAll(payload);
+        items[itemIdx] = TripItem.fromJson(merged);
+        items.sort((a, b) => a.itemOrder.compareTo(b.itemOrder));
+        cached[tripIdx] = cached[tripIdx].copyWith(items: items);
+      }
+    }
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_') ||
+        itemId.startsWith('ti_')) {
+      applyCache();
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    }
+
+    try {
+      payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await client
+          .from('trip_items')
+          .update(payload)
+          .eq('id', itemId)
+          .eq('user_id', userId);
+      applyCache();
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    } catch (e) {
+      lastTripError = _isUniqueViolation(e)
+          ? _uniqueConflictMessage(e)
+          : 'Could not update trip item.';
+      debugPrint('SupabaseService.updateTripItem error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> deleteTripItem(
+    String itemId,
+    String tripId,
+    String vehicleId,
+  ) async {
+    if (itemId.isEmpty || tripId.isEmpty || vehicleId.isEmpty) return false;
+    final cached = CacheService.getCachedTrips(vehicleId);
+    final tripIdx = cached.indexWhere((t) => t.id == tripId);
+
+    void removeFromCache() {
+      if (tripIdx == -1) return;
+      final remaining = cached[tripIdx]
+          .items
+          .where((i) => i.id != itemId)
+          .toList();
+      cached[tripIdx] = cached[tripIdx].copyWith(items: remaining);
+    }
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_') ||
+        itemId.startsWith('ti_')) {
+      removeFromCache();
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    }
+
+    try {
+      await client
+          .from('trip_items')
+          .delete()
+          .eq('id', itemId)
+          .eq('user_id', userId);
+      removeFromCache();
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.deleteTripItem error: $e');
+      return false;
+    }
+  }
+
+  static Future<Trip?> closeTrip(
+    String tripId,
+    String vehicleId, {
+    required double endOdometer,
+    required double computedUsedFuelCost,
+    required bool usedFuelIsEstimated,
+    double? usedFuelCostOverride,
+    bool clearUsedFuelCostOverride = false,
+    DateTime? endedAt,
+  }) async {
+    lastTripError = null;
+    if (tripId.isEmpty || vehicleId.isEmpty) return null;
+
+    final cached = CacheService.getCachedTrips(vehicleId);
+    final idx = cached.indexWhere((t) => t.id == tripId);
+    if (idx != -1 && endOdometer < cached[idx].startOdometer) {
+      lastTripError = 'End odometer cannot be less than start odometer.';
+      return null;
+    }
+    if (usedFuelCostOverride != null && usedFuelCostOverride < 0) {
+      lastTripError = 'Used fuel cost override cannot be negative.';
+      return null;
+    }
+
+    final closeTime = (endedAt ?? DateTime.now()).toUtc();
+    final safeEndOdo = double.parse(endOdometer.toStringAsFixed(1));
+    final safeComputed = double.parse(
+      (computedUsedFuelCost < 0 ? 0.0 : computedUsedFuelCost).toStringAsFixed(2),
+    );
+    final safeOverride = usedFuelCostOverride != null
+        ? double.parse(usedFuelCostOverride.toStringAsFixed(2))
+        : null;
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_')) {
+      if (idx == -1) return null;
+      final updated = cached[idx].copyWith(
+        status: TripStatus.closed,
+        endOdometer: safeEndOdo,
+        computedUsedFuelCost: safeComputed,
+        usedFuelIsEstimated: usedFuelIsEstimated,
+        usedFuelCostOverride: safeOverride,
+        clearUsedFuelCostOverride:
+            clearUsedFuelCostOverride && safeOverride == null,
+        endedAt: closeTime,
+        updatedAt: DateTime.now(),
+      );
+      cached[idx] = updated;
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return updated;
+    }
+
+    try {
+      final updateMap = <String, dynamic>{
+        'status': TripStatus.closed.key,
+        'end_odometer': safeEndOdo,
+        'computed_used_fuel_cost': safeComputed,
+        'used_fuel_is_estimated': usedFuelIsEstimated,
+        'ended_at': closeTime.toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        if (safeOverride != null)
+          'used_fuel_cost_override': safeOverride
+        else if (clearUsedFuelCostOverride)
+          'used_fuel_cost_override': null,
+      };
+      final res = await client
+          .from('trips')
+          .update(updateMap)
+          .eq('id', tripId)
+          .eq('user_id', userId)
+          .select('*, trip_items(*)')
+          .single();
+      final updated = Trip.fromJson(res);
+      if (idx != -1) {
+        cached[idx] = updated;
+      } else {
+        cached.insert(0, updated);
+      }
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return updated;
+    } catch (e) {
+      lastTripError = 'Could not close trip.';
+      debugPrint('SupabaseService.closeTrip error: $e');
+      return null;
+    }
+  }
+
+  static Future<Trip?> reopenTrip(
+    String tripId,
+    String vehicleId, {
+    bool clearEndOdometer = false,
+  }) async {
+    lastTripError = null;
+    if (tripId.isEmpty || vehicleId.isEmpty) return null;
+
+    final cached = CacheService.getCachedTrips(vehicleId);
+    final idx = cached.indexWhere((t) => t.id == tripId);
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_')) {
+      if (idx == -1) return null;
+      final updated = cached[idx].copyWith(
+        status: TripStatus.open,
+        clearEndedAt: true,
+        clearEndOdometer: clearEndOdometer,
+        updatedAt: DateTime.now(),
+      );
+      cached[idx] = updated;
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return updated;
+    }
+
+    try {
+      final updateMap = <String, dynamic>{
+        'status': TripStatus.open.key,
+        'ended_at': null,
+        if (clearEndOdometer) 'end_odometer': null,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      final res = await client
+          .from('trips')
+          .update(updateMap)
+          .eq('id', tripId)
+          .eq('user_id', userId)
+          .select('*, trip_items(*)')
+          .single();
+      final updated = Trip.fromJson(res);
+      if (idx != -1) {
+        cached[idx] = updated;
+      } else {
+        cached.insert(0, updated);
+      }
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return updated;
+    } catch (e) {
+      lastTripError = 'Could not reopen trip.';
+      debugPrint('SupabaseService.reopenTrip error: $e');
+      return null;
+    }
+  }
+
+  static Future<bool> updateTripDetails(
+    String tripId,
+    String vehicleId,
+    Map<String, dynamic> data,
+  ) async {
+    lastTripError = null;
+    if (tripId.isEmpty || vehicleId.isEmpty) return false;
+
+    final payload = Map<String, dynamic>.from(data);
+    if (payload.containsKey('trip_name')) {
+      final clean = payload['trip_name']?.toString().trim() ?? '';
+      if (clean.isEmpty) return false;
+      payload['trip_name'] = clean;
+    }
+    if (payload.containsKey('start_location')) {
+      final clean = payload['start_location']?.toString().trim() ?? '';
+      if (clean.isEmpty) return false;
+      payload['start_location'] = clean;
+    }
+
+    final cached = CacheService.getCachedTrips(vehicleId);
+    final idx = cached.indexWhere((t) => t.id == tripId);
+    if (idx != -1) {
+      final merged = cached[idx].toJson()..addAll(payload);
+      final candidate = Trip.fromJson(merged);
+      if (candidate.startOdometer < 0 ||
+          (candidate.endOdometer != null &&
+              candidate.endOdometer! < candidate.startOdometer)) {
+        lastTripError = 'End odometer cannot be less than start odometer.';
+        return false;
+      }
+    }
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_')) {
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(payload);
+        cached[idx] = Trip.fromJson(merged);
+        await CacheService.saveCachedTrips(vehicleId, cached);
+      }
+      return true;
+    }
+
+    try {
+      payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await client
+          .from('trips')
+          .update(payload)
+          .eq('id', tripId)
+          .eq('user_id', userId);
+      if (idx != -1) {
+        final merged = cached[idx].toJson()..addAll(payload);
+        cached[idx] = Trip.fromJson(merged);
+        await CacheService.saveCachedTrips(vehicleId, cached);
+      }
+      return true;
+    } catch (e) {
+      lastTripError = 'Could not update trip details.';
+      debugPrint('SupabaseService.updateTripDetails error: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> deleteTrip(String tripId, String vehicleId) async {
+    lastTripError = null;
+    if (tripId.isEmpty || vehicleId.isEmpty) return false;
+    final cached = CacheService.getCachedTrips(vehicleId)
+      ..removeWhere((t) => t.id == tripId);
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_')) {
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    }
+
+    try {
+      await client
+          .from('trips')
+          .delete()
+          .eq('id', tripId)
+          .eq('user_id', userId);
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    } catch (e) {
+      lastTripError = 'Could not delete trip.';
+      debugPrint('SupabaseService.deleteTrip error: $e');
       return false;
     }
   }

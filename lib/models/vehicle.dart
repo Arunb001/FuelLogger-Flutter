@@ -14,11 +14,20 @@ enum FcStatus {
   expired,
 }
 
+/// Road Tax (Commercial) validity state for a vehicle.
+enum RoadTaxStatus {
+  notSet,
+  valid,
+  expiringSoon,
+  expired,
+}
+
 class Vehicle {
   static const List<int> pucRenewalOptions = [3, 6, 12];
   static const int pucExpiringSoonDays = 15;
   static const List<int> fcRenewalOptions = [12, 24, 60, 180];
   static const int fcExpiringSoonDays = 30;
+  static const int roadTaxExpiringSoonDays = 30;
 
   final String id;
   final String userId;
@@ -31,6 +40,8 @@ class Vehicle {
   final String? fcValidFrom;
   final String? fcValidTo;
   final int? fcRenewalMonths;
+  final String? roadTaxValidFrom;
+  final String? roadTaxValidTo;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -46,6 +57,8 @@ class Vehicle {
     this.fcValidFrom,
     this.fcValidTo,
     this.fcRenewalMonths,
+    this.roadTaxValidFrom,
+    this.roadTaxValidTo,
     this.createdAt,
     this.updatedAt,
   });
@@ -76,6 +89,8 @@ class Vehicle {
       fcValidTo: _cleanDateStr(json['fc_valid_to']),
       fcRenewalMonths:
           (parsedFcMonths != null && parsedFcMonths > 0) ? parsedFcMonths : null,
+      roadTaxValidFrom: _cleanDateStr(json['road_tax_valid_from']),
+      roadTaxValidTo: _cleanDateStr(json['road_tax_valid_to']),
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
       updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'].toString()) : null,
     );
@@ -94,6 +109,8 @@ class Vehicle {
       'fc_valid_from': fcValidFrom,
       'fc_valid_to': fcValidTo,
       'fc_renewal_months': fcRenewalMonths,
+      'road_tax_valid_from': roadTaxValidFrom,
+      'road_tax_valid_to': roadTaxValidTo,
     };
   }
 
@@ -113,6 +130,8 @@ class Vehicle {
   DateTime? get pucExpiryDateTime => _parseDate(pucExpiryDate);
   DateTime? get fcValidFromDateTime => _parseDate(fcValidFrom);
   DateTime? get fcValidToDateTime => _parseDate(fcValidTo);
+  DateTime? get roadTaxValidFromDateTime => _parseDate(roadTaxValidFrom);
+  DateTime? get roadTaxValidToDateTime => _parseDate(roadTaxValidTo);
 
   /// Calendar days remaining until [pucExpiryDate] (negative when expired).
   int? pucRemainingDays([DateTime? now]) => _daysUntil(pucExpiryDateTime, now);
@@ -134,6 +153,18 @@ class Vehicle {
     if (days < 0) return FcStatus.expired;
     if (days <= fcExpiringSoonDays) return FcStatus.expiringSoon;
     return FcStatus.valid;
+  }
+
+  /// Calendar days remaining until [roadTaxValidTo] (negative when expired).
+  int? roadTaxRemainingDays([DateTime? now]) =>
+      _daysUntil(roadTaxValidToDateTime, now);
+
+  RoadTaxStatus roadTaxStatus([DateTime? now]) {
+    final days = roadTaxRemainingDays(now);
+    if (days == null) return RoadTaxStatus.notSet;
+    if (days < 0) return RoadTaxStatus.expired;
+    if (days <= roadTaxExpiringSoonDays) return RoadTaxStatus.expiringSoon;
+    return RoadTaxStatus.valid;
   }
 
   static DateTime _nextExpiryFrom(
@@ -195,6 +226,10 @@ class Vehicle {
     bool clearFcValidTo = false,
     int? fcRenewalMonths,
     bool clearFcRenewalMonths = false,
+    String? roadTaxValidFrom,
+    bool clearRoadTaxValidFrom = false,
+    String? roadTaxValidTo,
+    bool clearRoadTaxValidTo = false,
   }) {
     return Vehicle(
       id: id ?? this.id,
@@ -209,6 +244,12 @@ class Vehicle {
       fcValidTo: clearFcValidTo ? null : (fcValidTo ?? this.fcValidTo),
       fcRenewalMonths:
           clearFcRenewalMonths ? null : (fcRenewalMonths ?? this.fcRenewalMonths),
+      roadTaxValidFrom: clearRoadTaxValidFrom
+          ? null
+          : (roadTaxValidFrom ?? this.roadTaxValidFrom),
+      roadTaxValidTo: clearRoadTaxValidTo
+          ? null
+          : (roadTaxValidTo ?? this.roadTaxValidTo),
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

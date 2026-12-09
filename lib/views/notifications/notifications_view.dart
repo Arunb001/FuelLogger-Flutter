@@ -267,6 +267,10 @@ class _NotificationCard extends StatelessWidget {
         return (PhosphorIconsRegular.checkCircle, c.costAmber);
       case AppNotificationType.drivingLicenceDue:
         return (PhosphorIconsRegular.identificationCard, c.costAmber);
+      case AppNotificationType.roadTaxDue:
+        return (PhosphorIconsRegular.receipt, c.costAmber);
+      case AppNotificationType.permitDue:
+        return (PhosphorIconsRegular.stamp, c.costAmber);
       case AppNotificationType.fillUpNudge:
         return (PhosphorIconsRegular.gasPump, c.accentPrimary);
       case AppNotificationType.milestone:

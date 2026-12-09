@@ -12,6 +12,9 @@ import '../../widgets/mileage_trend_card.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
 import '../../widgets/vehicle_appbar_title.dart';
+import 'trips_insights_body.dart';
+
+enum _InsightsMode { fuel, service, trips }
 
 class CalculationsView extends StatefulWidget {
   const CalculationsView({super.key});
@@ -21,11 +24,14 @@ class CalculationsView extends StatefulWidget {
 }
 
 class _CalculationsViewState extends State<CalculationsView> {
-  bool _isServiceMode = false;
+  _InsightsMode _mode = _InsightsMode.fuel;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.appColors;
     final garage = context.watch<GarageProvider>();
+    final tripsFg =
+        context.isDarkTheme ? const Color(0xFF0B0B0C) : Colors.white;
 
     return Scaffold(
       appBar: AppBar(
@@ -48,13 +54,36 @@ class _CalculationsViewState extends State<CalculationsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ModeToggleBar(
+                  CockpitSegmentedBar<_InsightsMode>(
                     height: 38,
-                    isService: _isServiceMode,
-                    onChanged: (val) => setState(() => _isServiceMode = val),
+                    value: _mode,
+                    onChanged: (val) => setState(() => _mode = val),
+                    segments: [
+                      CockpitSegment<_InsightsMode>(
+                        value: _InsightsMode.fuel,
+                        label: 'Fuel',
+                        icon: PhosphorIconsRegular.gasPump,
+                        activeColor: c.accentPrimary,
+                      ),
+                      CockpitSegment<_InsightsMode>(
+                        value: _InsightsMode.service,
+                        label: 'Service',
+                        icon: PhosphorIconsRegular.wrench,
+                        activeColor: c.costAmber,
+                      ),
+                      CockpitSegment<_InsightsMode>(
+                        value: _InsightsMode.trips,
+                        label: 'Trips',
+                        icon: PhosphorIconsRegular.mapTrifold,
+                        activeColor: c.distanceBlue,
+                        activeForeground: tripsFg,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
-                  if (_isServiceMode)
+                  if (_mode == _InsightsMode.trips)
+                    TripsInsightsBody(garage: garage)
+                  else if (_mode == _InsightsMode.service)
                     _ServiceInsightsSection(garage: garage)
                   else
                     _FuelInsightsSection(garage: garage),

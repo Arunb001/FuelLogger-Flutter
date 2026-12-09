@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.4.5 (34)', () {
-      expect(AppVersion.appVersion, '3.4.5');
-      expect(AppVersion.buildNumber, 34);
-      expect(AppVersion.display, 'Tadren - 3.4.5 (34)');
+    test('AppVersion targets 3.5.0 (35)', () {
+      expect(AppVersion.appVersion, '3.5.0');
+      expect(AppVersion.buildNumber, 35);
+      expect(AppVersion.display, 'Tadren - 3.5.0 (35)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {
@@ -371,7 +371,7 @@ void main() {
       expect(find.text('See all'), findsNWidgets(2));
     });
 
-    testWidgets('P8.3 & P8.4 Settings omits subtitle/moved cards and UploadView uses ModeToggleBar + Manage Fuel Types',
+    testWidgets('P8.3 & P8.4 Settings omits subtitle/moved cards and UploadView uses CockpitSegmentedBar + Manage Fuel Types',
         (tester) async {
       await CacheService.saveCachedVehicles([
         Vehicle(id: 'v1', userId: '', name: 'City', isActive: true),
@@ -386,7 +386,7 @@ void main() {
       expect(find.text('Inbox'), findsNothing);
 
       await tester.pumpWidget(_wrapM8(garage: garage, child: const UploadView()));
-      expect(find.byType(ModeToggleBar), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is CockpitSegmentedBar), findsOneWidget);
       expect(find.byTooltip('Manage Fuel Types'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Manage Fuel Types'));
