@@ -21,12 +21,31 @@ class Formatters {
     return '${_oneDecFormat.format(value)} km';
   }
 
+  static String _formatPositiveCurrency(num absValue, {bool decimals = false}) {
+    if (!decimals && absValue % 1 == 0) {
+      return '₹${_intFormat.format(absValue.toInt())}';
+    }
+    return '₹${decimals ? _twoDecFormat.format(absValue) : _intFormat.format(absValue.round())}';
+  }
+
   static String currency(num value, {bool decimals = false}) {
     if (value <= 0) return '₹--';
-    if (!decimals && value % 1 == 0) {
-      return '₹${_intFormat.format(value.toInt())}';
+    return _formatPositiveCurrency(value, decimals: decimals);
+  }
+
+  /// Formats signed currency values cleanly (`0` -> `'₹0'`, positive -> `'₹450'`,
+  /// negative -> `'-₹450'` or `'-₹450.50'`).
+  static String signedCurrency(num value, {bool decimals = false}) {
+    if (value.isNaN || value.isInfinite) return '₹0';
+    final absVal = value.abs();
+    final isEffectivelyZero = decimals
+        ? double.parse(absVal.toStringAsFixed(2)) == 0.0
+        : absVal.round() == 0;
+    if (isEffectivelyZero) {
+      return '₹0';
     }
-    return '₹${decimals ? _twoDecFormat.format(value) : _intFormat.format(value.round())}';
+    final prefix = value < 0 ? '-' : '';
+    return '$prefix${_formatPositiveCurrency(absVal, decimals: decimals)}';
   }
 
   static String currencyPerLiter(num value) {

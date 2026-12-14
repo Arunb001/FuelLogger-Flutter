@@ -348,7 +348,9 @@ void main() {
       await tester.pumpWidget(_wrap(garage: garage, child: const UtilitiesView()));
       expect(find.text('Fuel Cards'), findsOneWidget);
       expect(find.text('Pollution Certificate'), findsOneWidget);
-      expect(find.textContaining('10d SOON'), findsOneWidget);
+      expect(find.text('10 days Left'), findsOneWidget);
+      final pucBadge = tester.widget<Text>(find.text('10 days Left'));
+      expect(pucBadge.style?.color, AppSemanticColors.dark.costAmber);
 
       await tester.tap(find.text('Fuel Cards'));
       await tester.pumpAndSettle();

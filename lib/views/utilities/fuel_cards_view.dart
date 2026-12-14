@@ -77,6 +77,20 @@ class FuelCardsView extends StatelessWidget {
                                     );
                                   }
                                 },
+                          onToggleOverlimit: (val) async {
+                            HapticFeedback.selectionClick();
+                            final ok = await garage.setFuelCardOverlimit(card.id, val);
+                            if (context.mounted) {
+                              showCustomSnackBar(
+                                context,
+                                ok
+                                    ? '${card.cardName}: Over-Limit ${val ? 'enabled' : 'disabled'}'
+                                    : (garage.lastFuelCardError ??
+                                        'Failed to update over-limit setting'),
+                                isError: !ok,
+                              );
+                            }
+                          },
                           onLongPress: () => confirmDeleteCard(context, card),
                         ),
                       ),
@@ -158,12 +172,14 @@ class _FuelCardItem extends StatelessWidget {
   final FuelCard card;
   final VoidCallback onTap;
   final VoidCallback? onSetPrimary;
+  final ValueChanged<bool> onToggleOverlimit;
   final VoidCallback onLongPress;
 
   const _FuelCardItem({
     required this.card,
     required this.onTap,
     required this.onSetPrimary,
+    required this.onToggleOverlimit,
     required this.onLongPress,
   });
 
@@ -171,16 +187,33 @@ class _FuelCardItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final status = card.balanceStatus;
-    final progressColor = switch (status) {
-      FuelCardStatus.healthy => c.accentPrimary,
-      FuelCardStatus.low => c.costAmber,
-      FuelCardStatus.critical => c.accentPrimary,
-    };
-    final remainColor = switch (status) {
-      FuelCardStatus.healthy => c.textPrimary,
-      FuelCardStatus.low => c.costAmber,
-      FuelCardStatus.critical => c.accentPrimary,
-    };
+    final bool isNegative = card.remaining < 0;
+    final bool isOverLimit =
+        isNegative || (card.cardLimit > 0 && card.limitUsed > card.cardLimit);
+    final progressColor = isOverLimit
+        ? c.accentPrimary
+        : switch (status) {
+            FuelCardStatus.healthy => c.accentPrimary,
+            FuelCardStatus.low => c.costAmber,
+            FuelCardStatus.critical => c.accentPrimary,
+          };
+    final remainColor = isOverLimit
+        ? c.accentPrimary
+        : switch (status) {
+            FuelCardStatus.healthy => c.textPrimary,
+            FuelCardStatus.low => c.costAmber,
+            FuelCardStatus.critical => c.accentPrimary,
+          };
+    final remainingText = Formatters.signedCurrency(
+      card.remaining,
+      decimals: card.remaining % 1 != 0,
+    );
+    final usedText = card.limitUsed <= 0
+        ? '₹0'
+        : Formatters.currency(
+            card.limitUsed,
+            decimals: card.limitUsed % 1 != 0,
+          );
     final pct = (card.usagePercent * 100).round();
     final nextResetStr = DateFormat('d MMM').format(card.nextResetDate());
 
@@ -220,6 +253,7 @@ class _FuelCardItem extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   if (card.isPrimary)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -277,22 +311,56 @@ class _FuelCardItem extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Remaining', style: TextStyle(fontSize: 11, color: c.textMuted)),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Remaining',
+                              style: TextStyle(fontSize: 11, color: c.textMuted),
+                            ),
+                            if (isOverLimit)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.accentPrimary.withOpacity(0.14),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  'OVER LIMIT',
+                                  style: AppTextStyles.mono(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.accentPrimary,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 2),
-                        Text(
-                          card.cardLimit > 0 && card.remaining <= 0
-                              ? '₹0'
-                              : Formatters.currency(card.remaining, decimals: card.remaining % 1 != 0),
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                            color: remainColor,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            remainingText,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: remainColor,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -316,7 +384,7 @@ class _FuelCardItem extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(5),
                 child: LinearProgressIndicator(
-                  value: card.usagePercent,
+                  value: card.usagePercent.clamp(0.0, 1.0),
                   minHeight: 7,
                   backgroundColor: c.surfaceElevated,
                   valueColor: AlwaysStoppedAnimation<Color>(progressColor),
@@ -326,21 +394,83 @@ class _FuelCardItem extends StatelessWidget {
 
               Row(
                 children: [
-                  Text(
-                    'Used: ${card.limitUsed <= 0 ? '₹0' : Formatters.currency(card.limitUsed)} ($pct%)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: c.textSecondary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Used: $usedText ($pct%)',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isOverLimit ? c.accentPrimary : c.textSecondary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  Icon(PhosphorIconsRegular.arrowsClockwise, size: 13, color: c.textMuted),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Resets ${card.resetDayOrdinal} • Next $nextResetStr',
-                    style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(PhosphorIconsRegular.arrowsClockwise, size: 13, color: c.textMuted),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Resets ${card.resetDayOrdinal} • Next $nextResetStr',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Divider(height: 18, color: c.subtleBorder),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Allow Over-Limit',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          card.allowOverlimit
+                              ? 'Permits spend beyond limit (negative balance)'
+                              : 'Blocks fill-ups exceeding monthly limit',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Switch(
+                    value: card.allowOverlimit,
+                    activeColor: c.accentPrimary,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: onToggleOverlimit,
                   ),
                 ],
               ),
@@ -419,7 +549,9 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
   late final TextEditingController _usedCtrl;
   late int _resetDay;
   late bool _isPrimary;
+  late bool _allowOverlimit;
   bool _isSaving = false;
+  bool _submittedOnce = false;
 
   @override
   void initState() {
@@ -435,6 +567,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
     );
     _resetDay = ex?.resetDayOfMonth ?? 1;
     _isPrimary = ex?.isPrimary ?? garage.fuelCards.isEmpty;
+    _allowOverlimit = ex?.allowOverlimit ?? false;
   }
 
   String _numStr(double val) {
@@ -450,6 +583,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
   }
 
   Future<void> _submit() async {
+    _submittedOnce = true;
     if (!_formKey.currentState!.validate() || _isSaving) return;
     setState(() => _isSaving = true);
     HapticFeedback.lightImpact();
@@ -467,6 +601,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
         limitUsed: used,
         resetDayOfMonth: _resetDay,
         isPrimary: _isPrimary,
+        allowOverlimit: _allowOverlimit,
       );
     } else {
       ok = await garage.updateFuelCard(
@@ -476,6 +611,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
         limitUsed: used,
         resetDayOfMonth: _resetDay,
         isPrimary: _isPrimary,
+        allowOverlimit: _allowOverlimit,
       );
     }
 
@@ -489,15 +625,26 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
         widget.existing == null ? 'Fuel card added!' : 'Fuel card updated!',
       );
     } else {
-      showCustomSnackBar(context, 'Failed to save fuel card', isError: true);
+      showCustomSnackBar(
+        context,
+        garage.lastFuelCardError ?? 'Failed to save fuel card',
+        isError: true,
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     const presetDays = [1, 5, 10, 15, 20, 28];
+    final parsedLimit = double.tryParse(_limitCtrl.text.trim());
+    final parsedUsed = double.tryParse(_usedCtrl.text.trim());
+    final bool usedExceedsWithoutOverlimit = !_allowOverlimit &&
+        parsedLimit != null &&
+        parsedLimit > 0 &&
+        parsedUsed != null &&
+        parsedUsed > parsedLimit;
 
     return SafeArea(
       child: Padding(
@@ -544,10 +691,12 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                 const SizedBox(height: 12),
 
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: TextFormField(
                         controller: _limitCtrl,
+                        onChanged: (_) => setState(() {}),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
@@ -555,6 +704,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                         decoration: const InputDecoration(
                           labelText: 'Monthly Limit (₹) *',
                           hintText: 'e.g. 5000',
+                          errorMaxLines: 2,
                         ),
                         validator: (v) {
                           final val = double.tryParse((v ?? '').trim());
@@ -567,23 +717,43 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                     Expanded(
                       child: TextFormField(
                         controller: _usedCtrl,
+                        onChanged: (_) => setState(() {}),
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                         ],
                         decoration: const InputDecoration(
                           labelText: 'Already Used (₹)',
+                          errorMaxLines: 2,
                         ),
                         validator: (v) {
                           if (v == null || v.trim().isEmpty) return null;
                           final val = double.tryParse(v.trim());
                           if (val == null || val < 0) return 'Invalid amount';
+                          final limit = double.tryParse(_limitCtrl.text.trim());
+                          if (!_allowOverlimit &&
+                              limit != null &&
+                              limit > 0 &&
+                              val > limit) {
+                            return 'Exceeds limit';
+                          }
                           return null;
                         },
                       ),
                     ),
                   ],
                 ),
+                if (usedExceedsWithoutOverlimit) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Already Used exceeds Monthly Limit. Enable Allow Over-Limit below or reduce Already Used.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.accentPrimary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
 
                 Text(
@@ -611,6 +781,7 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<int>(
                   value: _resetDay,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Exact Reset Day (1–31)',
                     prefixIcon: Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
@@ -619,7 +790,11 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                       .map(
                         (d) => DropdownMenuItem<int>(
                           value: d,
-                          child: Text('Day $d (${_ordinal(d)} of each month)'),
+                          child: Text(
+                            'Day $d (${_ordinal(d)} of each month)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -643,6 +818,21 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                   ),
                   value: _isPrimary,
                   onChanged: (val) => setState(() => _isPrimary = val),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Allow Over-Limit'),
+                  subtitle: Text(
+                    'Permit spend beyond monthly limit and display negative balance',
+                    style: TextStyle(fontSize: 12, color: c.textSecondary),
+                  ),
+                  value: _allowOverlimit,
+                  onChanged: (val) {
+                    setState(() => _allowOverlimit = val);
+                    if (_submittedOnce) {
+                      _formKey.currentState?.validate();
+                    }
+                  },
                 ),
                 const SizedBox(height: 14),
 

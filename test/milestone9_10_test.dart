@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.5.0 (35) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.5.0');
-      expect(AppVersion.buildNumber, 35);
-      expect(AppVersion.display, 'Tadren - 3.5.0 (35)');
+    test('AppVersion exposes Tadren 3.5.1 (36) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.5.1');
+      expect(AppVersion.buildNumber, 36);
+      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -460,7 +460,7 @@ void main() {
       expect(find.text('System'), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings_row_about')));
       await tester.pumpAndSettle();
-      expect(find.text('Tadren - 3.5.0 (35)'), findsOneWidget);
+      expect(find.text('Tadren - 3.5.1 (36)'), findsOneWidget);
     });
   });
 }

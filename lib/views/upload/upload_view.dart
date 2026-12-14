@@ -422,10 +422,30 @@ class _UploadViewState extends State<UploadView> {
     final station = _stationController.text.trim();
     final remark = _remarkController.text.trim();
 
+    final garage = context.read<GarageProvider>();
+    final selectedCard = _selectedFuelCardId != null
+        ? garage.fuelCardById(_selectedFuelCardId)
+        : null;
+    if (selectedCard != null &&
+        !selectedCard.allowOverlimit &&
+        garage.wouldExceedFuelCardLimit(selectedCard.id, cost)) {
+      HapticFeedback.heavyImpact();
+      final remStr = Formatters.signedCurrency(
+        selectedCard.remaining,
+        decimals: selectedCard.remaining % 1 != 0,
+      );
+      showCustomSnackBar(
+        context,
+        'Exceeds ${selectedCard.cardName} monthly limit ($remStr left). Enable Allow Over-Limit on this card to continue.',
+        isError: true,
+      );
+      return;
+    }
+
     HapticFeedback.lightImpact();
     setState(() => _isUploading = true);
 
-    final ok = await context.read<GarageProvider>().addFuelLog(
+    final ok = await garage.addFuelLog(
           runId: runId,
           date: date,
           fuelType: _selectedFuelType,
@@ -448,7 +468,7 @@ class _UploadViewState extends State<UploadView> {
     } else {
       showCustomSnackBar(
         context,
-        'Failed to save fill-up. Please try again.',
+        garage.lastFuelCardError ?? 'Failed to save fill-up. Please try again.',
         isError: true,
       );
     }
@@ -494,7 +514,9 @@ class _UploadViewState extends State<UploadView> {
         ? garage.fuelCardById(_selectedFuelCardId)
         : null;
     final cardChipColor = selectedCard != null
-        ? selectedCard.balanceStatus.color(c)
+        ? (selectedCard.remaining < 0
+            ? c.accentPrimary
+            : selectedCard.balanceStatus.color(c))
         : c.textSecondary;
 
     Widget buildModeSegmentedBar(AppSemanticColors colors) {
@@ -797,13 +819,51 @@ class _UploadViewState extends State<UploadView> {
                                           child: Text('None'),
                                         ),
                                         ...garage.fuelCards.map(
-                                          (fc) => PopupMenuItem<String?>(
-                                            value: fc.id,
-                                            child: Text(
-                                              '${fc.cardName} (${Formatters.currency(fc.remaining)})',
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
+                                          (fc) {
+                                            final remText =
+                                                Formatters.signedCurrency(
+                                              fc.remaining,
+                                              decimals: fc.remaining % 1 != 0,
+                                            );
+                                            final isNegative = fc.remaining < 0;
+                                            return PopupMenuItem<String?>(
+                                              value: fc.id,
+                                              child: Text.rich(
+                                                TextSpan(
+                                                  text: '${fc.cardName} (',
+                                                  style: TextStyle(
+                                                    color: c.textPrimary,
+                                                  ),
+                                                  children: [
+                                                    TextSpan(
+                                                      text: remText,
+                                                      style: TextStyle(
+                                                        color: (isNegative ||
+                                                                fc.isOverLimit)
+                                                            ? c.accentPrimary
+                                                            : c.textSecondary,
+                                                        fontWeight: isNegative
+                                                            ? FontWeight.w700
+                                                            : FontWeight.w500,
+                                                        fontFeatures: const [
+                                                          FontFeature
+                                                              .tabularFigures(),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    TextSpan(
+                                                      text: ')',
+                                                      style: TextStyle(
+                                                        color: c.textPrimary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            );
+                                          },
                                         ),
                                       ],
                                       child: Container(
@@ -833,19 +893,83 @@ class _UploadViewState extends State<UploadView> {
                                             ),
                                             const SizedBox(width: 4),
                                             Expanded(
-                                              child: Text(
-                                                selectedCard?.cardName ??
-                                                    'Fuel Card',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: selectedCard != null
-                                                      ? cardChipColor
-                                                      : c.textPrimary,
-                                                ),
-                                              ),
+                                              child: selectedCard == null
+                                                  ? Text(
+                                                      'Fuel Card',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: c.textPrimary,
+                                                      ),
+                                                    )
+                                                  : FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: ConstrainedBox(
+                                                        constraints:
+                                                            const BoxConstraints(
+                                                          maxWidth: 160,
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                selectedCard
+                                                                    .cardName,
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    TextStyle(
+                                                                  fontSize: 11.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color:
+                                                                      cardChipColor,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 4,
+                                                            ),
+                                                            Text(
+                                                              Formatters
+                                                                  .signedCurrency(
+                                                                selectedCard
+                                                                    .remaining,
+                                                                decimals:
+                                                                    selectedCard.remaining %
+                                                                            1 !=
+                                                                        0,
+                                                              ),
+                                                              maxLines: 1,
+                                                              softWrap: false,
+                                                              style: AppTextStyles
+                                                                  .mono(
+                                                                fontSize: 10.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                color: (selectedCard
+                                                                            .remaining <
+                                                                        0)
+                                                                    ? c.accentPrimary
+                                                                    : cardChipColor,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
                                             ),
                                             const SizedBox(width: 2),
                                             Icon(

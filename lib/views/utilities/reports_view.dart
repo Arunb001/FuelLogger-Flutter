@@ -5,9 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../models/fuel_log.dart';
+import '../../models/service_log.dart';
+import '../../models/trip.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/report_service.dart';
 import '../../services/telemetry_service.dart';
+import '../../services/trip_cost_calculator.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/vehicle_appbar_title.dart';
@@ -23,11 +27,35 @@ class ReportsView extends StatefulWidget {
 
 class _ReportsViewState extends State<ReportsView> {
   ReportDuration _duration = ReportDuration.thisMonth;
-  ReportDataScope _scope = ReportDataScope.both;
+  bool _includeFuel = true;
+  bool _includeService = true;
+  bool _includeTrips = true;
   ReportFormat _format = ReportFormat.pdf;
   DateTime _customFrom = DateTime(DateTime.now().year, DateTime.now().month, 1);
   DateTime _customTo = DateTime.now();
   bool _isGenerating = false;
+
+  int get _selectedCategoryCount =>
+      (_includeFuel ? 1 : 0) +
+      (_includeService ? 1 : 0) +
+      (_includeTrips ? 1 : 0);
+
+  void _toggleCategory({
+    required bool isCurrentlySelected,
+    required VoidCallback applyToggle,
+  }) {
+    if (isCurrentlySelected && _selectedCategoryCount <= 1) {
+      HapticFeedback.heavyImpact();
+      showCustomSnackBar(
+        context,
+        'Select at least one category to export.',
+        isError: true,
+      );
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(applyToggle);
+  }
 
   Future<void> _downloadFullBackupCsv(GarageProvider garage) async {
     final csvContent = garage.exportFuelLogsToCsv();
@@ -94,15 +122,14 @@ class _ReportsViewState extends State<ReportsView> {
   Future<void> _generateAndSaveReport(
     GarageProvider garage,
     ReportDateRange range,
-    List fuelLogs,
-    List serviceLogs,
+    List<FuelLog> fuelLogs,
+    List<ServiceLog> serviceLogs,
+    List<Trip> trips,
   ) async {
     if (_isGenerating) return;
-    final hasData = switch (_scope) {
-      ReportDataScope.fuel => fuelLogs.isNotEmpty,
-      ReportDataScope.service => serviceLogs.isNotEmpty,
-      ReportDataScope.both => fuelLogs.isNotEmpty || serviceLogs.isNotEmpty,
-    };
+    final hasData = (_includeFuel && fuelLogs.isNotEmpty) ||
+        (_includeService && serviceLogs.isNotEmpty) ||
+        (_includeTrips && trips.isNotEmpty);
 
     if (!hasData) {
       showCustomSnackBar(
@@ -118,33 +145,34 @@ class _ReportsViewState extends State<ReportsView> {
 
     final safeVehicle =
         garage.activeVehicleName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-    final scopeSlug = switch (_scope) {
-      ReportDataScope.fuel => 'fuel',
-      ReportDataScope.service => 'service',
-      ReportDataScope.both => 'fuel_service',
-    };
+    final scopeParts = <String>[
+      if (_includeFuel) 'fuel',
+      if (_includeService) 'service',
+      if (_includeTrips) 'trips',
+    ];
+    final scopeSlug = scopeParts.join('_');
 
     try {
       final Uint8List bytes;
       final String ext;
       final String mime;
 
-      final filteredFuel = ReportService.filterFuelLogs(
-        garage.fuelLogs,
-        range.from,
-        range.to,
-      );
-      final filteredService = ReportService.filterServiceLogs(
-        garage.serviceLogs,
-        range.from,
-        range.to,
-      );
+      final tripBreakdownsById = _includeTrips
+          ? <String, TripCostBreakdown>{
+              for (final trip in trips) trip.id: garage.tripCostBreakdown(trip),
+            }
+          : null;
 
       if (_format == ReportFormat.csv) {
         final csvStr = ReportService.generateCsv(
-          scope: _scope,
-          fuelLogs: filteredFuel,
-          serviceLogs: filteredService,
+          includeFuel: _includeFuel,
+          includeService: _includeService,
+          includeTrips: _includeTrips,
+          fuelLogs: fuelLogs,
+          serviceLogs: serviceLogs,
+          trips: trips,
+          vehicle: garage.activeVehicle,
+          tripBreakdownsById: tripBreakdownsById,
         );
         bytes = Uint8List.fromList(utf8.encode(csvStr));
         ext = 'csv';
@@ -153,9 +181,13 @@ class _ReportsViewState extends State<ReportsView> {
         bytes = await ReportService.generatePdf(
           vehicleName: garage.activeVehicleName,
           range: range,
-          scope: _scope,
-          fuelLogs: filteredFuel,
-          serviceLogs: filteredService,
+          includeFuel: _includeFuel,
+          includeService: _includeService,
+          includeTrips: _includeTrips,
+          fuelLogs: fuelLogs,
+          serviceLogs: serviceLogs,
+          trips: trips,
+          tripBreakdownsById: tripBreakdownsById,
         );
         ext = 'pdf';
         mime = 'application/pdf';
@@ -210,22 +242,35 @@ class _ReportsViewState extends State<ReportsView> {
       range.from,
       range.to,
     );
+    final filteredTrips = ReportService.filterTrips(
+      garage.trips,
+      from: range.from,
+      to: range.to,
+    );
 
-    final String matchPreview = switch (_scope) {
-      ReportDataScope.fuel => '${filteredFuel.length} fuel logs matched',
-      ReportDataScope.service =>
-        '${filteredService.length} service logs matched',
-      ReportDataScope.both =>
-        '${filteredFuel.length} fuel + ${filteredService.length} service logs matched',
-    };
+    final activeMatchParts = <String>[
+      if (_includeFuel) '${filteredFuel.length} fuel',
+      if (_includeService) '${filteredService.length} service',
+      if (_includeTrips)
+        '${filteredTrips.length} ${filteredTrips.length == 1 ? 'trip' : 'trips'}',
+    ];
+    final String matchPreview = '${activeMatchParts.join(' + ')} matched';
 
     return Scaffold(
       appBar: AppBar(
         title: const VehicleAppBarTitle(title: 'Reports'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Align(
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            14,
+            16,
+            100 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
+          child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -429,25 +474,30 @@ class _ReportsViewState extends State<ReportsView> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            ChoiceChip(
+                            FilterChip(
                               label: const Text('Fuel'),
-                              selected: _scope == ReportDataScope.fuel,
-                              onSelected: (_) => setState(
-                                () => _scope = ReportDataScope.fuel,
+                              selected: _includeFuel,
+                              onSelected: (_) => _toggleCategory(
+                                isCurrentlySelected: _includeFuel,
+                                applyToggle: () => _includeFuel = !_includeFuel,
                               ),
                             ),
-                            ChoiceChip(
+                            FilterChip(
                               label: const Text('Service'),
-                              selected: _scope == ReportDataScope.service,
-                              onSelected: (_) => setState(
-                                () => _scope = ReportDataScope.service,
+                              selected: _includeService,
+                              onSelected: (_) => _toggleCategory(
+                                isCurrentlySelected: _includeService,
+                                applyToggle: () =>
+                                    _includeService = !_includeService,
                               ),
                             ),
-                            ChoiceChip(
-                              label: const Text('Both (Fuel + Service)'),
-                              selected: _scope == ReportDataScope.both,
-                              onSelected: (_) => setState(
-                                () => _scope = ReportDataScope.both,
+                            FilterChip(
+                              label: const Text('Trips'),
+                              selected: _includeTrips,
+                              onSelected: (_) => _toggleCategory(
+                                isCurrentlySelected: _includeTrips,
+                                applyToggle: () =>
+                                    _includeTrips = !_includeTrips,
                               ),
                             ),
                           ],
@@ -529,6 +579,7 @@ class _ReportsViewState extends State<ReportsView> {
                                     range,
                                     filteredFuel,
                                     filteredService,
+                                    filteredTrips,
                                   ),
                           icon: Icon(
                             _isGenerating
@@ -551,11 +602,11 @@ class _ReportsViewState extends State<ReportsView> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
               ],
             ),
           ),
         ),
+      ),
       ),
     );
   }

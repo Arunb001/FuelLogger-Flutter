@@ -1047,12 +1047,20 @@ class SupabaseService {
         limitUsed: data['limit_used'] != null
             ? (data['limit_used'] as num).toDouble()
             : existing.limitUsed,
+        isPrimary: data['is_primary'] != null
+            ? (data['is_primary'] == true ||
+                data['is_primary']?.toString().toLowerCase() == 'true')
+            : existing.isPrimary,
         resetDayOfMonth: data['reset_day_of_month'] != null
             ? (data['reset_day_of_month'] as num).toInt().clamp(1, 31)
             : existing.resetDayOfMonth,
         lastResetAt: data['last_reset_at'] != null
             ? (DateTime.tryParse(data['last_reset_at'].toString()) ?? existing.lastResetAt)
             : existing.lastResetAt,
+        allowOverlimit: data['allow_overlimit'] != null
+            ? (data['allow_overlimit'] == true ||
+                data['allow_overlimit']?.toString().toLowerCase() == 'true')
+            : existing.allowOverlimit,
         updatedAt: DateTime.now(),
       );
     }

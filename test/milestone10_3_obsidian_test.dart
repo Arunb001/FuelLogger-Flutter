@@ -522,7 +522,8 @@ void main() {
         );
         await tester.pump();
 
-        final pucBadge = tester.widget<Text>(find.textContaining('d OK'));
+        final pucBadge = tester.widget<Text>(find.textContaining('days Left'));
+        expect(pucBadge.data, endsWith('days Left'));
         expect(pucBadge.style?.color, AppSemanticColors.dark.textSecondary);
         expect(
           tester.getSize(find.ancestor(of: find.text('Fuel Cards'), matching: find.byType(ConstrainedBox)).first).height,

@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Tadren - 3.5.0 (35)` (`feat/v3-dev` branch; `main` stays isolated at `v2.17.3+24`)
+- **Current DEV & PROD Version**: `Tadren - 3.5.1 (36)` (`main` & `feat/v3-dev` synced at `v3.5.1+36`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -479,6 +479,51 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 - [x] **FEAT-01 & DEV SQL `013_v3_driving_licences.sql`**: Created user-scoped `DrivingLicence` model, `CacheService`/`SupabaseService`/`GarageProvider` CRUD + `30`-day expiry alerts (`NotificationService`), `DrivingLicenceView`, and Utilities `Driving Licence` row; executed `013_v3_driving_licences.sql` and verified `011` (`user_profiles`/`avatars`) + `app_config` (`3.4.5+34`) on DEV Supabase (`qjwuajdcyrdlnjplvtsr`).
 - [x] **TELEM-01 — Firebase Crashlytics & Analytics (`lib/services/telemetry_service.dart`)**: Added `firebase_core`, `firebase_crashlytics`, `firebase_analytics`, Gradle plugins (`google-services:4.6.0`, `crashlytics:3.0.8`), isolated DEV/PROD `google-services.json`, fatal crash handlers + privacy-safe feature events, and updated `PRIVACY_POLICY.md`.
 - [x] **Verification (`3.4.5+34`)**: Added `test/milestone10_5_test.dart`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`79/79` passing), and DEV release APK build (`build\app\outputs\flutter-apk\app-dev-release.apk`).
+
+
+Instructions for next step:
+
+Our fuel logger app on play store is now on live. So we're going to proceed with new tadren update release.
+
+1. Prepare all documents and media contents for next update and let me know what you need from my side.
+2. Plan to works for dev chat to prepare sql and app bundle developements.
+3. let dev chat to do all things. I'll do human interaction needed things.
+4. Is it good to release new update now?
+
+1. Old app screenshots and logos are totally different. Get App pages screenshots from this path "C:\Users\arunb\PycharmProjects\FuelLogger-Flutter\store_assets\screenshots\user_inputs".
+2. You have logos already. Prepare feature graphics using login page theme.
+3. While you editing app pages screenshots remove guest mode in login page.
+4. Also remove guest login in production app and change all prod keys in prod app.
+
+Test reviews from "DEV — feat/v3-dev v3.5.0+35" apply this changes on DEV and PROD. Improve user experience. Build PROD bundle for play store update and DEV apk.
+After development test completely.
+For [TARGET: DEV — feat/v3-dev v3.5.0+35] Note: It's not a data test. It's only UI and feature implementation.
+Test reviews and Changes:
+1. Utilities page:
+	- Change days left as "# days Left" instead of "#d OK".
+	- Show lowest days insurance days on insurance card.
+
+2. Fuel cards page:
+	- Need negative value also, user may use fuel card overlimit. So let user to show that negative value. and also let user to toggle on over limit.
+
+3. Reports:
+	- Need to get report for service and trip too. let user to select fuel, service and trip.
+
+4. Settings:
+	- Update user guide with latest features.
+
+---
+
+    ### Completed in Version 3.5.1 (Build 36 — `feat/v3-dev` & `main` Synced • Milestone 12 PROD Cutover):
+51. **Milestone 12 — Production Cutover, UX Review Batch, Guest Removal, PROD Key Isolation & Store Media (`3.5.1+36`)**:
+- [x] **UX-12.1 — Utilities `# days Left` & Lowest Insurance Days (`utilities_view.dart`, `insurance_view.dart`)**: Replaced `'d OK'` / `'d SOON'` with `'$d day(s) Left'` (`TODAY` on `0d`, `EXP` when expired); fixed `UtilitiesView._insuranceBadge` to pick the lowest non-expired remaining days across all policies (`<=15d` amber even alongside longer renewals); added `_InsuranceStatusBanner` and soonest-first sorting in `InsuranceView`.
+- [x] **UX-12.2 — Fuel Cards Over-Limit Toggle & Negative Balance (`015_v3_fuel_cards_overlimit.sql`, `fuel_card.dart`, `formatters.dart`, `fuel_cards_view.dart`, `utilities_view.dart`, `upload_view.dart`, `garage_provider.dart`)**: Added `allow_overlimit` flag, `Formatters.signedCurrency` (`-₹450`), `Allow Over-Limit` switches on `_FuelCardItem` and `_FuelCardEditorSheet` (with `isExpanded: true` on reset-day dropdown), `'OVER LIMIT'` Signal Red badges, unclamped negative `remaining` when enabled vs hard block (`wouldExceedFuelCardLimit`) when disabled.
+- [x] **UX-12.3 & UX-12.4 — Multi-Category Reports & User Guide (`reports_view.dart`, `report_service.dart`, `csv_service.dart`, `user_guide_sheet.dart`)**: Upgraded `ReportsView` to multi-select `FilterChip`s (`Fuel`, `Service`, `Trips`) with last-chip guard + live counts; added `ReportService.filterTrips`, `CsvService.exportTripsToCsv` RFC-4180 escaping, `exportMultiCategoryReportCsv`, and `pw.MultiPage` Trips PDF summary + table; updated `UserGuideSheet` across all 7 v3.5 sections.
+- [x] **PROD-01, PROD-02 & MEDIA-01 (`login_view.dart`, `auth_provider.dart`, `env_prod.dart`, `store_assets/`)**: Strictly hid `'Continue as Guest (Offline)'` and blocked `AuthProvider.continueAsGuest()` when `!AppConfig.isDev`; verified isolated PROD keys (`hjprefmnofrqyjocihto`, Web Client `376743404421-kuj7117qutn4svh9lff4o3i97tom44br...`, `tadren-prod` `com.fuellogger.app`); regenerated `01_home.png`–`06_login.png` (guest CTA removed) and Login-themed `feature_graphic_1024x500.png`.
+- [x] **PROD-03 Verification, Backup, Archive & Release Cutover (`3.5.1+36`)**: Exported pre-cutover PROD backup (`FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`), applied `001`–`015` to PROD (`min_supported_build = 24`), passed `dart analyze lib test` (`No issues found!`) + `106/106` `flutter test` cases (`test/milestone12_test.dart` + full suite), built DEV APK + signed obfuscated PROD `.aab` (`FuelLogger-Backups\v3.5.1-build36\`), merged `feat/v3-dev` -> `main`, and tagged `v3.5.1-build36`.
+
+
+
 
 
 

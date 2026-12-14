@@ -1,9 +1,8 @@
 # Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–10.5 Built on `feat/v3-dev` (`Tadren 3.4.5+34` • DEV SQL `001`–`013` Verified) + **Milestone 11 (`v3.5.0+35`) Approved for DEV** | Track A PROD stays isolated on `main` (`v2.17.3+24`) until cutover gates pass.  
+> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `feat/v3-dev` & `main` Synced • PROD & DEV SQL `001`–`015` Verified • `106/106` Tests Passed).  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
-> **Current Production Baseline:** `Version - 2.17.3 (Build 24)` (`main` commit `ca08f25`, tag `v2.17.3-build24`)  
-> **Play Store Closed Testing Window:** Started `2026-11-24` (21 opted-in testers) • Production Access Applied (`2026-12-08`, in Google review)  
+> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • supersedes `v2.17.3+24` on Google Play)  
 > **Historical Changelog:** [`instructions.md`](instructions.md)
 
 ---
@@ -505,10 +504,10 @@ flowchart LR
     - [x] **FEAT-02 — Commercial Utilities ([`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`road_tax_view.dart`](lib/views/utilities/road_tax_view.dart), [`permits_view.dart`](lib/views/utilities/permits_view.dart), [`vehicle_permit.dart`](lib/models/vehicle_permit.dart)):** Added vehicle-scoped **Road Tax (Commercial)** (single entry on `vehicles` with 30-day alerts) and **Permits (Commercial)** (`public.vehicle_permits` with `National | State | Temporary Trip Permit` quick chips and `<15d -> 5d` vs `>=15d -> 15d` alerts) plus `RoadTaxDue`/`PermitDue` notifications.
     - [x] **FEAT-03 — Trips Accounting ([`trip.dart`](lib/models/trip.dart), [`trip_item.dart`](lib/models/trip_item.dart), [`trip_cost_calculator.dart`](lib/services/trip_cost_calculator.dart), [`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_detail_sheet.dart`](lib/views/logs/trip_detail_sheet.dart), [`trips_insights_body.dart`](lib/views/calculations/trips_insights_body.dart)):** Upgraded `+ Log` & `Insights` to `Fuel | Service | Trips` and `Marks` to `All | Fuel | Service | Trips` (`CockpitSegmentedBar`), implemented open/closed round-trip builder with 1-trip Fuel/Service uniqueness, closed-run mileage overlap vs open-tank estimated used fuel calculation + manual override, `Marks` detail/reopen/edit sheet, and `Insights -> Trips` KPIs + `fl_chart` expense mix (zero pump/odometer photos).
     - [x] **DEV SQL (`014`), Tests (`93/93`), Analyzer & DEV APK (`v3.5.0+35`):** Applied `014_v3_commercial_docs_trips.sql` to DEV Supabase (`qjwuajdcyrdlnjplvtsr`), bumped `version.dart` + `pubspec.yaml` to `3.5.0+35`, added `test/milestone11_test.dart`, passed `dart analyze lib test` (`No issues found!`) + `93/93` `flutter test`, and built `app-dev-release.apk`.
-18. **Post-Approval Only — Dual-Gate v3 Production Release & Separate Paid Chat:** `[PENDING GATES 1 & 2 + USER APPROVAL]`
-    - [ ] **Gate 1:** Google Play approves Production access for `com.fuellogger.app`.
-    - [ ] **Gate 2:** All planned v3 & post-publish features (Section 8+) are fully implemented and signed off on DEV (`com.fuellogger.app.dev`). *(Meanwhile, any urgent live-user issue on `v2.17.3+24` is fixed strictly via Track A `hotfix/v2.17.x` from `main`.)*
-    - [ ] Take a fresh pre-cutover PROD Supabase backup, confirm `AppVersion.buildNumber > latest PROD buildNumber`, apply `supabase_migrations/` (`001`–`007+`) idempotently on PROD Supabase, update Play Console store listing + Supabase Auth templates (`Tadren`), build PROD `.aab` (`--obfuscate --split-debug-info=symbols/`), then hand off Section 6 to the dedicated Paid Chat on `feat/pro-billing`.
+18. **Milestone 12 — Production Cutover, UX Review Batch, Guest Removal, PROD Key Isolation & Store Media (`v3.5.1+36`):** `[DONE on feat/v3-dev & main • PROD SQL 001–015 Verified • 106/106 Tests Passed • Signed AAB Built]`
+    - [x] **Gate 1 & Gate 2 Passed:** Google Play Production approved (`v2.17.3+24`, `2026-12-11`); all DEV & post-publish features (`UX-12.1`..`12.4`, `PROD-01/02`, `MEDIA-01`) implemented and verified (`dart analyze lib test`: `No issues found!`, `106/106` tests passing, DEV APK verified).
+    - [x] **PROD Backup & SQL Cutover (`001`–`015`):** Exported fresh pre-cutover PROD Supabase (`hjprefmnofrqyjocihto`) backup to `FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`, applied `001`–`015` idempotently onto PROD (`min_supported_build = 24`, `3.5.1+36`, `avatars` bucket & RLS verified).
+    - [x] **Signed PROD `.aab`, Archive & Git Cutover:** Built signed obfuscated PROD `.aab` (`3.5.1+36`), archived `.aab` + `mapping.txt` + `symbols/` + keystore + docs to `FuelLogger-Backups\v3.5.1-build36\`, merged `feat/v3-dev` $\rightarrow$ `main`, tagged `v3.5.1-build36`, and pushed to `origin` *(Section 6 Paid Chat on `feat/pro-billing` remains separate)*.
 
 ---
 
@@ -870,5 +869,49 @@ All 28 production-ready image & Android XML assets for **Sample 19A** are alread
      - Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to `3.5.0+35`.
      - Add `test/milestone11_test.dart` covering `Vehicle.roadTaxStatus`, `VehiclePermit` (`< 15d -> 5d` vs `>= 15d -> 15d`), `TripCostCalculator` (odometer run-mileage overlap + open-tank fallback + 1-trip uniqueness), and `360dp / 1.3×` widget overflow checks for `RoadTaxView`, `PermitsView`, `TripsUploadBody`, `LogsView`, and `CalculationsView`.
      - Run `dart analyze lib test` + `flutter test` + synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`, update `instructions.md`, check off M11 here, and push `feat/v3-dev`.
+
+---
+
+#### 8.14 Production Cutover, UX Review Batch, Guest Removal, PROD Key Isolation & Store Media (Milestone 12 • Target `v3.5.1+36`) `[DONE on feat/v3-dev & main • PROD SQL 001–015 Verified • 106/106 Tests Passed • Signed AAB Built]`
+*(Play Store Gate Passed: `Fuel Logger v2.17.3+24` is live on Google Play Production (`2026-12-11`). Includes [`instructions.md` (L484–514)](instructions.md#L484-L514): Milestone 12 PROD cutover + emulator UX improvements (`DEV` first, then `PROD`). Verified baseline on `2026-12-14`: `PROD` Supabase `hjprefmnofrqyjocihto` currently holds only the 4 `v2.17.3` tables (`app_config`, `fuel_logs`, `fuel_types`, `vehicles`), and `store_assets/screenshots/user_inputs/` holds 6 source `1440×2938` screenshots.)*
+
+1. **UX-12.1 — Utilities Days-Left Format & Lowest Insurance Days (`# days Left`) ([`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`insurance_view.dart`](lib/views/utilities/insurance_view.dart)):**
+   - **Days Left Label:** Replace `'${d}d OK'` across Utilities Glovebox badges (`Pollution Certificate`, `Insurance Policies`, `Vehicle FC`, `Road Tax (Commercial)`, `Permits (Commercial)`) with **`'$d ${d == 1 ? 'day' : 'days'} Left'`** (e.g., `120 days Left`, `1 day Left`; keep `'TODAY'` on `0d` and `'EXP'` when expired). Update existing test expectation `'d OK'` in [`milestone10_3_obsidian_test.dart`](test/milestone10_3_obsidian_test.dart#L525) and verify `360dp / 1.3×` fit with zero overflow.
+   - **Lowest Insurance Days on Insurance Card & Row:**
+     - Fix `UtilitiesView._insuranceBadge` priority bug (currently checks `activePolicies` before `expiringSoon`): evaluate all policies with `remainingDays >= 0` and always show the **lowest remaining days** (`days Left` in `c.costAmber` when `<= 15d` soon; `EXP` only when expired with no active renewal ahead).
+     - Add `_InsuranceStatusBanner` summary card at the top of `InsuranceView` (mirroring `_PermitsStatusBanner`) showing the policy with the **lowest days left**, and sort policy cards by soonest expiry (`validTo` ascending).
+
+2. **UX-12.2 — Fuel Cards Over-Limit Toggle & Negative Balance Display ([`fuel_card.dart`](lib/models/fuel_card.dart), [`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart), [`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`upload_view.dart`](lib/views/upload/upload_view.dart), [`formatters.dart`](lib/utils/formatters.dart)):**
+   - **Per-Card `allowOverlimit` Flag (`bool`, default `false`):** Add `allow_overlimit BOOLEAN NOT NULL DEFAULT false` to `public.fuel_cards` in new migration `supabase_migrations/015_v3_fuel_cards_overlimit.sql` (`004` already allows `limit_used > card_limit`).
+   - **Negative Currency Helper (`Formatters.signedCurrency`):** Add `signedCurrency` in [`formatters.dart`](lib/utils/formatters.dart) (since `Formatters.currency` returns `'₹--'` for `<= 0`) to format negative card balance cleanly as **`-₹450`** / **`-₹450.50`**.
+   - **Over-Limit Behavior & Toggle:**
+     - Add **`Allow Over-Limit`** switch in `_FuelCardEditorSheet` (and quick toggle / `'OVER LIMIT'` status badge on `_FuelCardItem` in `FuelCardsView`).
+     - When **`allowOverlimit == true`**: `FuelCard.remaining` computes un-clamped `cardLimit - limitUsed` (negative when `limitUsed > cardLimit`), displayed in `c.accentPrimary` Signal Red (`-₹450`) across `FuelCardsView`, `UtilitiesView._MatteFuelCardGauge`, and `UploadView` card selector; editor permits `Already Used > Monthly Limit` and `+ Log` permits fill-ups exceeding the monthly limit.
+     - When **`allowOverlimit == false`**: `FuelCard.remaining` clamps at `>= 0.0` (preserving `milestone1_test.dart:26`), and `+ Log` alerts cleanly instead of exceeding the limit unless the user enables Over-Limit.
+
+3. **UX-12.3 — Reports Extended for Fuel, Service & Trips ([`reports_view.dart`](lib/views/utilities/reports_view.dart), [`report_service.dart`](lib/services/report_service.dart), [`csv_service.dart`](lib/services/csv_service.dart)):**
+   - **Multi-Category Selection (`Fuel`, `Service`, `Trips`):** Upgrade `ReportsView` section `2. DATA INCLUDED` from 3 radio-like `ChoiceChip`s (`Fuel | Service | Both`) to multi-select `FilterChip`s for **`Fuel`**, **`Service`**, and **`Trips`** (allowing any 1, 2, or all 3; enforce at least 1 selected).
+   - **Export Engine:** Add `ReportService.filterTrips`, `CsvService.exportTripsToCsv`, and Trip metrics + Trips table sections in `ReportService.generatePdf(...)` and `generateCsv(...)`. Update matched count summary (`X fuel + Y service + Z trips matched`) while keeping optional `trips` defaults backward-compatible for `milestone8_test.dart` / `milestone9_10_test.dart`.
+
+4. **UX-12.4 — Settings User Guide Update ([`user_guide_sheet.dart`](lib/views/settings/user_guide_sheet.dart)):**
+   - Update [`UserGuideSheet`](lib/views/settings/user_guide_sheet.dart) in OLED card sections covering all current v3.5 capabilities: Fuel Cycles (`F` vs `P`), **Service Logs & Due Reminders**, **Trips Cost Accounting** (`Start/End Odo` run-rate calculation excluding unused tank fuel, 1-trip log lock, expenses), **Utilities Glovebox** (Road Tax 30d & Dynamic `<15d -> 5d` Permits, Insurance lowest-days banner, FC, PUC, Driving Licences), **Fuel Cards** (resets & Over-Limit toggle), **Reports (PDF/CSV for Fuel, Service & Trips)**, and Cloud Sync / Themes / Tachometer PTR.
+
+5. **PROD-01 — Remove Guest Login Strictly in Production (`!AppConfig.isDev`) ([`login_view.dart`](lib/views/auth/login_view.dart), [`auth_provider.dart`](lib/providers/auth_provider.dart)):**
+   - Keep `'Continue as Guest (Offline)'` active in **DEV** (`AppConfig.isDev == true`) and **hide/disable Guest Login completely in PROD** (`AppConfig.isDev == false`):
+     - [`login_view.dart`](lib/views/auth/login_view.dart#L880-L910): Wrap `'Continue as Guest (Offline)'` button in `if (AppConfig.isDev) ...[...]`.
+     - [`auth_provider.dart`](lib/providers/auth_provider.dart#L176-L180): Guard `continueAsGuest()` with `if (!AppConfig.isDev) return;` and remove Guest-mode fallback instructions at lines `423` & `432` when `!AppConfig.isDev`.
+
+6. **PROD-02 — Keep Only PROD Keys in PROD App ([`env_prod.dart`](lib/config/env_prod.dart), [`prod/google-services.json`](android/app/src/prod/google-services.json), [`main.dart`](lib/main.dart)):**
+   - Verified isolated PROD configuration: `main.dart -> main_prod.dart` (`EnvProd.init()`), PROD Supabase `hjprefmnofrqyjocihto`, PROD Google Web Client ID `376743404421-kuj7117qutn4svh9lff4o3i97tom44br.apps.googleusercontent.com`, Firebase `tadren-prod` (`com.fuellogger.app`), and release keystore [`android/key.properties`](android/key.properties) — zero DEV credentials in PROD builds.
+
+7. **MEDIA-01 — Regenerate Play Store Screenshots & Login-Themed Feature Graphic ([`store_assets/make_screenshots.py`](store_assets/make_screenshots.py)):**
+   - Read 6 `1440×2938` images from `store_assets/screenshots/user_inputs/` (`Home.jpg`, `Log.jpg`, `Insights.jpg`, `Marks.jpg`, `Utilities.jpg`, `Login.jpg`).
+   - Edit `Login.jpg` to cleanly remove `'Continue as Guest (Offline)'` and re-center `'Create account'`.
+   - Generate framed `1080×1920` screenshots `01_home.png`–`06_login.png` and regenerate Login-themed `store_assets/feature_graphic_1024x500.png` (`#000000` Matte Carbon, `TADREN` watermark, diagonal dark/Signal Red `#E63946` telemetry lines, Tadren logo, `BIKE • CAR • FLEET`, `"Every run leaves a mark."`).
+
+8. **PROD-03, DEV QA First & Signed PROD Bundle (`v3.5.1+36`):**
+   - [x] **Step A (DEV First — SQL `015` + Tests + DEV APK):** Create `supabase_migrations/015_v3_fuel_cards_overlimit.sql` (`fuel_cards.allow_overlimit` + DEV `app_config` `3.5.1+36`), run `015` on **DEV Supabase (`qjwuajdcyrdlnjplvtsr`) ONLY**, add `test/milestone12_test.dart` (covering `UX-12.1`..`12.4`, `PROD-01/02`, and `360dp / 1.3×` checks), run `dart analyze lib test` + `flutter test` + build/verify DEV APK (`flutter build apk --flavor dev -t lib/main_dev.dart --release`).
+   - [x] **Step B (Fresh PROD Backup + Full PROD Migrations `001`–`015`):** Export backup snapshot of **PROD Supabase (`hjprefmnofrqyjocihto`)** to `FuelLogger-Backups\pre_v3_5_1_prod\`, then apply `001` through `015` sequentially onto PROD (verify `min_supported_build = 24` initially on PROD `app_config` so existing `v2.17.3+24` users aren't force-locked out mid-rollout; verify `avatars` bucket, RLS, and tables).
+   - [x] **Step C (Bump Version, Build Signed `.aab`, Archive & Merge):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.1+36`**, run synchronous foreground `flutter build appbundle --flavor prod -t lib/main_prod.dart --release`, archive `.aab` + `mapping.txt` + `symbols/` to `FuelLogger-Backups\v3.5.1-build36\`, update `instructions.md`, check off Milestone 12 here, merge `feat/v3-dev` $\rightarrow$ `main` (tag `v3.5.1-build36`), push to `origin`, and output Play Store listing text, `store_assets/` paths, and `.aab` path for upload.
 
 

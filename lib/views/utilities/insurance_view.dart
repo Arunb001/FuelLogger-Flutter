@@ -20,7 +20,7 @@ class InsuranceView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     final garage = context.watch<GarageProvider>();
-    final policies = garage.insurances;
+    final policies = _sortPoliciesSoonestFirst(garage.insurances);
     final vehicleName = garage.activeVehicleName;
 
     return Scaffold(
@@ -94,10 +94,19 @@ class InsuranceView extends StatelessWidget {
                     child: ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      itemCount: policies.length,
+                      itemCount: policies.length + 1,
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (_, idx) {
-                        final policy = policies[idx];
+                        if (idx == 0) {
+                          return Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              child: _InsuranceStatusBanner(policies: policies),
+                            ),
+                          );
+                        }
+                        final policy = policies[idx - 1];
                         return Align(
                           alignment: Alignment.topCenter,
                           child: ConstrainedBox(
@@ -397,6 +406,215 @@ class InsuranceView extends StatelessWidget {
     fromCtrl.dispose();
     toCtrl.dispose();
   }
+
+  List<VehicleInsurance> _sortPoliciesSoonestFirst(
+    List<VehicleInsurance> items,
+  ) {
+    final sorted = List<VehicleInsurance>.from(items);
+    sorted.sort((a, b) {
+      final da = a.remainingDays();
+      final db = b.remainingDays();
+      final aNonExp = da != null && da >= 0;
+      final bNonExp = db != null && db >= 0;
+      if (aNonExp != bNonExp) {
+        return aNonExp ? -1 : 1;
+      }
+      if (aNonExp && bNonExp) {
+        final cmp = da.compareTo(db);
+        if (cmp != 0) return cmp;
+        final fromCmp = a.validFrom.compareTo(b.validFrom);
+        if (fromCmp != 0) return fromCmp;
+        return a.insuranceName.toLowerCase().compareTo(
+              b.insuranceName.toLowerCase(),
+            );
+      }
+      if (da != null && db != null) {
+        final cmp = db.compareTo(da);
+        if (cmp != 0) return cmp;
+      }
+      return b.validTo.compareTo(a.validTo);
+    });
+    return sorted;
+  }
+}
+
+class _InsuranceStatusBanner extends StatelessWidget {
+  final List<VehicleInsurance> policies;
+
+  const _InsuranceStatusBanner({required this.policies});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+
+    final nonExpired = policies
+        .where((p) => (p.remainingDays() ?? -1) >= 0)
+        .toList()
+      ..sort((a, b) {
+        final cmp = (a.remainingDays() ?? 0).compareTo(b.remainingDays() ?? 0);
+        if (cmp != 0) return cmp;
+        return a.validFrom.compareTo(b.validFrom);
+      });
+
+    final String statusPill;
+    final String daysPill;
+    final String title;
+    final String subtitle;
+    final Color accentColor;
+    final Color titleColor;
+    final IconData icon;
+    final bool isHighlighted;
+    final bool isNeutralPill;
+
+    if (nonExpired.isNotEmpty) {
+      final lead = nonExpired.first;
+      final days = lead.remainingDays() ?? 0;
+      final isSoon = days <= VehicleInsurance.expiringSoonDays;
+      final isUpcoming = !isSoon && lead.status() == InsuranceStatus.upcoming;
+      daysPill = days == 0
+          ? 'TODAY'
+          : '$days ${days == 1 ? 'day' : 'days'} Left';
+      statusPill = isSoon
+          ? 'EXPIRING SOON'
+          : (isUpcoming ? 'UPCOMING' : 'ACTIVE');
+      accentColor = (isSoon || isUpcoming) ? c.costAmber : c.textSecondary;
+      titleColor = (isSoon || isUpcoming) ? c.costAmber : c.textPrimary;
+      icon = isSoon
+          ? PhosphorIconsRegular.warningCircle
+          : (isUpcoming
+              ? PhosphorIconsRegular.clock
+              : PhosphorIconsRegular.shieldCheck);
+      title = days == 0
+          ? '${lead.insuranceName} Expires Today'
+          : '${lead.insuranceName} • $daysPill';
+      subtitle = isSoon
+          ? 'Due on ${Formatters.shortDate(lead.validTo)} • ${policies.length > 1 ? 'Lowest validity across ${policies.length} policies.' : '15d renewal reminder active.'}'
+          : isUpcoming
+              ? 'Starts ${Formatters.shortDate(lead.validFrom)} • Valid until ${Formatters.shortDate(lead.validTo)}.'
+              : 'Valid until ${Formatters.shortDate(lead.validTo)}${policies.length > 1 ? ' • Lowest across ${policies.length} policies.' : '.'}';
+      isHighlighted = isSoon;
+      isNeutralPill = !isSoon && !isUpcoming;
+    } else {
+      final expired = List<VehicleInsurance>.from(policies)
+        ..sort((a, b) => b.validTo.compareTo(a.validTo));
+      final lead = expired.first;
+      final days = lead.remainingDays() ?? 0;
+      statusPill = 'EXPIRED';
+      daysPill = 'EXP';
+      accentColor = c.accentPrimary;
+      titleColor = c.accentPrimary;
+      icon = PhosphorIconsRegular.warningCircle;
+      title = expired.length == 1
+          ? '${lead.insuranceName} Expired (${days.abs()}d ago)'
+          : 'All ${expired.length} Policies Expired';
+      subtitle =
+          'Latest (${lead.insuranceName}) expired on ${Formatters.shortDate(lead.validTo)} — add or renew a policy.';
+      isHighlighted = true;
+      isNeutralPill = false;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: c.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: isHighlighted
+            ? Border.all(color: accentColor.withOpacity(0.55), width: 1)
+            : c.cardBoxBorder,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              icon,
+              color: isNeutralPill ? c.textPrimary : accentColor,
+              size: 23,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isNeutralPill
+                            ? c.surfaceElevated
+                            : accentColor.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        statusPill,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: AppTextStyles.mono(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isNeutralPill
+                            ? c.surfaceElevated
+                            : accentColor.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        daysPill,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: AppTextStyles.mono(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: isNeutralPill ? c.textPrimary : accentColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: titleColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: c.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _InsurancePolicyCard extends StatelessWidget {
@@ -444,31 +662,43 @@ class _InsurancePolicyCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: st == InsuranceStatus.active
-                          ? c.surfaceElevated
-                          : badgeColor.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badgeText,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: badgeColor,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: st == InsuranceStatus.active
+                              ? c.surfaceElevated
+                              : badgeColor.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          badgeText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: badgeColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
                   IconButton(
                     tooltip: 'Edit policy',
                     visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 34,
+                    ),
+                    padding: EdgeInsets.zero,
                     onPressed: onEdit,
                     icon: Icon(
                       PhosphorIconsRegular.pencilSimple,
@@ -479,6 +709,11 @@ class _InsurancePolicyCard extends StatelessWidget {
                   IconButton(
                     tooltip: 'Delete policy',
                     visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 34,
+                    ),
+                    padding: EdgeInsets.zero,
                     onPressed: onDelete,
                     icon: Icon(
                       PhosphorIconsRegular.trashSimple,

@@ -14,6 +14,7 @@ class FuelCard {
   final bool isPrimary;
   final int resetDayOfMonth;
   final DateTime lastResetAt;
+  final bool allowOverlimit;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -26,11 +27,14 @@ class FuelCard {
     this.isPrimary = false,
     this.resetDayOfMonth = 1,
     required this.lastResetAt,
+    this.allowOverlimit = false,
     this.createdAt,
     this.updatedAt,
   });
 
-  double get remaining => (cardLimit - limitUsed).clamp(0.0, double.infinity);
+  double get remaining => allowOverlimit
+      ? (cardLimit - limitUsed)
+      : (cardLimit - limitUsed).clamp(0.0, double.infinity);
 
   double get usagePercent =>
       cardLimit > 0 ? (limitUsed / cardLimit).clamp(0.0, 1.0) : 0.0;
@@ -47,7 +51,9 @@ class FuelCard {
     return FuelCardStatus.healthy;
   }
 
-  bool get isOverLimit => cardLimit > 0 && limitUsed >= cardLimit;
+  bool get isOverLimit => allowOverlimit
+      ? (cardLimit > 0 && limitUsed > cardLimit)
+      : (cardLimit > 0 && limitUsed >= cardLimit);
 
   String get resetDayOrdinal {
     final d = resetDayOfMonth.clamp(1, 31);
@@ -126,6 +132,8 @@ class FuelCard {
       lastResetAt: json['last_reset_at'] != null
           ? (DateTime.tryParse(json['last_reset_at'].toString()) ?? DateTime.now())
           : DateTime.now(),
+      allowOverlimit: json['allow_overlimit'] == true ||
+          json['allow_overlimit']?.toString().toLowerCase() == 'true',
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
@@ -145,6 +153,7 @@ class FuelCard {
       'is_primary': isPrimary,
       'reset_day_of_month': resetDayOfMonth.clamp(1, 31),
       'last_reset_at': lastResetAt.toUtc().toIso8601String(),
+      'allow_overlimit': allowOverlimit,
       if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
       if (updatedAt != null) 'updated_at': updatedAt!.toUtc().toIso8601String(),
     };
@@ -167,6 +176,7 @@ class FuelCard {
     bool? isPrimary,
     int? resetDayOfMonth,
     DateTime? lastResetAt,
+    bool? allowOverlimit,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -179,6 +189,7 @@ class FuelCard {
       isPrimary: isPrimary ?? this.isPrimary,
       resetDayOfMonth: resetDayOfMonth ?? this.resetDayOfMonth,
       lastResetAt: lastResetAt ?? this.lastResetAt,
+      allowOverlimit: allowOverlimit ?? this.allowOverlimit,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

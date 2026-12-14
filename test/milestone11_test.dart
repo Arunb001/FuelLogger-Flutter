@@ -129,10 +129,10 @@ void main() {
   });
 
   group('Milestone 11 — Models & Business Rules (FEAT-02 & FEAT-03)', () {
-    test('AppVersion is bumped cleanly to 3.5.0 (35)', () {
-      expect(AppVersion.appVersion, '3.5.0');
-      expect(AppVersion.buildNumber, 35);
-      expect(AppVersion.display, 'Tadren - 3.5.0 (35)');
+    test('AppVersion is bumped cleanly to 3.5.1 (36)', () {
+      expect(AppVersion.appVersion, '3.5.1');
+      expect(AppVersion.buildNumber, 36);
+      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
     });
 
     test('Vehicle RoadTaxStatus thresholds (notSet, valid, expiringSoon <=30d, expired) & JSON roundtrip', () {
@@ -943,8 +943,8 @@ void main() {
         expect(find.text('Vehicle FC'), findsOneWidget);
         expect(find.text('Road Tax (Commercial)'), findsOneWidget);
         expect(find.text('Permits (Commercial)'), findsOneWidget);
-        expect(find.text('12d SOON'), findsOneWidget);
-        expect(find.text('4d SOON'), findsOneWidget);
+        expect(find.text('12 days Left'), findsOneWidget);
+        expect(find.text('4 days Left'), findsOneWidget);
 
         final fcY = tester.getTopLeft(find.text('Vehicle FC')).dy;
         final rtY = tester.getTopLeft(find.text('Road Tax (Commercial)')).dy;

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/env.dart';
 import '../services/supabase_service.dart';
 import '../services/cache_service.dart';
 import '../widgets/update_dialog.dart';
@@ -174,6 +175,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void continueAsGuest() {
+    if (!AppConfig.isDev) return;
     _isGuest = true;
     _user = null;
     _errorMessage = '';
@@ -420,7 +422,9 @@ class AuthProvider extends ChangeNotifier {
       return 'This link has already been used or expired. If you opened a reset link in Chrome, copy the Chrome URL and paste it here, or sign in with your password / request a fresh link.';
     }
     if (raw.contains('ApiException: 10') || raw.contains('sign_in_failed') || raw.contains('api.ApiException')) {
-      return 'Google Sign-In configuration error (unregistered SHA-1). Please sign in with password or use Guest Mode.';
+      return AppConfig.isDev
+          ? 'Google Sign-In configuration error (unregistered SHA-1). Please sign in with password or use Guest Mode.'
+          : 'Google Sign-In failed. Please try again or sign in with Email & Password.';
     }
     if (raw.contains('over_email_send_rate_limit') || raw.contains('rate limit')) {
       return 'Rate limit reached. Please sign in with Google or try again later.';
@@ -429,7 +433,9 @@ class AuthProvider extends ChangeNotifier {
       return 'Account already exists. Please sign in with your password.';
     }
     if (raw.contains('network_error') || raw.contains('SocketException')) {
-      return 'Network connection issue. You can continue in Guest (Offline) Mode.';
+      return AppConfig.isDev
+          ? 'Network connection issue. You can continue in Guest (Offline) Mode.'
+          : 'Network connection issue. Please check your internet connection and try again.';
     }
     return raw
         .replaceAll('AuthException', '')

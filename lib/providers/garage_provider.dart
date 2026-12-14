@@ -16,6 +16,7 @@ import '../services/trip_cost_calculator.dart';
 import '../services/cache_service.dart';
 import '../services/csv_service.dart';
 import '../services/notification_service.dart';
+import '../utils/formatters.dart';
 
 class GarageProvider extends ChangeNotifier {
   List<Vehicle> _vehicles = [];
@@ -28,6 +29,7 @@ class GarageProvider extends ChangeNotifier {
   List<DrivingLicence> _drivingLicences = [];
   List<Trip> _trips = [];
   String? _lastTripError;
+  String? _lastFuelCardError;
   final List<Future<void>> _inFlightTypeOps = [];
   TelemetrySummary _summary = TelemetrySummary.empty();
   ServiceSummary _serviceSummary = ServiceSummary.empty();
@@ -53,6 +55,7 @@ class GarageProvider extends ChangeNotifier {
     _drivingLicences = [];
     _trips = [];
     _lastTripError = null;
+    _lastFuelCardError = null;
     _summary = TelemetrySummary.empty();
     _serviceSummary = ServiceSummary.empty();
     _fuelTypes = CacheService.getCachedFuelTypes();
@@ -192,9 +195,14 @@ class GarageProvider extends ChangeNotifier {
   List<DrivingLicence> get drivingLicences => _drivingLicences;
   List<Trip> get trips => _trips;
   String? get lastTripError => _lastTripError;
+  String? get lastFuelCardError => _lastFuelCardError;
 
   void clearTripError() {
     _lastTripError = null;
+  }
+
+  void clearFuelCardError() {
+    _lastFuelCardError = null;
   }
 
   Trip? get openTripForActiveVehicle {
@@ -275,6 +283,31 @@ class GarageProvider extends ChangeNotifier {
       if (c.id == id) return c;
     }
     return null;
+  }
+
+  /// Returns `true` if charging [additionalSpend] to [cardId] would push
+  /// `limitUsed` past `cardLimit` while `allowOverlimit` is disabled.
+  bool wouldExceedFuelCardLimit(String? cardId, double additionalSpend) {
+    if (cardId == null || cardId.trim().isEmpty || additionalSpend <= 0) {
+      return false;
+    }
+    final card = fuelCardById(cardId.trim());
+    if (card == null || card.allowOverlimit || card.cardLimit <= 0) {
+      return false;
+    }
+    final projected =
+        double.parse((card.limitUsed + additionalSpend).toStringAsFixed(2));
+    final limit = double.parse(card.cardLimit.toStringAsFixed(2));
+    return projected > limit;
+  }
+
+  String _buildOverLimitMessage(FuelCard card) {
+    final remStr = Formatters.signedCurrency(
+      card.remaining,
+      decimals: card.remaining % 1 != 0,
+    );
+    final limitStr = Formatters.currency(card.cardLimit);
+    return '${card.cardName} only has $remStr remaining (monthly limit $limitStr). Enable Allow Over-Limit on the card or pick another card.';
   }
 
   TelemetrySummary get summary => _summary;
@@ -1654,6 +1687,7 @@ class GarageProvider extends ChangeNotifier {
     String? remark,
     String? fuelCardId,
   }) async {
+    _lastFuelCardError = null;
     if (_activeVehicle == null) return false;
 
     final vehicleId = _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
@@ -1662,6 +1696,14 @@ class GarageProvider extends ChangeNotifier {
     final cleanStation = (stationName != null && stationName.trim().isNotEmpty) ? stationName.trim() : null;
     final cleanRemark = (remark != null && remark.trim().isNotEmpty) ? remark.trim() : null;
     final cleanCardId = (fuelCardId != null && fuelCardId.trim().isNotEmpty) ? fuelCardId.trim() : null;
+
+    if (cleanCardId != null && wouldExceedFuelCardLimit(cleanCardId, fuelCost)) {
+      final card = fuelCardById(cleanCardId);
+      if (card != null) {
+        _lastFuelCardError = _buildOverLimitMessage(card);
+      }
+      return false;
+    }
 
     final log = FuelLog(
       id: '',
@@ -1702,12 +1744,39 @@ class GarageProvider extends ChangeNotifier {
   }
 
   Future<bool> updateFuelLog(String id, Map<String, dynamic> data) async {
+    _lastFuelCardError = null;
     final vehicleId = _activeVehicle?.id.isNotEmpty == true ? _activeVehicle!.id : 'local_primary';
     FuelLog? existing;
     for (final l in _fuelLogs) {
       if (l.id == id) {
         existing = l;
         break;
+      }
+    }
+
+    if (existing != null) {
+      final oldCardId = existing.fuelCardId;
+      final oldCost = existing.fuelCost;
+      final String? newCardId = data.containsKey('fuel_card_id')
+          ? (data['fuel_card_id']?.toString().trim().isNotEmpty == true
+              ? data['fuel_card_id'].toString().trim()
+              : null)
+          : oldCardId;
+      final double newCost = data['fuel_cost'] != null
+          ? (data['fuel_cost'] as num).toDouble()
+          : oldCost;
+
+      if (newCardId != null) {
+        final double addedSpend =
+            oldCardId == newCardId ? (newCost - oldCost) : newCost;
+        if (addedSpend > 0.001 &&
+            wouldExceedFuelCardLimit(newCardId, addedSpend)) {
+          final card = fuelCardById(newCardId);
+          if (card != null) {
+            _lastFuelCardError = _buildOverLimitMessage(card);
+          }
+          return false;
+        }
       }
     }
 
@@ -1807,9 +1876,14 @@ class GarageProvider extends ChangeNotifier {
     double limitUsed = 0.0,
     int resetDayOfMonth = 1,
     bool isPrimary = false,
+    bool allowOverlimit = false,
   }) async {
+    _lastFuelCardError = null;
     final cleanName = cardName.trim();
-    if (cleanName.isEmpty || cardLimit < 0) return false;
+    if (cleanName.isEmpty || cardLimit < 0) {
+      _lastFuelCardError = 'Valid card name and monthly limit are required.';
+      return false;
+    }
 
     final shouldBePrimary = _fuelCards.isEmpty ? true : isPrimary;
     final entry = FuelCard(
@@ -1821,6 +1895,7 @@ class GarageProvider extends ChangeNotifier {
       isPrimary: shouldBePrimary,
       resetDayOfMonth: resetDayOfMonth.clamp(1, 31),
       lastResetAt: DateTime.now(),
+      allowOverlimit: allowOverlimit,
     );
 
     final created = await SupabaseService.addFuelCard(entry);
@@ -1830,6 +1905,7 @@ class GarageProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     }
+    _lastFuelCardError = 'Failed to save fuel card.';
     return false;
   }
 
@@ -1840,17 +1916,43 @@ class GarageProvider extends ChangeNotifier {
     required double limitUsed,
     required int resetDayOfMonth,
     required bool isPrimary,
+    bool? allowOverlimit,
   }) async {
+    _lastFuelCardError = null;
+    final cleanName = cardName.trim();
+    if (cleanName.isEmpty || cardLimit < 0) {
+      _lastFuelCardError = 'Valid card name and monthly limit are required.';
+      return false;
+    }
+
     final ok = await SupabaseService.updateFuelCard(id, {
-      'card_name': cardName.trim(),
+      'card_name': cleanName,
       'card_limit': cardLimit,
       'limit_used': limitUsed.clamp(0.0, double.infinity),
       'reset_day_of_month': resetDayOfMonth.clamp(1, 31),
+      if (allowOverlimit != null) 'allow_overlimit': allowOverlimit,
     });
-    if (!ok) return false;
+    if (!ok) {
+      _lastFuelCardError = 'Failed to update fuel card.';
+      return false;
+    }
 
     if (isPrimary) {
       await SupabaseService.setPrimaryFuelCard(id);
+    }
+    await _loadFuelCardsAndResetIfNeeded();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> setFuelCardOverlimit(String id, bool allowOverlimit) async {
+    _lastFuelCardError = null;
+    final ok = await SupabaseService.updateFuelCard(id, {
+      'allow_overlimit': allowOverlimit,
+    });
+    if (!ok) {
+      _lastFuelCardError = 'Failed to update over-limit setting.';
+      return false;
     }
     await _loadFuelCardsAndResetIfNeeded();
     notifyListeners();

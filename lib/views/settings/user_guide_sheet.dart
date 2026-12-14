@@ -60,7 +60,7 @@ class UserGuideSheet extends StatelessWidget {
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
                           ),
                           Text(
-                            'How Tadren tracks fills, cycles & service',
+                            'Fuel, service, trips, glovebox & reports guide',
                             style: TextStyle(fontSize: 12, color: c.textSecondary),
                           ),
                         ],
@@ -80,7 +80,12 @@ class UserGuideSheet extends StatelessWidget {
 
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                24 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -88,81 +93,128 @@ class UserGuideSheet extends StatelessWidget {
                     context,
                     icon: PhosphorIconsRegular.gasPump,
                     iconColor: c.accentPrimary,
-                    title: '1. Full Tank vs. Half Tank (Partial Fill)',
+                    title: '1. Fuel Cycles (F vs. P)',
                   ),
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
-                    title: 'Full Tank (F) — Accurate Cycle Calculations',
+                    title: 'Full Tank (F) — Real-World Mileage',
                     titleColor: c.textPrimary,
                     content:
-                        '• Fill all the way to the brim and enter your odometer reading.\n'
-                        '• When your next Full Tank is logged, Tadren pairs your trip interval and fuel volume to calculate exact mileage.\n'
-                        '• Active Entry: Your newest fill shows In Tank until the next Full Tank refill.',
+                        '• Fill to the brim and enter your odometer reading in + Log → Fuel.\n'
+                        '• Your newest fill displays In Tank until the next Full Tank (F) refill closes the run.\n'
+                        '• Tadren pairs each closed full-tank interval to compute exact mileage (km/l) and cost per km.',
                   ),
                   const SizedBox(height: 10),
                   _buildGuideCard(
                     context,
-                    title: 'Half Tank / Partial (P) — Cycle Remains Open',
+                    title: 'Partial Fill (P) — Open Cycle Accumulation',
                     titleColor: c.costAmber,
                     content:
-                        '• Use whenever you top up without filling to the brim.\n'
-                        '• Entry # stays linked to your open cycle.\n'
-                        '• Odometer is optional on partial fills — leave as 0 or blank if preferred.\n'
-                        '• Combined litres and expenses roll into your next Full Tank calculation automatically.',
+                        '• Use Partial (P) whenever you top up without filling to the brim (odometer is optional).\n'
+                        '• Partial litres and costs roll automatically into the next Full Tank (F) cycle.\n'
+                        '• Tap any card in Marks to inspect station, density, remarks, edit fields, or delete.',
                   ),
                   const SizedBox(height: 20),
 
                   _buildSectionHeader(
                     context,
-                    icon: PhosphorIconsRegular.arrowsClockwise,
-                    iconColor: c.accentPrimary,
-                    title: '2. Entry Sequence & Progression',
-                  ),
-                  const SizedBox(height: 8),
-                  _buildGuideCard(
-                    context,
-                    title: 'How Entries Advance',
-                    titleColor: c.textPrimary,
-                    content:
-                        '• Each complete full-tank cycle has its own Entry #.\n'
-                        '• Partial fills stay grouped under the active cycle until a closing Full Tank fill is recorded.',
-                  ),
-                  const SizedBox(height: 20),
-
-                  _buildSectionHeader(
-                    context,
-                    icon: PhosphorIconsRegular.pencilSimple,
+                    icon: PhosphorIconsRegular.wrench,
                     iconColor: c.costAmber,
-                    title: '3. Viewing, Editing & Deleting Logs',
+                    title: '2. Service Logs & Due Reminders',
                   ),
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
-                    title: 'Tap Any Card for Full Details',
+                    title: 'Maintenance Logs & km / Month Alerts',
                     titleColor: c.textPrimary,
                     content:
-                        '• In the Marks tab, tap any entry to view full details (station, remarks, density, and mileage).\n'
-                        '• Use Edit to adjust cost, litres, odometer, station, remark, or date.\n'
-                        '• All totals and charts recalculate automatically.',
+                        '• Record maintenance in + Log → Service with service name, center, odometer, and total cost.\n'
+                        '• Set optional Next Due targets by distance (km) and/or duration (months).\n'
+                        '• Tadren alerts you in Notifications and Insights when service is due soon or overdue.',
                   ),
                   const SizedBox(height: 20),
 
                   _buildSectionHeader(
                     context,
-                    icon: PhosphorIconsRegular.fileCsv,
+                    icon: PhosphorIconsRegular.mapTrifold,
                     iconColor: c.accentPrimary,
-                    title: '4. Backup & CSV Import/Export',
+                    title: '3. Trips Cost Accounting',
                   ),
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
-                    title: 'Native CSV File Tools',
+                    title: 'Route Builder & Strict 1-Trip Lock',
                     titleColor: c.textPrimary,
                     content:
-                        '• Download CSV saves your vehicle fill-up records to phone storage.\n'
-                        '• Upload .csv imports historical spreadsheets in bulk.\n'
-                        '• Choose Append Data or Full Replace Data before importing.',
+                        '• Start a trip in + Log → Trips with Trip Name, Start Location, Start Odometer, and optional Round Trip.\n'
+                        '• Append sequential stops (+ Location or 1-tap Return), categorized expenses (Parking, Food, Stay, Toll, Other), and Fuel or Service logs.\n'
+                        '• Each Fuel or Service log can link to only 1 trip so spend is never double-counted.',
+                  ),
+                  const SizedBox(height: 10),
+                  _buildGuideCard(
+                    context,
+                    title: 'Used Fuel Cost vs. Pump Spend',
+                    titleColor: c.costAmber,
+                    content:
+                        '• Closing a trip with End Odometer computes Trip Distance = End Odo − Start Odo.\n'
+                        '• Exact Closed-Run Overlap: Uses linked full-tank run ₹/km across overlapping odometer km — unused tank remainder is excluded.\n'
+                        '• Open Tank Estimate & Override: Open runs use an estimated cost/km (auto-updated when the run closes), or set a manual Used Fuel Override anytime.',
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildSectionHeader(
+                    context,
+                    icon: PhosphorIconsRegular.shieldCheck,
+                    iconColor: c.accentPrimary,
+                    title: '4. Utilities Glovebox & Compliance',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildGuideCard(
+                    context,
+                    title: 'Commercial & Vehicle Document Alerts',
+                    titleColor: c.textPrimary,
+                    content:
+                        '• Road Tax (Commercial): Tracks validity dates with a 30-day expiry warning.\n'
+                        '• Permits (Commercial): Tracks multiple route/trip permits with dynamic alerting (<15d short permits alert 5 days prior; ≥15d permits alert 15 days prior).\n'
+                        '• Insurance Policies: Sorted by soonest expiry with a lowest-days-left banner (15-day alert).\n'
+                        '• Vehicle FC (30d), PUC (15d) & Driving Licences (30d): Track renewals with clear days Left badges.',
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildSectionHeader(
+                    context,
+                    icon: PhosphorIconsRegular.creditCard,
+                    iconColor: c.costAmber,
+                    title: '5. Fuel Cards & Over-Limit Tracking',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildGuideCard(
+                    context,
+                    title: 'Monthly Resets & Allow Over-Limit Toggle',
+                    titleColor: c.textPrimary,
+                    content:
+                        '• Set monthly limits and custom auto-reset days (1–31; days 29–31 adjust automatically in shorter months).\n'
+                        '• Link a card in + Log → Fuel to track spend automatically; set a Primary card for the Home gauge.\n'
+                        '• Allow Over-Limit: Toggle on per card to permit spending past the limit and show negative balances (e.g. -₹450) in Signal Red; leave off to prevent over-limit entries.',
+                  ),
+                  const SizedBox(height: 20),
+
+                  _buildSectionHeader(
+                    context,
+                    icon: PhosphorIconsRegular.filePdf,
+                    iconColor: c.accentPrimary,
+                    title: '6. Reports & CSV Import/Export',
+                  ),
+                  const SizedBox(height: 8),
+                  _buildGuideCard(
+                    context,
+                    title: 'PDF & CSV Across Fuel, Service & Trips',
+                    titleColor: c.textPrimary,
+                    content:
+                        '• In Utilities → Reports & Data Backup, pick This Month, Last Month, or a custom From – To range.\n'
+                        '• Combine any mix of Fuel, Service, and Trips to preview live matched counts.\n'
+                        '• Export printable A4 PDF reports (with Trips KPIs & route breakdown) or multi-section CSV sheets, plus bulk CSV fuel import (Append or Full Replace).',
                   ),
                   const SizedBox(height: 20),
 
@@ -170,19 +222,19 @@ class UserGuideSheet extends StatelessWidget {
                     context,
                     icon: PhosphorIconsRegular.globe,
                     iconColor: c.costAmber,
-                    title: '5. Account & Offline Support',
+                    title: '7. Cloud Sync, Themes & Gesture Refresh',
                   ),
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
-                    title: 'Instant Startup & Cloud Sync',
+                    title: 'Cockpit Dark, Swiss Light & Tachometer PTR',
                     titleColor: c.textPrimary,
                     content:
-                        '• Set Password in Settings to sign in quickly across devices.\n'
-                        '• Google Sign-In is supported natively on Android.\n'
-                        '• Logs cache locally for offline startup and sync securely to the cloud.',
+                        '• Themes: Switch between Cockpit (borderless OLED Obsidian Dark), Swiss Light, or System in Settings.\n'
+                        '• Tachometer Pull-to-Refresh: Pull down on Home, Marks, Insights, or Utilities to sync fresh data with the Signal-Red tachometer.\n'
+                        '• Cloud Sync & Offline Cache: Vehicles, logs, trips, fuel cards, and glovebox records load instantly from cache and sync securely across devices.',
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                 ],
               ),
             ),

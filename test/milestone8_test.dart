@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.5.0 (35)', () {
-      expect(AppVersion.appVersion, '3.5.0');
-      expect(AppVersion.buildNumber, 35);
-      expect(AppVersion.display, 'Tadren - 3.5.0 (35)');
+    test('AppVersion targets 3.5.1 (36)', () {
+      expect(AppVersion.appVersion, '3.5.1');
+      expect(AppVersion.buildNumber, 36);
+      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {
@@ -455,7 +455,11 @@ void main() {
       expect(find.text('This Month'), findsOneWidget);
       expect(find.text('Last Month'), findsOneWidget);
       expect(find.text('From – To'), findsOneWidget);
-      expect(find.text('Both (Fuel + Service)'), findsOneWidget);
+      for (final category in ['Fuel', 'Service', 'Trips']) {
+        final chipFinder = find.widgetWithText(FilterChip, category);
+        expect(chipFinder, findsOneWidget);
+        expect(tester.widget<FilterChip>(chipFinder).selected, isTrue);
+      }
     });
   });
 }

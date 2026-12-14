@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../config/env.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
@@ -876,37 +877,39 @@ class _LoginViewState extends State<LoginView> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 11),
-                                  SizedBox(
-                                    height: 50,
-                                    child: OutlinedButton.icon(
-                                      onPressed: auth.isLoading
-                                          ? null
-                                          : () {
-                                              HapticFeedback.selectionClick();
-                                              auth.continueAsGuest();
-                                              _onSuccess();
-                                            },
-                                      style: OutlinedButton.styleFrom(
-                                        backgroundColor: guestBg,
-                                        foregroundColor: sc.textPrimary,
-                                        side: sc.cardBorderSide,
-                                        shape: const StadiumBorder(),
-                                      ),
-                                      icon: Icon(
-                                        PhosphorIconsRegular.user,
-                                        size: 17,
-                                        color: sc.textPrimary,
-                                      ),
-                                      label: const Text(
-                                        'Continue as Guest (Offline)',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
+                                  if (AppConfig.isDev) ...[
+                                    const SizedBox(height: 11),
+                                    SizedBox(
+                                      height: 50,
+                                      child: OutlinedButton.icon(
+                                        onPressed: auth.isLoading
+                                            ? null
+                                            : () {
+                                                HapticFeedback.selectionClick();
+                                                auth.continueAsGuest();
+                                                _onSuccess();
+                                              },
+                                        style: OutlinedButton.styleFrom(
+                                          backgroundColor: guestBg,
+                                          foregroundColor: sc.textPrimary,
+                                          side: sc.cardBorderSide,
+                                          shape: const StadiumBorder(),
+                                        ),
+                                        icon: Icon(
+                                          PhosphorIconsRegular.user,
+                                          size: 17,
+                                          color: sc.textPrimary,
+                                        ),
+                                        label: const Text(
+                                          'Continue as Guest (Offline)',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
+                                  ],
                                   const SizedBox(height: 8),
                                   Center(
                                     child: TextButton(
