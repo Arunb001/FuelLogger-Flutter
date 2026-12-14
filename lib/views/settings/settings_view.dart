@@ -1,93 +1,189 @@
-import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
-import '../../providers/garage_provider.dart';
-import '../../providers/auth_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/version.dart';
+import '../../models/app_notification.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/garage_provider.dart';
+import '../../providers/theme_provider.dart';
+import '../../services/cache_service.dart';
+import '../../services/notification_service.dart';
+import '../../services/supabase_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_snackbar.dart';
-import '../../services/cache_service.dart';
-import '../../models/fuel_log.dart';
+import '../../widgets/fuel_type_manager_dialog.dart';
+import '../../widgets/user_avatar_widget.dart';
 import '../auth/login_view.dart';
-import '../logs/csv_import_sheet.dart';
 import 'user_guide_sheet.dart';
 
 class SettingsView extends StatefulWidget {
-  const SettingsView({Key? key}) : super(key: key);
+  const SettingsView({super.key});
 
   @override
   State<SettingsView> createState() => _SettingsViewState();
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  final _renameController = TextEditingController();
-  final _addVehicleController = TextEditingController();
-  final _addFuelTypeController = TextEditingController();
-
   String _selectedIcon = 'bike';
   String _selectedColor = 'red';
+  String? _syncedVehicleId;
+  NotificationPreferences _notifPrefs =
+      CacheService.getNotificationPreferences();
 
   @override
   void initState() {
     super.initState();
     final garage = context.read<GarageProvider>();
-    _renameController.text = garage.activeVehicleName;
+    _syncVehicleFields(garage);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final garage = context.watch<GarageProvider>();
+    final activeId = garage.activeVehicle?.id;
+    if (activeId != null && activeId != _syncedVehicleId) {
+      _syncVehicleFields(garage);
+    }
+  }
+
+  void _syncVehicleFields(GarageProvider garage) {
+    _syncedVehicleId = garage.activeVehicle?.id;
     _selectedIcon = garage.activeVehicle?.iconKey ?? 'bike';
     _selectedColor = garage.activeVehicle?.colorKey ?? 'red';
   }
 
-  @override
-  void dispose() {
-    _renameController.dispose();
-    _addVehicleController.dispose();
-    _addFuelTypeController.dispose();
-    super.dispose();
+  Future<void> _autoSaveCustomization({
+    required String iconKey,
+    required String colorKey,
+  }) async {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedIcon = iconKey;
+      _selectedColor = colorKey;
+    });
+    await context.read<GarageProvider>().updateCustomization(
+          iconKey: iconKey,
+          colorKey: colorKey,
+        );
   }
 
-  Future<void> _saveCustomization() async {
-    final garage = context.read<GarageProvider>();
-    final newName = _renameController.text.trim();
+  Future<void> _showAddVehicleDialog() async {
+    final c = context.appColors;
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.subtleBorder, width: 1),
+        ),
+        title: const Text(
+          'Add Vehicle',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Vehicle Name *',
+            hintText: 'e.g. KTM Duke 390',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final clean = ctrl.text.trim();
+              if (clean.isEmpty) return;
+              Navigator.pop(ctx, clean);
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
 
-    if (newName.isNotEmpty) {
-      await garage.renameActiveVehicle(newName);
-    }
-
-    await garage.updateCustomization(iconKey: _selectedIcon, colorKey: _selectedColor);
-
-    if (mounted) {
-      _renameController.text = garage.activeVehicleName;
-      showCustomSnackBar(context, 'Vehicle customization saved!');
-    }
-  }
-
-  Future<void> _addNewVehicle() async {
-    final name = _addVehicleController.text.trim();
-    if (name.isEmpty) return;
-
+    if (name == null || !mounted) return;
     final garage = context.read<GarageProvider>();
     final ok = await garage.addVehicle(name);
     if (!mounted) return;
 
     if (ok) {
-      _addVehicleController.clear();
-      _renameController.text = garage.activeVehicleName;
-      setState(() {
-        _selectedIcon = garage.activeVehicle?.iconKey ?? 'bike';
-        _selectedColor = garage.activeVehicle?.colorKey ?? 'red';
-      });
+      setState(() => _syncVehicleFields(garage));
       showCustomSnackBar(context, 'New vehicle \'$name\' created!');
     } else {
       showCustomSnackBar(context, 'Failed to create vehicle.', isError: true);
     }
   }
 
+  Future<void> _showRenameVehicleDialog() async {
+    final c = context.appColors;
+    final garage = context.read<GarageProvider>();
+    final ctrl = TextEditingController(text: garage.activeVehicleName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.subtleBorder, width: 1),
+        ),
+        title: const Text(
+          'Rename Vehicle',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            labelText: 'Vehicle Nickname *',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final clean = ctrl.text.trim();
+              if (clean.isEmpty) return;
+              Navigator.pop(ctx, clean);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+
+    if (newName == null || !mounted) return;
+    await garage.renameActiveVehicle(newName);
+    if (mounted) {
+      showCustomSnackBar(context, 'Vehicle renamed to \'$newName\'');
+    }
+  }
+
   void _showDeleteVehicleDialog() {
+    final c = context.appColors;
     final garage = context.read<GarageProvider>();
     if (garage.vehicles.length <= 1) {
-      showCustomSnackBar(context, 'Garage safeguard: You must have at least 1 vehicle.', isError: true);
+      showCustomSnackBar(
+        context,
+        'Garage safeguard: You must have at least 1 vehicle.',
+        isError: true,
+      );
       return;
     }
 
@@ -98,25 +194,40 @@ class _SettingsViewState extends State<SettingsView> {
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: AppTheme.cardBg,
-          title: const Text('Delete Vehicle?', style: TextStyle(color: Colors.redAccent)),
-          content: Text('Permanently delete \'${target.name}\' and all its fill-up logs? This action cannot be undone.'),
+          backgroundColor: c.surfaceCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.subtleBorder, width: 1),
+          ),
+          title: Text(
+            'Delete Vehicle?',
+            style: TextStyle(color: c.accentPrimary, fontWeight: FontWeight.w700),
+          ),
+          content: Text(
+            'Permanently delete \'${target.name}\' and all its fill-up logs? This action cannot be undone.',
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: Colors.grey))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+            ),
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(ctx);
                 final ok = await garage.deleteVehicle(target);
                 if (mounted && ok) {
-                  _renameController.text = garage.activeVehicleName;
+                  setState(() => _syncVehicleFields(garage));
                   showCustomSnackBar(context, 'Vehicle deleted.');
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade900,
+                backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Delete Permanently', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Delete Permanently',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         );
@@ -124,60 +235,360 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
+  void _showNotificationsSheet() {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: c.subtleBorder,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      'NOTIFICATION PREFERENCES',
+                      style: AppTextStyles.sectionHeader(c),
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: Colors.white,
+                      activeTrackColor: c.accentPrimary,
+                      title: const Text('Enable Notifications'),
+                      subtitle: const Text(
+                        'Master switch for reminders, milestones & updates',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      value: _notifPrefs.enabled,
+                      onChanged: (val) async {
+                        final next = _notifPrefs.copyWith(enabled: val);
+                        setState(() => _notifPrefs = next);
+                        setSheetState(() {});
+                        await NotificationService.applyPreferences(next);
+                      },
+                    ),
+                    if (_notifPrefs.enabled) ...[
+                      Divider(color: c.subtleBorder, height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: Colors.white,
+                        activeTrackColor: c.accentPrimary,
+                        title: const Text('Service Due Reminders'),
+                        subtitle: const Text(
+                          'Alert when maintenance or PUC is due soon',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: _notifPrefs.serviceDueReminders,
+                        onChanged: (val) async {
+                          final next = _notifPrefs.copyWith(
+                            serviceDueReminders: val,
+                          );
+                          setState(() => _notifPrefs = next);
+                          setSheetState(() {});
+                          await NotificationService.applyPreferences(next);
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: Colors.white,
+                        activeTrackColor: c.accentPrimary,
+                        title: Text(
+                          'Fill-Up Nudge (${_notifPrefs.fillUpNudgeDays}d idle)',
+                        ),
+                        subtitle: const Text(
+                          'Gentle check-in if no fill-up logged in 2 weeks',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: _notifPrefs.fillUpNudge,
+                        onChanged: (val) async {
+                          final next = _notifPrefs.copyWith(fillUpNudge: val);
+                          setState(() => _notifPrefs = next);
+                          setSheetState(() {});
+                          await NotificationService.applyPreferences(next);
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: Colors.white,
+                        activeTrackColor: c.accentPrimary,
+                        title: const Text('Milestones & Wishes'),
+                        subtitle: const Text(
+                          'Odometer milestones and occasional festive wishes',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                        value: _notifPrefs.wishesAndTips &&
+                            _notifPrefs.milestones,
+                        onChanged: (val) async {
+                          final next = _notifPrefs.copyWith(
+                            wishesAndTips: val,
+                            milestones: val,
+                          );
+                          setState(() => _notifPrefs = next);
+                          setSheetState(() {});
+                          await NotificationService.applyPreferences(next);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showEditProfileSheet() {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (_) => _ProfileEditorSheet(
+        onSetPassword: _showSetPasswordDialog,
+        onSignOut: _showSignOutDialog,
+      ),
+    );
+  }
+
+  void _showAboutTadrenSheet() {
+    final c = context.appColors;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+        side: BorderSide(color: c.subtleBorder, width: 1),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 18),
+                    decoration: BoxDecoration(
+                      color: c.subtleBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/logo.png',
+                      width: 68,
+                      height: 68,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 68,
+                        height: 68,
+                        color: c.surfaceElevated,
+                        child: Icon(
+                          PhosphorIconsRegular.gasPump,
+                          color: c.accentPrimary,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: Text(
+                    AppVersion.display,
+                    style: AppTextStyles.mono(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                    'Every run leaves a mark.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.accentPrimary,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Precision fuel, mileage cycle, and maintenance cockpit built for riders, daily commuters, and multi-vehicle fleets — fast offline entry with automatic cloud sync.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: c.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Material(
+                  color: c.surfaceElevated,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: c.cardBorderSide,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Column(
+                      children: [
+                        _SettingsActionRow(
+                          key: const Key('about_row_guide'),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            UserGuideSheet.show(context);
+                          },
+                          title: 'User Guide',
+                          trailing: Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                        ),
+                        Divider(height: 1, color: c.subtleBorder),
+                        _SettingsActionRow(
+                          key: const Key('about_row_support'),
+                          onTap: () {
+                            Navigator.pop(sheetCtx);
+                            _launchSupportEmail();
+                          },
+                          title: 'Developer Support',
+                          subtitle: 'arunbaalajiabs@gmail.com',
+                          trailing: Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showSetPasswordDialog() {
+    final c = context.appColors;
     final pwCtrl = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: AppTheme.cardBg,
+          backgroundColor: c.surfaceCard,
           title: Row(
-            children: const [
-              Icon(Icons.key, color: AppTheme.costAmber, size: 22),
-              SizedBox(width: 8),
-              Text('Set Account Password', style: TextStyle(fontWeight: FontWeight.bold)),
+            children: [
+              Icon(PhosphorIconsRegular.key, color: c.costAmber, size: 20),
+              const SizedBox(width: 8),
+              const Text(
+                'Set Account Password',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ],
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'Set a password to sign in on any device without checking your email inbox.',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: c.textSecondary),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: pwCtrl,
                 obscureText: true,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'New Password', hintText: 'Min 6 characters'),
+                decoration: const InputDecoration(
+                  labelText: 'New Password',
+                  hintText: 'Min 6 characters',
+                ),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: Colors.grey))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+            ),
             ElevatedButton(
               onPressed: () async {
                 final pw = pwCtrl.text.trim();
                 if (pw.length < 6) {
-                  showCustomSnackBar(context, 'Password must be at least 6 characters.', isError: true);
+                  showCustomSnackBar(
+                    context,
+                    'Password must be at least 6 characters.',
+                    isError: true,
+                  );
                   return;
                 }
                 Navigator.pop(ctx);
-                final ok = await context.read<AuthProvider>().updatePassword(pw);
+                final ok =
+                    await context.read<AuthProvider>().updatePassword(pw);
                 if (mounted) {
                   if (ok) {
-                    showCustomSnackBar(context, 'Password updated successfully!');
+                    showCustomSnackBar(
+                      context,
+                      'Password updated successfully!',
+                    );
                   } else {
-                    showCustomSnackBar(context, 'Failed to update password.', isError: true);
+                    showCustomSnackBar(
+                      context,
+                      'Failed to update password.',
+                      isError: true,
+                    );
                   }
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primary,
+                backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Save Password', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Save Password',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         );
@@ -186,15 +597,22 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   void _showSignOutDialog() {
+    final c = context.appColors;
     showDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          backgroundColor: AppTheme.cardBg,
-          title: const Text('Sign Out?', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: const Text('Are you sure you want to sign out of Fuel Logger?'),
+          backgroundColor: c.surfaceCard,
+          title: const Text(
+            'Sign Out?',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          content: const Text('Are you sure you want to sign out of Tadren?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: Colors.grey))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+            ),
             ElevatedButton(
               onPressed: () async {
                 Navigator.pop(ctx);
@@ -208,10 +626,13 @@ class _SettingsViewState extends State<SettingsView> {
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade900,
+                backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Sign Out', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Sign Out',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         );
@@ -220,14 +641,12 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   Future<void> _launchSupportEmail() async {
-    final String subject = Uri.encodeComponent('Fuel Logger: Support & Feedback').replaceAll('+', '%20');
-    final Uri emailLaunchUri = Uri.parse('mailto:arunbaalajiabs@gmail.com?subject=$subject');
+    final String subject =
+        Uri.encodeComponent('Tadren: Support & Feedback').replaceAll('+', '%20');
+    final Uri emailLaunchUri =
+        Uri.parse('mailto:arunbaalajiabs@gmail.com?subject=$subject');
     try {
-      if (await canLaunchUrl(emailLaunchUri)) {
-        await launchUrl(emailLaunchUri, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(emailLaunchUri, mode: LaunchMode.externalApplication);
-      }
+      await launchUrl(emailLaunchUri, mode: LaunchMode.externalApplication);
     } catch (_) {
       if (mounted) {
         showCustomSnackBar(
@@ -239,596 +658,889 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
-  void _showFuelColorPicker(BuildContext context, String fuelType, GarageProvider garage) {
-    final currentColorHex = CacheService.getFuelColorHex(fuelType);
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final garage = context.watch<GarageProvider>();
+    final auth = context.watch<AuthProvider>();
+    final themeProv = context.watch<ThemeProvider>();
 
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          backgroundColor: AppTheme.cardBg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.hexToColor(currentColorHex),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text('Color for \'$fuelType\'', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Tap any color circle below to apply:', style: TextStyle(fontSize: 12, color: Colors.grey)),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: CacheService.fuelColorPalette.map((hex) {
-                  final isSel = hex.toLowerCase() == currentColorHex.toLowerCase();
-                  final c = AppTheme.hexToColor(hex);
-                  return GestureDetector(
-                    onTap: () {
-                      garage.updateFuelTypeColor(fuelType, hex);
-                      Navigator.pop(ctx);
-                      showCustomSnackBar(context, 'Color updated for \'$fuelType\'!');
-                    },
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Account & Settings'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 0. Top Account Profile Card
+                Material(
+                  color: c.surfaceCard,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    key: const Key('settings_top_account_card'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _showEditProfileSheet,
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: c,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isSel ? Colors.white : Colors.transparent,
-                          width: 3,
+                        borderRadius: BorderRadius.circular(12),
+                        border: c.cardBoxBorder,
+                      ),
+                      child: Row(
+                        children: [
+                          UserAvatarWidget(
+                            displayName: auth.displayName,
+                            avatarUrl: auth.avatarUrl,
+                            isGuest: auth.isGuest,
+                            size: 52,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  auth.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  auth.userEmail,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.mono(
+                                    fontSize: 11.5,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 16,
+                            color: c.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 1. THEME MODE (Cockpit | Swiss Light | System)
+                Text('THEME MODE', style: AppTextStyles.sectionHeader(c)),
+                const SizedBox(height: 8),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _ThemeOptionTile(
+                          icon: PhosphorIconsRegular.moon,
+                          label: 'Cockpit',
+                          selected: themeProv.themeMode == ThemeMode.dark,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            themeProv.setThemeMode(ThemeMode.dark);
+                          },
                         ),
                       ),
-                      child: isSel ? const Icon(Icons.check, size: 20, color: Colors.white) : null,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ThemeOptionTile(
+                          icon: PhosphorIconsRegular.sun,
+                          label: 'Swiss Light',
+                          selected: themeProv.themeMode == ThemeMode.light,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            themeProv.setThemeMode(ThemeMode.light);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ThemeOptionTile(
+                          icon: PhosphorIconsRegular.gear,
+                          label: 'System',
+                          selected: themeProv.themeMode == ThemeMode.system,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            themeProv.setThemeMode(ThemeMode.system);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // 2. Compact Auto-Saving VEHICLE CUSTOMIZATION Card
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: c.surfaceCard,
+                    borderRadius: BorderRadius.circular(12),
+                    border: c.cardBoxBorder,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'VEHICLE CUSTOMIZATION',
+                              style: AppTextStyles.sectionHeader(c),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: _showAddVehicleDialog,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                '+ Add Vehicle',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: c.accentPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: garage.vehicles.isNotEmpty
+                                ? DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    icon: Icon(
+                                      PhosphorIconsRegular.caretDown,
+                                      size: 15,
+                                      color: c.textSecondary,
+                                    ),
+                                    value: garage.vehicles.any((v) =>
+                                            v.id == garage.activeVehicle?.id)
+                                        ? garage.activeVehicle!.id
+                                        : garage.vehicles.first.id,
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                    ),
+                                    items: garage.vehicles.map((v) {
+                                      return DropdownMenuItem<String>(
+                                        value: v.id,
+                                        child: Text(
+                                          v.name,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: v.id ==
+                                                    garage.activeVehicle?.id
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: c.textPrimary,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                    onChanged: (selectedId) async {
+                                      if (selectedId == null ||
+                                          selectedId ==
+                                              garage.activeVehicle?.id) {
+                                        return;
+                                      }
+                                      final chosen =
+                                          garage.vehicles.firstWhere(
+                                        (v) => v.id == selectedId,
+                                      );
+                                      HapticFeedback.selectionClick();
+                                      await garage.switchVehicle(chosen);
+                                      if (mounted) {
+                                        setState(
+                                            () => _syncVehicleFields(garage));
+                                      }
+                                    },
+                                  )
+                                : Text(
+                                    garage.activeVehicleName,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: 'Rename Vehicle',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _showRenameVehicleDialog,
+                            icon: Icon(
+                              PhosphorIconsRegular.pencilSimple,
+                              size: 18,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete Vehicle',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _showDeleteVehicleDialog,
+                            icon: Icon(
+                              PhosphorIconsRegular.trashSimple,
+                              size: 18,
+                              color: c.accentPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  ...AppTheme.vehiclePrimaryColors.entries
+                                      .map((e) {
+                                    final isSel = e.key == _selectedColor;
+                                    return GestureDetector(
+                                      onTap: () => _autoSaveCustomization(
+                                        iconKey: _selectedIcon,
+                                        colorKey: e.key,
+                                      ),
+                                      child: Container(
+                                        margin: const EdgeInsets.only(right: 6),
+                                        width: 19,
+                                        height: 19,
+                                        decoration: BoxDecoration(
+                                          color: e.value,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: isSel
+                                                ? c.textPrimary
+                                                : Colors.transparent,
+                                            width: 2.0,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                  if (!AppTheme.vehiclePrimaryColors
+                                      .containsKey(_selectedColor))
+                                    GestureDetector(
+                                      onTap: () => showVehicleColorPickerDialog(
+                                        context,
+                                        currentColorKey: _selectedColor,
+                                        onColorSelected: (newKey) =>
+                                            _autoSaveCustomization(
+                                          iconKey: _selectedIcon,
+                                          colorKey: newKey,
+                                        ),
+                                      ),
+                                      child: Container(
+                                        margin: const EdgeInsets.only(right: 6),
+                                        width: 19,
+                                        height: 19,
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.resolveVehicleColor(
+                                            _selectedColor,
+                                            fallback: c.accentPrimary,
+                                          ),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: c.textPrimary,
+                                            width: 2.0,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Tooltip(
+                                    message: 'Custom vehicle color',
+                                    child: InkWell(
+                                      key: const Key(
+                                        'settings_custom_vehicle_color_btn',
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () => showVehicleColorPickerDialog(
+                                        context,
+                                        currentColorKey: _selectedColor,
+                                        onColorSelected: (newKey) =>
+                                            _autoSaveCustomization(
+                                          iconKey: _selectedIcon,
+                                          colorKey: newKey,
+                                        ),
+                                      ),
+                                      child: Container(
+                                        width: 20,
+                                        height: 20,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: const SweepGradient(
+                                            colors: [
+                                              Color(0xFFE63946),
+                                              Color(0xFFFFB020),
+                                              Color(0xFF3DDC84),
+                                              Color(0xFF3B82F6),
+                                              Color(0xFFC084FC),
+                                              Color(0xFFE63946),
+                                            ],
+                                          ),
+                                          border: Border.all(
+                                            color: c.subtleBorder,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            width: 14,
+                                            height: 14,
+                                            decoration: BoxDecoration(
+                                              color: c.surfaceElevated,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Icon(
+                                              PhosphorIconsBold.plus,
+                                              size: 9,
+                                              color: c.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: AppTheme.vehicleIcons.entries.map((e) {
+                              final isSel = e.key == _selectedIcon;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => _autoSaveCustomization(
+                                  iconKey: e.key,
+                                  colorKey: _selectedColor,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3.5,
+                                    vertical: 4,
+                                  ),
+                                  child: Icon(
+                                    e.value,
+                                    size: 17.5,
+                                    color:
+                                        isSel ? c.accentPrimary : c.textMuted,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // 3. Consolidated 2-Row Hairline-Divided Bottom Card
+                Material(
+                  color: c.surfaceCard,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: c.cardBorderSide,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Column(
+                      children: [
+                        _SettingsActionRow(
+                          key: const Key('settings_row_notifications'),
+                          onTap: _showNotificationsSheet,
+                          title: 'Notifications & Reminders',
+                          trailing: SizedBox(
+                            height: 30,
+                            child: Transform.scale(
+                              scale: 0.85,
+                              alignment: Alignment.centerRight,
+                              child: Switch(
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                value: _notifPrefs.enabled,
+                                activeColor: Colors.white,
+                                activeTrackColor: c.accentPrimary,
+                                onChanged: (val) async {
+                                  final next =
+                                      _notifPrefs.copyWith(enabled: val);
+                                  setState(() => _notifPrefs = next);
+                                  await NotificationService.applyPreferences(
+                                    next,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                        Divider(height: 1, color: c.subtleBorder),
+                        _SettingsActionRow(
+                          key: const Key('settings_row_about'),
+                          onTap: _showAboutTadrenSheet,
+                          title: 'About Tadren',
+                          trailing: Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 14,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
-                  );
-                }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsActionRow extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget trailing;
+  final VoidCallback onTap;
+
+  const _SettingsActionRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.trailing,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.mono(
+                          fontSize: 11.5,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
+              trailing,
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close', style: TextStyle(color: Colors.grey)),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionTile({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? c.surfaceElevated : c.surfaceCard,
+          borderRadius: BorderRadius.circular(12),
+          border: selected
+              ? Border.all(color: c.accentPrimary, width: 1.2)
+              : c.cardBoxBorder,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 19,
+              color: selected ? c.accentPrimary : c.textMuted,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected ? c.textPrimary : c.textSecondary,
+              ),
             ),
           ],
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileEditorSheet extends StatefulWidget {
+  final VoidCallback onSetPassword;
+  final VoidCallback onSignOut;
+
+  const _ProfileEditorSheet({
+    required this.onSetPassword,
+    required this.onSignOut,
+  });
+
+  @override
+  State<_ProfileEditorSheet> createState() => _ProfileEditorSheetState();
+}
+
+class _ProfileEditorSheetState extends State<_ProfileEditorSheet> {
+  late final TextEditingController _nameCtrl;
+  Uint8List? _pendingRawPhoto;
+  Uint8List? _pendingPreviewBytes;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = context.read<AuthProvider>();
+    _nameCtrl = TextEditingController(
+      text: auth.displayName == 'Guest Rider' ? '' : auth.displayName,
     );
   }
 
-  Future<void> _downloadCsvFile(GarageProvider garage) async {
-    final logs = garage.fuelLogs;
-    if (logs.isEmpty) {
-      showCustomSnackBar(context, 'No fuel logs available to export.', isError: true);
-      return;
-    }
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
 
-    final StringBuffer csv = StringBuffer();
-    csv.writeln('run_id,date,fuel_type,odometer,fuel_cost,liters_to_fill,cost_per_ltr,distance_traveled,fuel_consumed,calculated_mileage,cost_per_km,fuel_density,fill_flag');
-
-    final sorted = List<FuelLog>.from(logs);
-    sorted.sort((a, b) => a.runId.compareTo(b.runId));
-
-    for (final l in sorted) {
-      csv.writeln('${l.runId},${l.date},"${l.fuelType}",${l.fromOdometer},${l.fuelCost},${l.litersToFill},${l.costPerLtr},${l.distanceTraveled},${l.fuelConsumed},${l.calculatedMileage},${l.costPerKm},${l.fuelDensity},${l.fuelFillFlag}');
-    }
-
-    final fileName = '${garage.activeVehicleName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}_fuel_logs.csv';
-
+  Future<void> _pickPhoto() async {
     try {
-      final bytes = Uint8List.fromList(utf8.encode(csv.toString()));
-      final res = await FilePicker.saveFile(
-        dialogTitle: 'Download Vehicle Logs (.csv)',
-        fileName: fileName,
-        bytes: bytes,
-        mimeType: 'text/csv',
-      );
-
-      if (mounted && res != null) {
-        showCustomSnackBar(context, '$fileName downloaded successfully!');
+      final files = await FilePicker.pickFiles(type: FileType.image);
+      if (files.isEmpty) return;
+      final raw = await files.first.xFile.readAsBytes();
+      if (raw.isEmpty) return;
+      final preview = SupabaseService.compressAndCropAvatar(raw);
+      if (!mounted) return;
+      if (preview == null) {
+        showCustomSnackBar(
+          context,
+          'Could not process selected image.',
+          isError: true,
+        );
+        return;
       }
-    } catch (e) {
+      setState(() {
+        _pendingRawPhoto = raw;
+        _pendingPreviewBytes = preview;
+      });
+    } catch (_) {
       if (mounted) {
-        showCustomSnackBar(context, 'Failed to download CSV: $e', isError: true);
+        showCustomSnackBar(
+          context,
+          'Unable to open image picker.',
+          isError: true,
+        );
       }
     }
+  }
+
+  Future<void> _saveProfile() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.updateProfile(
+      customName: _nameCtrl.text.trim(),
+      newAvatarRawBytes: _pendingRawPhoto,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) {
+      Navigator.pop(context);
+      showCustomSnackBar(context, 'Profile updated!');
+    } else {
+      showCustomSnackBar(
+        context,
+        auth.errorMessage.isNotEmpty
+            ? auth.errorMessage
+            : 'Could not save profile changes.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _resetToDefault() async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    final auth = context.read<AuthProvider>();
+    await auth.resetProfile();
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _pendingRawPhoto = null;
+      _pendingPreviewBytes = null;
+      _nameCtrl.text =
+          auth.displayName == 'Guest Rider' ? '' : auth.displayName;
+    });
+    showCustomSnackBar(context, 'Profile reset to account default.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final garage = context.watch<GarageProvider>();
+    final c = context.appColors;
     final auth = context.watch<AuthProvider>();
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Vehicle & Garage Settings'),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Card 1: Vehicle Customization
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.palette_outlined, color: AppTheme.primary, size: 20),
-                        SizedBox(width: 8),
-                        Text('Vehicle Customization', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Rename Field
-                    TextField(
-                      controller: _renameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Vehicle Nickname',
-                        prefixIcon: Icon(Icons.edit, size: 18),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Icon Selector
-                    const Text('Vehicle Type Icon:', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: AppTheme.vehicleIcons.entries.map((e) {
-                        final isSel = e.key == _selectedIcon;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Icon(e.value, size: 20, color: isSel ? Colors.white : Colors.grey),
-                            selected: isSel,
-                            selectedColor: AppTheme.primary,
-                            backgroundColor: AppTheme.surfaceHigh,
-                            onSelected: (_) => setState(() => _selectedIcon = e.key),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Color Selector
-                    const Text('Theme Gradient Color:', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: AppTheme.vehiclePrimaryColors.entries.map((e) {
-                        final isSel = e.key == _selectedColor;
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedColor = e.key),
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 10),
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: e.value,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSel ? Colors.white : Colors.transparent,
-                                width: 2.5,
-                              ),
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 20 + bottomInset),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: c.subtleBorder,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text('ACCOUNT & PROFILE', style: AppTextStyles.sectionHeader(c)),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _pendingPreviewBytes != null
+                      ? Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: c.accentPrimary,
+                              width: 1.5,
                             ),
-                            child: isSel ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 18),
-
-                    ElevatedButton(
-                      onPressed: _saveCustomization,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'Save Customization',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Card 2: Add New Vehicle
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.add_circle_outline, color: AppTheme.mileageGreen, size: 20),
-                        SizedBox(width: 8),
-                        Text('Add New Vehicle', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    const Text('Creates a new vehicle profile in your garage:', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _addVehicleController,
-                      decoration: const InputDecoration(
-                        labelText: 'New Vehicle Name',
-                        hintText: 'e.g. KTM Duke 390',
-                        prefixIcon: Icon(Icons.two_wheeler, size: 18),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      onPressed: _addNewVehicle,
-                      icon: const Icon(Icons.add, size: 18, color: Colors.black),
-                      label: const Text('Create Vehicle', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.mileageGreen,
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Card 3: Manage Fuel Types
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.local_gas_station, color: AppTheme.costAmber, size: 20),
-                        SizedBox(width: 8),
-                        Text('Manage Fuel Types', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    const Text('Active fuel options (tap chip to change color, ✕ to delete):', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: garage.fuelTypes.map((ft) {
-                        final canDelete = garage.fuelTypes.length > 1;
-                        final colorHex = CacheService.getFuelColorHex(ft);
-                        final fuelColor = AppTheme.hexToColor(colorHex);
-
-                        return InputChip(
-                          backgroundColor: AppTheme.surfaceHigh,
-                          side: BorderSide(color: fuelColor, width: 1.5),
-                          avatar: Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: fuelColor),
-                          ),
-                          label: Text(ft, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          tooltip: 'Tap to change color, ✕ to delete',
-                          onPressed: () => _showFuelColorPicker(context, ft, garage),
-                          deleteIcon: canDelete ? const Icon(Icons.close, size: 16, color: Colors.redAccent) : null,
-                          onDeleted: canDelete
-                              ? () {
-                                  garage.removeCustomFuelType(ft);
-                                  showCustomSnackBar(context, 'Removed fuel type \'$ft\'');
-                                }
-                              : null,
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _addFuelTypeController,
-                            decoration: const InputDecoration(
-                              labelText: 'New Fuel Type Name',
-                              hintText: 'e.g. Shell V-Power',
-                              prefixIcon: Icon(Icons.add, size: 18),
+                            image: DecorationImage(
+                              image: MemoryImage(_pendingPreviewBytes!),
+                              fit: BoxFit.cover,
                             ),
                           ),
+                        )
+                      : UserAvatarWidget(
+                          displayName: auth.displayName,
+                          avatarUrl: auth.avatarUrl,
+                          isGuest: auth.isGuest,
+                          size: 64,
                         ),
-                        const SizedBox(width: 10),
-                        ElevatedButton(
-                          onPressed: () {
-                            final name = _addFuelTypeController.text.trim();
-                            if (name.isNotEmpty) {
-                              garage.addCustomFuelType(name);
-                              _addFuelTypeController.clear();
-                              showCustomSnackBar(context, 'Added fuel type \'$name\'!');
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.distanceBlue,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: const Text('Add', style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Card 4: Export Vehicle Data
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.import_export, color: AppTheme.distanceBlue, size: 22),
-                        SizedBox(width: 8),
-                        Text('Data Backup & CSV Transfer', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Bulk import fuel logs from CSV or export all logs for \'${garage.activeVehicleName}\':',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        ElevatedButton.icon(
-                          onPressed: () => CsvImportSheet.show(context),
-                          icon: const Icon(Icons.file_upload_outlined, size: 18, color: Colors.white),
-                          label: const Text('Import CSV', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () => _downloadCsvFile(garage),
-                          icon: const Icon(Icons.download, size: 18, color: AppTheme.mileageGreen),
-                          label: const Text('Download CSV', style: TextStyle(color: AppTheme.mileageGreen, fontWeight: FontWeight.bold)),
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: AppTheme.mileageGreen),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Card 5: Delete Vehicle (Danger zone)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Delete Current Vehicle', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.redAccent)),
-                        const SizedBox(height: 3),
-                        Text('Permanently remove \'${garage.activeVehicleName}\'', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                      ],
-                    ),
-                    ElevatedButton(
-                      onPressed: _showDeleteVehicleDialog,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red.shade900,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
-                      child: const Text('Delete', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Card 4: Account Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.person, color: AppTheme.distanceBlue, size: 20),
-                        SizedBox(width: 8),
-                        Text('Account', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Email: ${auth.userEmail}', style: const TextStyle(fontSize: 14, color: Colors.white70)),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        if (!auth.isGuest) ...[
-                          ElevatedButton.icon(
-                            onPressed: _showSetPasswordDialog,
-                            icon: const Icon(Icons.key, size: 16, color: Colors.white),
-                            label: const Text('Set Password', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.surfaceHigh,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                            ),
+                        Text(
+                          auth.userEmail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.mono(
+                            fontSize: 12,
+                            color: c.textSecondary,
                           ),
-                          const SizedBox(width: 10),
-                        ],
-                        ElevatedButton.icon(
-                          onPressed: _showSignOutDialog,
-                          icon: const Icon(Icons.logout, size: 16, color: Colors.white),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          key: const Key('profile_change_photo_btn'),
+                          onPressed: auth.isGuest || _saving ? null : _pickPhoto,
+                          icon: const Icon(
+                            PhosphorIconsRegular.camera,
+                            size: 15,
+                          ),
                           label: Text(
-                            auth.isGuest ? 'Exit Guest Mode' : 'Sign Out',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                            auth.isGuest
+                                ? 'Sign in to upload photo'
+                                : 'Change Photo',
                           ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red.shade900,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            minimumSize: const Size(0, 34),
                           ),
                         ),
                       ],
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('profile_display_name_input'),
+                controller: _nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Display Name',
+                  hintText: 'Enter name shown on Home & Settings',
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-
-            // Card: User Guide & FAQs
-            Card(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => UserGuideSheet.show(context),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.mileageGreen.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.menu_book_outlined, color: AppTheme.mileageGreen, size: 22),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('profile_reset_default_btn'),
+                      onPressed: _saving ? null : _resetToDefault,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'User Guide & FAQs',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'Rules for full/half tanks, odometer, edits & CSV',
-                              style: TextStyle(fontSize: 11, color: Colors.grey),
-                            ),
-                          ],
-                        ),
+                      child: const Text('Reset to Default'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      key: const Key('profile_save_btn'),
+                      onPressed: _saving ? null : _saveProfile,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: c.accentPrimary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
-                    ],
+                      child: Text(
+                        _saving ? 'Saving...' : 'Save',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Divider(height: 1, color: c.subtleBorder),
+              const SizedBox(height: 14),
+              if (!auth.isGuest) ...[
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onSetPassword();
+                  },
+                  icon: Icon(
+                    PhosphorIconsRegular.key,
+                    size: 16,
+                    color: c.textPrimary,
+                  ),
+                  label: const Text('Set Password'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Developer Support & Feedback Card
-            Card(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: _launchSupportEmail,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.costAmber.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.mail_outline_rounded, color: AppTheme.costAmber, size: 22),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Developer Support',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                            ),
-                            SizedBox(height: 3),
-                            Text(
-                              'arunbaalajiabs@gmail.com',
-                              style: TextStyle(fontSize: 12, color: Colors.grey),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: _launchSupportEmail,
-                        icon: const Icon(Icons.send_rounded, size: 14),
-                        label: const Text('Email', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary.withOpacity(0.18),
-                          foregroundColor: AppTheme.primary,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: BorderSide(color: AppTheme.primary.withOpacity(0.4)),
-                          ),
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 10),
+              ],
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onSignOut();
+                },
+                icon: const Icon(
+                  PhosphorIconsRegular.signOut,
+                  size: 16,
+                  color: Colors.white,
+                ),
+                label: Text(
+                  auth.isGuest ? 'Exit Guest Mode' : 'Sign Out',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.accentPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-
-            // Version Footer - Only "Version - #"
-            Center(
-              child: Text(
-                AppVersion.display,
-                style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w500),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
+            ],
+          ),
         ),
       ),
     );

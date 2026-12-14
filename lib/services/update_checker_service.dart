@@ -24,12 +24,11 @@ class UpdateCheckResult {
   bool get isForce => requirement == UpdateRequirement.forceUpdate;
 }
 
-/// Evaluates installed build versions against `public.app_config` in Supabase.
 class UpdateCheckerService {
-  /// Returns [UpdateRequirement.forceUpdate] when [installedBuild] falls below
-  /// [config.effectiveMinSupportedBuild] (critical update or > 2 versions behind),
-  /// [UpdateRequirement.optionalUpdate] when 1-2 versions behind, and
-  /// [UpdateRequirement.upToDate] otherwise.
+  /// Evaluates installed build number against remote config:
+  /// - Forced if [installedBuild] < [config.effectiveMinSupportedBuild] (critical OR > 2 versions behind)
+  /// - Optional if [installedBuild] < [config.latestBuild] (1 to 2 versions behind)
+  /// - Up to date otherwise.
   static UpdateRequirement evaluate(int installedBuild, AppUpdateConfig config) {
     if (config.latestBuild <= 0) return UpdateRequirement.upToDate;
 
@@ -43,8 +42,8 @@ class UpdateCheckerService {
     return UpdateRequirement.upToDate;
   }
 
-  /// Checks `public.app_config` with a short timeout and safe offline handling.
-  /// Offline users are never blocked unless an earlier cached check already flagged a forced update.
+  /// Checks `public.app_config` in Supabase with a short timeout and safe offline handling.
+  /// Never blocks offline users unless a previously cached verified config already flagged this build.
   static Future<UpdateCheckResult> checkForUpdate({
     required int installedBuild,
     String platform = 'android',
@@ -67,9 +66,9 @@ class UpdateCheckerService {
         );
       }
     } catch (_) {
+      // Offline / unmigrated fallback: respect cached config only if it requires a forced update
       final cached = CacheService.getCachedUpdateConfig();
-      if (cached != null &&
-          evaluate(installedBuild, cached) == UpdateRequirement.forceUpdate) {
+      if (cached != null && evaluate(installedBuild, cached) == UpdateRequirement.forceUpdate) {
         return UpdateCheckResult(
           requirement: UpdateRequirement.forceUpdate,
           installedBuild: installedBuild,

@@ -1,22 +1,23 @@
-# Fuel Logger — Flutter Native Android App
+# Tadren (formerly Fuel Logger) — Flutter Native Android App
 ## Project Instructions, Roadmap & Test Reviews Log
 
 ---
 
 ## 1. Project Overview
 
-**Fuel Logger** is a 100% native **Flutter** application for Android (specifically optimized for high-refresh-rate displays like the **Samsung Galaxy S24 Ultra** at 120 Hz). It provides seamless vehicle fuel logging, comprehensive 16-column real-world telemetry calculations (exact cycle math matching the original Python engine), local caching, and instant cloud sync with **Supabase PostgreSQL**.
+**Tadren** is a 100% native **Flutter** application for Android (specifically optimized for high-refresh-rate displays like the **Samsung Galaxy S24 Ultra** at 120 Hz). It provides seamless vehicle fuel logging, comprehensive 16-column real-world telemetry calculations (exact cycle math matching the original Python engine), local caching, and instant cloud sync with **Supabase PostgreSQL**.
 
 ### Tech Stack & Architecture
-- **Framework**: Flutter (Channel Stable 3.50.0 / Dart 3.14.0)
-- **Current Version**: `Version - 2.17.3 (Build 24)`
-- **Design System**: AMOLED Dark Theme (`#14161C` background, `#1E222D` card surface, `#FF5252` primary accent, `#69F0AE` mileage green, `#40C4FF` distance blue)
-- **State Management**: `Provider` (`GarageProvider` for active vehicle/logs/telemetry, `AuthProvider` for reactive sessions)
-- **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache
-- **Local Persistence**: `shared_preferences` for vehicle preferences, customization, and instant startup cache
+- **Framework**: Flutter (Channel Stable / Dart)
+- **Current DEV & PROD Version**: `Tadren - 3.5.1 (36)` (`main` & `feat/v3-dev` synced at `v3.5.1+36`)
+- **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
+- **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
+- **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
+- **Charts & Scheduling**: `fl_chart` (mileage trend charts), `flutter_local_notifications` + `timezone` (`inexactAllowWhileIdle`), `workmanager` (12h background announcement sync)
+- **Local Persistence**: `shared_preferences` for vehicle preferences, customization, service log cache, notifications inbox, theme mode, and instant startup cache
 - **Flavors**:
-  - **Dev**: Package `com.fuellogger.app.dev`, App Name `"Fuel Logger (DEV)"`
-  - **Prod**: Package `com.fuellogger.app`, App Name `"Fuel Logger"`
+  - **Dev**: Package `com.fuellogger.app.dev`, App Name `"Tadren (DEV)"`
+  - **Prod**: Package `com.fuellogger.app`, App Name `"Tadren"`
 - **CI/CD Build Automation**: GitHub Actions (`.github/workflows/build_apk.yml`) building both flavor APKs on every push
 
 ---
@@ -380,25 +381,153 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
       - Verified 0 analyzer errors/warnings (`dart analyze lib`) and passed CSV validation suite against real bulk upload datasets.
       - Built signed, obfuscated `app-prod-release.aab` (`Version - 2.17.2 (Build 23)`).
 
-### Fixed in Version 2.17.3 (Build 24):
+### Completed in Version 3.0.0 (Build 24 — DEV Branch `feat/v3-dev`):
 
-37. **Signup Email Confirmation Deep-Link Hotfix**:
-    - [x] **Explicit `emailRedirectTo` on Signup** (`SupabaseService`):
-      - Added `SupabaseService.authRedirectUrl` (`fuellogger://auth` for PROD, `com.fuellogger.app.dev://auth` for DEV) and passed `emailRedirectTo: authRedirectUrl` to `client.auth.signUp(...)` so signup confirmation emails stop falling back to Supabase's `Site URL` (`http://localhost:3000`).
-    - [x] **Deep-Link Auth Error & Post-Signout Redirect Handling** (`AuthProvider`, `LoginView`):
-      - Added `onError` listener on `onAuthStateChange` to surface expired/consumed email link errors (`otp_expired`) cleanly and added friendly `email_not_confirmed` copy.
-      - Updated `LoginView` to display pending email-confirmation feedback as a non-error prompt (switching back to Sign In mode) and automatically advance to `HomeView` if deep-link authentication completes after signing out.
+37. **Milestone 1 — Guardrails, Active-Vehicle Integrity & App Version Policy (`BUG-01`, `F7`, `F8`)**:
+    - [x] **Step 0 Baseline Backup**: Tagged `v2.17.2-build23`, created `backup/v2.17.2-pre-v3`, archived production keystore/symbols/AAB locally in `C:\Users\arunb\PycharmProjects\FuelLogger-Backups\v2.17.2-build23\`, and branched `feat/v3-dev`.
+    - [x] **`vehicles.is_active` Atomic Switch (`BUG-01`)**: Created `supabase_migrations/001_v3_milestone1.sql` (`set_active_vehicle` RPC + partial unique index + pre-heal) and wired atomic switching + cache reconciliation in `SupabaseService` & `GarageProvider`.
+    - [x] **2-Vehicle Free Tier Limit + Option B Grandfathering (`F7`)**: Added `user_entitlements` table & trigger backfill (`is_grandfathered = true` for pre-v3 accounts), `UserEntitlement` model, add-only vehicle gate in `GarageProvider`, and `VehicleLimitDialog`. *(Superseded by Unlimited Vehicles in Build 25.)*
+    - [x] **2-Backward-Version & Critical App Update Check (`F8`)**: Added `app_config` table, `AppUpdateConfig`, `UpdateCheckerService` (N / N-1 / N-2 optional, <=N-3 or `is_critical` blocking), and `UpdateDialog` (includes `"Bypass (DEV Test)"` when `AppConfig.isDev == true`).
 
-38. **Remote Mandatory & 2-Backward-Version App Update Enforcement (F8)**:
-    - [x] **PROD `public.app_config` Table (`apply_migration`)**:
-      - Created `public.app_config` on PROD Supabase (`hjprefmnofrqyjocihto`) with RLS enabled, anonymous/authenticated `SELECT` policy, and Android metadata synced to `2.17.3` (Build `24`, `min_supported_build = 22`, `is_critical = false`).
-    - [x] **Client Version Gate & Offline Guardrail** (`AppUpdateConfig`, `UpdateCheckerService`, `CacheService`, `UpdateDialog`):
-      - Added `UpdateCheckerService.evaluate` + `checkForUpdate` (4s timeout with offline fallback honoring only cached forced-update configs) and unit test suite (`test/update_checker_test.dart`).
-      - Checked on both `LoginView` and `HomeView` (plus `WidgetsBindingObserver` app-resume re-check with 5-minute cooldown and session reset on sign out).
-      - Added `market` and `https` intent queries in `AndroidManifest.xml` so **"Update Now"** opens Google Play directly and blocks dismissal (`PopScope(canPop: false)`) when an update is mandatory.
-    - [x] **Production Release Build**:
-      - Verified 0 analyzer errors/warnings (`dart analyze lib test`) and `4/4` unit tests passing (`flutter test`).
-      - Built signed, obfuscated `app-prod-release.aab` (`Version - 2.17.3 (Build 24)`).
+38. **Milestone 2 — Light/Dark/System Theme Engine & UI/UX Shell Overhaul (`F1`, `F2`)**:
+    - [x] **Light + AMOLED Dark Theme Engine (`F2`)**: Added `ThemeProvider` with `SharedPreferences` persistence (`System` / `Light` / `Dark` SegmentedButton in `SettingsView`), and `AppSemanticColors` `ThemeExtension` tokens across all screens.
+    - [x] **Persistent Bottom Navigation & Responsive Rail (`F1`)**: Replaced single-stack home navigation with `MainShell` (`Home`, `Logs`, docked `+ Log`, `Service`, `Insights` bottom bar on phones and `NavigationRail` on `>=720dp` screens).
+    - [x] **Trend Charts & Tabular Numerals**: Added `fl_chart` `MileageTrendCard` on Home and Insights, standardized formatting via `Formatters` (`intl`) with `FontFeature.tabularFigures()`, haptic feedback, and unified `SettingsView` CSV export to delegate through `GarageProvider.exportFuelLogsToCsv()`.
+
+39. **Milestone 3 — Station Name, Remark, Privacy CSV Export & Manage Logs Popup (`F3`, `F4 Option A`)**:
+    - [x] **Station & Remark Storage (`F3`)**: Created `supabase_migrations/002_v3_milestone3_station_remark.sql` (`station_name`, `remark` on `fuel_logs`), updated `FuelLog`, `SupabaseService`, and `UploadView` (station suggestion chips, remark field, compact `Entry #N`, `"Save Fill-Up"`).
+    - [x] **Privacy-Safe CSV Import/Export**: Extended `CsvService` to parse and export optional `station_name` and `remark` columns while keeping derived cycle columns (`to_odometer`, `distance_traveled`, `fuel_consumed`, `calculated_mileage`, `cost_per_km`) excluded from CSV exports.
+    - [x] **Manage Logs Cards & Detail Modal (`F4 Option A`)**: Restored Mileage pill and Station badge on `LogsView` cards while keeping intermediate pairing calculations hidden; tapping any card opens a bottom sheet with full raw inputs + Station/Remark + Edit/Delete actions.
+
+40. **Milestone 4 — Service & Maintenance Logs + Phase 1.5 Notifications (`F5`, `F6`)**:
+    - [x] **Service & Maintenance Tracking (`F5`)**: Created `supabase_migrations/003_v3_milestone4_service_notifications.sql` (`service_logs`, `app_announcements`), `ServiceLog` & `ServiceSummary`, `SupabaseService` & `GarageProvider` offline-capable CRUD, `ServiceLogsView` (2x2 KPIs, quick `+km`/`+months` chips, detail/edit modal), and Home **Service Due Alert Banner**.
+    - [x] **Local, Scheduled & Remote Notifications (`F6`)**: Configured Android `compileSdk = 37`, core library desugaring, `POST_NOTIFICATIONS` & boot receivers (`inexactAllowWhileIdle` only — no exact alarm permissions), R8 `res/raw/keep.xml` & ProGuard rules. Implemented `NotificationService`, `Workmanager` 12-hour sync (`notificationWorkmanagerCallback`), `NotificationsView` inbox, Home notification bell badge, Settings toggle card, and updated `PRIVACY_POLICY.md`.
+
+41. **Milestone 5 — Verification & DEV Build (`3.0.0+24`)**:
+    - [x] **Static Analysis & Tests**: `dart analyze lib test` passed (`No issues found!`) and `flutter test` passed (`+15: All tests passed!` across `test/milestone1_test.dart` and `test/milestone2_to_4_test.dart`).
+    - [x] **DEV Release APK**: Built `build/app/outputs/flutter-apk/app-dev-release.apk` (`57.42 MB`) for real-device QA on `com.fuellogger.app.dev`.
+
+### Completed in Version 3.1.0 (Build 25 — DEV Branch `feat/v3-dev` Milestone 6):
+
+42. **Milestone 6 — DEV Review Changes, Navigation Reorg & Fuel Cards (`3.1.0+25`)**:
+    - [x] **DEV Google Sign-In & Auth Redirects (`P1`)**: Configured `AppConfig.googleWebClientId` (`376743404421-m2qcvgn1r17rkefqdl541o7lh8q8fnrn.apps.googleusercontent.com`) in `lib/config/env_dev.dart`, removed the pending OAuth blocker dialog in `LoginView`, and routed DEV email/OAuth redirects via `com.fuellogger.app.dev://auth`.
+    - [x] **Home Dashboard Polish & New Cards (`P2`)**: Reduced top padding (`4px`), reduced `VehicleBanner` shadow glow by >60% (`blurRadius: 16 -> 6`, opacity `0.32 -> 0.12`), added **Fuel Card Limit** and **Service Due** (`MetricTile` with `FittedBox` scaling) tiles, added `_LatestServiceCard`, fixed `_LatestFillCard` `'See all'` target tab (`-> 2` Logs), and guarded `AppBar` title against compact-width overflow.
+    - [x] **Navigation Reorganization (`P3`)**: Reordered `MainShell` bottom bar & `NavigationRail` to `Home`, `Insights`, `+ Log`, `Logs`, `Utilities`, removing the standalone `ServiceLogsView` tab and wrapping nav items in `Expanded` to prevent narrow-phone overflow.
+    - [x] **Settings & Unlimited Garage Sync Fixes (`P4`)**: Renamed `"Appearance"` to `"Theme Mode"`, removed the 2-vehicle free cap (`VehicleLimitDialog`, `UserEntitlement`), fixed `renameActiveVehicle` customization & cache persistence, and diagnosed/resolved missing DEV Postgres Data API table `GRANT`s (`403` errors) + legacy signup trigger defaults via `supabase_migrations/005_v3_fix_new_user_trigger.sql`.
+    - [x] **Merged Fuel / Service Flows (`P5`, `P6`, `P7`)**: Extracted shared `ServiceFormBody`, `ServiceEditorSheet`, and `ServiceLogCard` (`lib/widgets/service_editor.dart`); added `Fuel` / `Service` `SegmentedButton` toggles on `UploadView`, `CalculationsView` (Insights), and `LogsView`. Reordered Fuel Insights tiles (`2B = Total Fuel Volume`, `4A = Best Mileage`, `4B = Lowest Mileage`) and added Maintenance Overview, `Service Spend Trend` chart, and Service Type Breakdown. Added optional Fuel Card selector on Fill-Up form & Edit Log dialog.
+    - [x] **Fuel Cards & Utilities (`P8`)**: Added `FuelCard` model (`lib/models/fuel_card.dart`), `UtilitiesView` (`lib/views/utilities/utilities_view.dart`), `supabase_migrations/004_v3_fuel_cards.sql` (`fuel_cards` table, `set_primary_fuel_card` RPC, `fuel_logs.fuel_card_id` FK), monthly auto-reset (days `1–31` with short-month clamping), and automatic fill-up spend deduction/adjustment/refund in `GarageProvider`. Updated `PRIVACY_POLICY.md` for user-entered fuel card budget labels.
+    - [x] **Verification & DEV Build (`3.1.0+25`)**: `dart analyze lib test` (`No issues found!`), `flutter test` (`+23: All tests passed!` including `test/milestone6_test.dart`), and built `build/app/outputs/flutter-apk/app-dev-release.apk` (`57.95 MB`).
+
+### Completed in Version 3.2.0 (Build 26 — DEV Branch `feat/v3-dev` Milestone 7):
+
+43. **Milestone 7 — DEV UI Polish, Consolidated Settings, Service Types & Pollution Certificate (`3.2.0+26`)**:
+    - [x] **Home Page Polish (`P7.1`)**: Converted `_LatestFillCard` empty state into a compact horizontal card matching `_LatestServiceCard`, replaced both empty-state `Log` actions with solid `accentPrimary` white-text `Log` buttons, and added `MetricTile.iconColor` so **Fuel Card Limit** uses Purple (`#AB47BC` / `#8E24AA`) and **Service Due** uses Yellow (`#FFD54F` / `#F9A825`) independently of metric value colors.
+    - [x] **Bottom Navigation Micro-Animations (`P7.2`)**: Added `AnimatedContainer` expanding pill highlights, `AnimatedScale` bounce, `AnimatedSwitcher` icon transitions, and `AnimatedDefaultTextStyle` to `_NavItem`, plus press-scale `AnimatedScale` feedback on the center `+ Log` action (`MainShell`).
+    - [x] **Consolidated Settings & Version String (`P7.3`)**: Merged inline `Select Vehicle` switcher, `Add New Vehicle` (`Create`), and `Delete Current Vehicle` into a single **Vehicle Customization** card; arranged Settings into the exact 8-card sequence; updated `AppVersion.display` & `fullDisplay` to `"Fuel Logger - 3.2.0 (26)"`.
+    - [x] **Streamlined Service Types (`P7.4`)**: Replaced the 7 static chips and redundant free-text field in `ServiceFormBody` with a `Service Type *` dropdown defaulting strictly to `'General Repair'`, backed by user-scoped `CacheService`, `public.service_types`, and a Manage dialog with Add/Delete (`>= 1` safeguard) support.
+    - [x] **Short-View Top Alignment & Narrow-Screen Safety (`P7.5`)**: Replaced vertical `Center` wrappers with `SingleChildScrollView -> Align(alignment: Alignment.topCenter)` in `CalculationsView`, `HomeView`, `UploadView`, `SettingsView`, `LogsView`, `FuelCardsView`, and `PollutionCertificateView`, and wrapped card header `Text`s in `Expanded` to prevent narrow-screen RenderFlex overflows.
+    - [x] **Logs Service Parity (`P7.6`)**: Removed the AppBar `+ Add` button and service KPI tiles/headers from `_ServiceLogsTabContent` in `LogsView` so Fuel and Service history tabs mirror each other cleanly.
+    - [x] **Utilities 2-Option Hub & Dedicated Fuel Cards (`P7.7`)**: Turned `UtilitiesView` into a 2-option hub (**Fuel Cards** & **Pollution Certificate**) with live status pills, moved Fuel Cards to `FuelCardsView` without any top-right `+ Add` AppBar button, and linked Home's `Fuel Card Limit` tile directly to `FuelCardsView`.
+    - [x] **Pollution Certificate Tracker (`P7.8` / `F10`)**: Extended `Vehicle` (`pucExpiryDate`, `pucRenewalMonths`, clamped month arithmetic, valid/expiringSoon/expired countdown helpers), `SupabaseService`, `GarageProvider`, and `NotificationService` (`AppNotificationType.pucDue` alerts & inbox routing); created `PollutionCertificateView` with `3 / 6 / 12 Months` preset chips and 1-tap `Renewed Today`; created `supabase_migrations/006_v3_service_types_puc.sql`; updated `PRIVACY_POLICY.md`.
+    - [x] **Verification & DEV Build (`3.2.0+26`)**: `dart analyze lib test` (`No issues found!`), `flutter test` (`+32: All tests passed!` including `test/milestone7_test.dart`), and built `build/app/outputs/flutter-apk/app-dev-release.apk` (`58.2 MB`, `61009898 bytes`).
+
+### Completed in Version 3.2.1 (Build 27 — DEV Branch `feat/v3-dev`):
+
+44. **Fuel Card Limit Color Thresholds by Remaining Balance (`3.2.1+27`)**:
+    - [x] **Remaining Balance Color Scale (`FuelCard.balanceStatus` & `FuelCardStatusColor`)**: Colored remaining limit values **Green** at `50%–100%` remaining (`c.mileageGreen`), **Yellow** below `50%` remaining (`c.costAmber`), and **Red** below `25%` remaining (`c.accentPrimary`) across `HomeView`, `UtilitiesView`, and `FuelCardsView`, while keeping the Purple icon badge on Home (`#AB47BC` dark / `#8E24AA` light).
+    - [x] **Verification & DEV Build (`3.2.1+27`)**: `dart analyze lib test` (`No issues found!`), `flutter test` (`+34: All tests passed!`), and built `build/app/outputs/flutter-apk/app-dev-release.apk` (`58.2 MB`, `61009898 bytes`).
+
+### Completed in Version 3.3.0 (Build 28 — DEV Branch `feat/v3-dev` Milestone 8):
+
+45. **Milestone 8 — Global Nav, UI/UX Elevation, Insurance, Vehicle FC & Reports (`3.3.0+28`)**:
+    - [x] **Back Guard & Top-Left AppBar Vehicle Switcher (`P8.1`)**: Added `PopScope` in `MainShell` returning non-Home tabs to Home and requiring double-back `"Press back again to exit"` confirmation on Home; created `VehicleAppBarTitle` (`PageTitle • Vehicle ▾`) across `Insights`, `Logs`, `Upload`, `PUC`, `Insurance`, `Vehicle FC`, and `Reports`.
+    - [x] **Home Service Align & Cleaner Cards (`P8.2`)**: Formatted `Service Due` with `|` separator and removed extra `"Due at..."` subtitle; wrapped `_LatestServiceCard`'s badge in `Expanded` so `"See all"` stays flush top-right and rendered optional `serviceName`.
+    - [x] **Consolidated Settings & Creative Theme Picker (`P8.3`)**: Removed Theme Mode description subtitle, replaced `SegmentedButton` with custom 3-tile visual Theme Picker (`System`, `Light`, `Dark`), removed `Manage Fuel Types`, `Inbox`, and `Data Backup & CSV Transfer` cards from Settings (6-card layout).
+    - [x] **Animated `ModeToggleBar` & Form Upgrades (`P8.4`)**: Replaced stock `SegmentedButton` with shared sliding `ModeToggleBar` on `UploadView`, `CalculationsView`, and `LogsView`; replaced Fuel dropdown `'Add Custom Fuel Type...'` item with a side **Manage Fuel Types** modal button (Add / Recolor / Delete); removed Service `'Add Service Type...'` dropdown item and added optional `Service Name` field (`service_logs.service_name`).
+    - [x] **Utilities 5-Card Hub (`P8.5`), Insurance (`F11`), Vehicle FC (`F12`) & Reports (`F13`)**: Expanded `UtilitiesView` to 5 hub cards; built `InsuranceView` (`VehicleInsurance`, `public.vehicle_insurances`, multi-policy CRUD + `<= 15d` reminders), `VehicleFcView` (optional `Valid From`, `Valid To`, clearable `1/2/5/15 Yr` chips + `<= 30d` reminders), and `ReportsView` + `ReportService` (moved Data Backup CSV tools + `This Month` / `Last Month` / `From – To` filtered `.csv` and `.pdf` export via pure-Dart `pdf`).
+    - [x] **SQL Migration (`007`) & Verification**: Applied `supabase_migrations/007_v3_insurance_fc_service_name.sql` on DEV Supabase, updated `PRIVACY_POLICY.md`, bumped to `3.3.0+28`, verified `dart analyze lib test`, `flutter test`, and foreground DEV APK build (`app-dev-release.apk`).
+
+### Completed in Version 3.4.0 (Build 29 — DEV Branch `feat/v3-dev` Milestones 9 & 10):
+
+46. **Milestone 9 — Brand & Logo Rebrand (`Fuel Logger` -> `Tadren`) & Staged Sample 19A Assets (`3.4.0+29`)**:
+    - [x] **Promoted Staged Sample 19A Visual Pack**: Copied `assets/`, `android/app/src/main/res/` (`mipmap-anydpi-v26` adaptive icon layers & `launch_background.xml`), and `store_assets/` (`icon_512.png`, `feature_graphic_1024x500.png`, 1024 masters).
+    - [x] **Tadren Identity & Compatibility Invariants**: Updated labels (`"Tadren (DEV)"` / `"Tadren"`), version string (`"Tadren - 3.4.0 (29)"`), notifications, PDF reports (`ReportService`), User Guide, and `PRIVACY_POLICY.md` while keeping `com.fuellogger.app`/`.dev`, OAuth schemes (`fuellogger://`, `com.fuellogger.app://`, `com.fuellogger.app.dev://`), and DB/cache identifiers unchanged.
+
+47. **Milestone 10 — Handcrafted Cockpit UI/UX Overhaul & Minimalist 1A Onboarding (`3.4.0+29`)**:
+    - [x] **Cockpit Dark & Swiss Light Design System + Offline Fonts**: Configured Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) & Swiss Light (`#F4F4F0` / `#FFFFFF` / `1px #DCDCD8`) with `#E63946` / `#D62839` Racing Red, bundled `SpaceGrotesk` & `JetBrainsMono` `.ttf` fonts cleanly offline, and migrated all icons across screens/widgets to `phosphoricons_flutter`.
+    - [x] **Minimalist 1A Onboarding (`LoginView`)**: Track diagonal curve & subtle `TAD/REN` watermark backdrop canvas, Sample 19A mark + `"Every run leaves a mark."`, zero copy blurbs or version footer on welcome stage, cream Google & Email CTAs (Email Sign-In / Sign-Up / Forgot Password in bottom sheet), dark hairline `"Continue as Guest (Offline)"`, and crimson `"Create account"`.
+    - [x] **Core Cockpit Overhaul (`MainShell`, `HomeView`, `UploadView`, `LogsView`, `CalculationsView`, `UtilitiesView`, `SettingsView`)**: Modal sheet `+ Log` workflow on `MainShell` hosting one-handed `UploadView` with thumb-zone custom keypad + `System`/`Cockpit` keyboard toggle and collapsible `Optional:` drawer; borderless hero mileage + sparkline & 2x2 instrument grid on `HomeView`; `All | Fuel | Service` vertical timeline rail + `[PDF]` AppBar trigger on `LogsView`; divided hairline spec grids on `CalculationsView`; Matte primary card wallet gauge + 5-row Glovebox Bay on `UtilitiesView`; `Cockpit | Swiss Light | System` visual picker on `SettingsView`.
+    ### Completed in Version 3.4.3 (Build 32 — DEV Branch `feat/v3-dev` Milestone 10.3):
+48. **Milestone 10.3 — Pure OLED Obsidian Borderless (`A2 Darker`), User Profiles, Keyboard HUD, Marks Fix & Card Symmetry (`3.4.3+32`)**:
+- [x] **DEV SQL `011_v3_user_profiles_avatars.sql`**: Created `public.user_profiles` with per-user `(select auth.uid())` RLS policies + minimal `authenticated` GRANTs, public `avatars` Storage bucket (`<=512KB`, user-folder RLS), and updated DEV `app_config` to `3.4.3` build `32`.
+- [x] **Obsidian Borderless Theme & Signal Red Lock**: Upgraded dark palette to `#000000` canvas, borderless `#0E0E12` surface cards (`cardBorder = Colors.transparent`, `#1B1B22` reserved for internal hairlines/inputs), `#17171D` elevated panels, `#050507` bottom bar, Signal Red `#E63946` across `colorScheme.secondary`, `ChoiceChip`, & CSV reports, while keeping Swiss Light crisp (`#DCDCD8` 1px borders).
+- [x] **Home, Marks & Account/Settings**: Swapped Home gear for circular `UserAvatarWidget`, removed selected pill caret/picker, set `26dp` graph gap, renamed `Logs` -> `Marks` (`68dp` minHeight bar), fixed `Service -> Fuel` filter snap-back bug, removed `PDF` AppBar icon, unified `_FuelTimelineCard` & `ServiceLogCard` (`c.cardBoxBorder`, fuel dot + fuelType always visible, grey mileage), added Profile Editor sheet (`Display Name` + compressed `<=256x256` JPEG avatar + `Reset to Default`), and consolidated `About Tadren` modal (`User Guide` & `Developer Support`).
+- [x] **Fill-Up / Service Keyboard HUD & UI Symmetry Pass**: Created `KeyboardInputHud` pinned directly above system keyboard in both Fuel & Service forms, removed modal `×` close button, widened `Fuel | Service` (`36dp`), balanced full-width Row 2 (`36dp`), unified heights via `IntrinsicHeight` & uniform `minHeight` across Home, Insights, Utilities (`60dp` rows), Reports, and Settings (`58dp` rows).
+- [x] **Verification (`3.4.3+32`)**: Added `test/milestone10_3_obsidian_test.dart`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`68/68` passing), Dark Obsidian & Swiss Light visual screenshot audits, and DEV release APK build.
+
+    ### Completed in Version 3.4.4 (Build 33 — DEV Branch `feat/v3-dev` Milestone 10.4):
+49. **Milestone 10.4 — Creative Signal-Red Tachometer Pull-to-Refresh (`R1` • `3.4.4+33`)**:
+- [x] **Pure-Flutter `TadrenRefreshIndicator` (`lib/widgets/tadren_refresh_indicator.dart`)**: Implemented zero-dependency `NotificationListener<ScrollNotification>` + `CustomPainter` (`_TachometerRefreshPainter`) with a `250°` motorsport arc (`145° -> 395°`), 9 graduated ticks (`>70%` redline accent), Signal Red (`#E63946` Dark / `#D62839` Light) lock independent of vehicle color, `4dp` Signal Red pivot, `PULL RPM -> RELEASE -> SYNCING` redline pulse, `HapticFeedback.mediumImpact()` one-shot trigger, Android `ClampingScrollPhysics` + `BouncingScrollPhysics` support, top stretch-glow suppression, nested horizontal scroll isolation (`depth == 0 && axis == Axis.vertical`), `disableAnimations` fallback, and `220ms` `Curves.easeOutCubic` collapse.
+- [x] **Full 8-Screen Integration & Version Gate (`3.4.4+33`)**: Replaced stock `RefreshIndicator` across `home_view.dart`, `calculations_view.dart`, `logs_view.dart`, `utilities_view.dart`, `fuel_cards_view.dart`, `insurance_view.dart`, `pollution_certificate_view.dart`, and `vehicle_fc_view.dart`; bumped `version.dart` + `pubspec.yaml` to `3.4.4+33`; ran DEV SQL `supabase_migrations/012_v3_tadren_app_config_3_4_4.sql` on DEV Supabase (`qjwuajdcyrdlnjplvtsr`).
+- [x] **Verification (`3.4.4+33`)**: Added `test/milestone10_4_refresh_test.dart`, verified `dart analyze lib test`, `flutter test`, Dark Obsidian & Swiss Light `R1` preview renders, and DEV release APK build.
+
+    ### Completed in Version 3.4.5 (Build 34 — DEV Branch `feat/v3-dev` Milestone 10.5):
+50. **Milestone 10.5 — Floating Capsule Nav, Retired Type Persistence, Date/PUC/Contrast Fixes, Driving Licence & Firebase Telemetry (`3.4.5+34`)**:
+- [x] **BUG-02 — Retired Fuel & Service Type Persistence**: Updated `GarageProvider.syncFuelTypesWithCloudAndLogs` & `syncServiceTypesWithCloudAndLogs` with pending-delete queueing (`CacheService`) and first-time-only log seeding so deleted fuel/service types never resurrect on refresh while historical `Marks` & `Insights` records stay intact; preserved retired `log.fuelType` inside `LogsView._showEditDialog`; added confirmation prompts on types with history in `ManageFuelTypesDialog` & `ServiceFormBody`; stopped `SupabaseService.updateCloudFuelTypeColor` from re-inserting retired grades into `fuel_types`.
+- [x] **UI-01 — Floating Capsule Bottom Navigation Bar (`lib/views/shell/main_shell.dart`)**: Replaced docked bar with detached `64dp` capsule (`#18191E` Dark / `#FFFFFF` Light, `borderRadius: 34`), `Scaffold(extendBody: true)`, Signal Red active tabs without oval boxes, Signal Red `+ Log` CTA, and `100dp + viewPadding.bottom` scroll clearance across `HomeView`, `CalculationsView`, `LogsView`, and `UtilitiesView`.
+- [x] **BUG-03, UI-02 & UI-03 (`compact_date_field.dart`, `pollution_certificate_view.dart`, `app_theme.dart`)**: Added `CompactDateField` + `ResponsiveTwoFieldRow` to prevent `"YYYY-MM-DD"` two-column clipping on `360dp` screens across `InsuranceView`, `ServiceFormBody`, and `DrivingLicenceView`; updated PUC AppBar title (`'PUC Certificate'`) & label (`'PUC Expiry Date'`); improved Swiss Light contrast (`costAmber` `#8A5200`, `textMuted` `#6B6B70`) and dedicated `inputBorder` (`#85857F` Light / `#6A6A76` Dark).
+- [x] **FEAT-01 & DEV SQL `013_v3_driving_licences.sql`**: Created user-scoped `DrivingLicence` model, `CacheService`/`SupabaseService`/`GarageProvider` CRUD + `30`-day expiry alerts (`NotificationService`), `DrivingLicenceView`, and Utilities `Driving Licence` row; executed `013_v3_driving_licences.sql` and verified `011` (`user_profiles`/`avatars`) + `app_config` (`3.4.5+34`) on DEV Supabase (`qjwuajdcyrdlnjplvtsr`).
+- [x] **TELEM-01 — Firebase Crashlytics & Analytics (`lib/services/telemetry_service.dart`)**: Added `firebase_core`, `firebase_crashlytics`, `firebase_analytics`, Gradle plugins (`google-services:4.6.0`, `crashlytics:3.0.8`), isolated DEV/PROD `google-services.json`, fatal crash handlers + privacy-safe feature events, and updated `PRIVACY_POLICY.md`.
+- [x] **Verification (`3.4.5+34`)**: Added `test/milestone10_5_test.dart`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`79/79` passing), and DEV release APK build (`build\app\outputs\flutter-apk\app-dev-release.apk`).
+
+
+Instructions for next step:
+
+Our fuel logger app on play store is now on live. So we're going to proceed with new tadren update release.
+
+1. Prepare all documents and media contents for next update and let me know what you need from my side.
+2. Plan to works for dev chat to prepare sql and app bundle developements.
+3. let dev chat to do all things. I'll do human interaction needed things.
+4. Is it good to release new update now?
+
+1. Old app screenshots and logos are totally different. Get App pages screenshots from this path "C:\Users\arunb\PycharmProjects\FuelLogger-Flutter\store_assets\screenshots\user_inputs".
+2. You have logos already. Prepare feature graphics using login page theme.
+3. While you editing app pages screenshots remove guest mode in login page.
+4. Also remove guest login in production app and change all prod keys in prod app.
+
+Test reviews from "DEV — feat/v3-dev v3.5.0+35" apply this changes on DEV and PROD. Improve user experience. Build PROD bundle for play store update and DEV apk.
+After development test completely.
+For [TARGET: DEV — feat/v3-dev v3.5.0+35] Note: It's not a data test. It's only UI and feature implementation.
+Test reviews and Changes:
+1. Utilities page:
+	- Change days left as "# days Left" instead of "#d OK".
+	- Show lowest days insurance days on insurance card.
+
+2. Fuel cards page:
+	- Need negative value also, user may use fuel card overlimit. So let user to show that negative value. and also let user to toggle on over limit.
+
+3. Reports:
+	- Need to get report for service and trip too. let user to select fuel, service and trip.
+
+4. Settings:
+	- Update user guide with latest features.
+
+---
+
+    ### Completed in Version 3.5.1 (Build 36 — `feat/v3-dev` & `main` Synced • Milestone 12 PROD Cutover):
+51. **Milestone 12 — Production Cutover, UX Review Batch, Guest Removal, PROD Key Isolation & Store Media (`3.5.1+36`)**:
+- [x] **UX-12.1 — Utilities `# days Left` & Lowest Insurance Days (`utilities_view.dart`, `insurance_view.dart`)**: Replaced `'d OK'` / `'d SOON'` with `'$d day(s) Left'` (`TODAY` on `0d`, `EXP` when expired); fixed `UtilitiesView._insuranceBadge` to pick the lowest non-expired remaining days across all policies (`<=15d` amber even alongside longer renewals); added `_InsuranceStatusBanner` and soonest-first sorting in `InsuranceView`.
+- [x] **UX-12.2 — Fuel Cards Over-Limit Toggle & Negative Balance (`015_v3_fuel_cards_overlimit.sql`, `fuel_card.dart`, `formatters.dart`, `fuel_cards_view.dart`, `utilities_view.dart`, `upload_view.dart`, `garage_provider.dart`)**: Added `allow_overlimit` flag, `Formatters.signedCurrency` (`-₹450`), `Allow Over-Limit` switches on `_FuelCardItem` and `_FuelCardEditorSheet` (with `isExpanded: true` on reset-day dropdown), `'OVER LIMIT'` Signal Red badges, unclamped negative `remaining` when enabled vs hard block (`wouldExceedFuelCardLimit`) when disabled.
+- [x] **UX-12.3 & UX-12.4 — Multi-Category Reports & User Guide (`reports_view.dart`, `report_service.dart`, `csv_service.dart`, `user_guide_sheet.dart`)**: Upgraded `ReportsView` to multi-select `FilterChip`s (`Fuel`, `Service`, `Trips`) with last-chip guard + live counts; added `ReportService.filterTrips`, `CsvService.exportTripsToCsv` RFC-4180 escaping, `exportMultiCategoryReportCsv`, and `pw.MultiPage` Trips PDF summary + table; updated `UserGuideSheet` across all 7 v3.5 sections.
+- [x] **PROD-01, PROD-02 & MEDIA-01 (`login_view.dart`, `auth_provider.dart`, `env_prod.dart`, `store_assets/`)**: Strictly hid `'Continue as Guest (Offline)'` and blocked `AuthProvider.continueAsGuest()` when `!AppConfig.isDev`; verified isolated PROD keys (`hjprefmnofrqyjocihto`, Web Client `376743404421-kuj7117qutn4svh9lff4o3i97tom44br...`, `tadren-prod` `com.fuellogger.app`); regenerated `01_home.png`–`06_login.png` (guest CTA removed) and Login-themed `feature_graphic_1024x500.png`.
+- [x] **PROD-03 Verification, Backup, Archive & Release Cutover (`3.5.1+36`)**: Exported pre-cutover PROD backup (`FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`), applied `001`–`015` to PROD (`min_supported_build = 24`), passed `dart analyze lib test` (`No issues found!`) + `106/106` `flutter test` cases (`test/milestone12_test.dart` + full suite), built DEV APK + signed obfuscated PROD `.aab` (`FuelLogger-Backups\v3.5.1-build36\`), merged `feat/v3-dev` -> `main`, and tagged `v3.5.1-build36`.
+
+
+
+
+
+
+
 
 
 

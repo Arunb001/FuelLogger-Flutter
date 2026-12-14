@@ -1,16 +1,16 @@
-/// Centralized Application Version Metadata for Fuel Logger
+/// Centralized Application Version Metadata for Tadren
 /// Maintains Semantic Versioning (SemVer) and Android Build Numbers across the entire project.
 class AppVersion {
-  static const String appVersion = "2.17.3";
-  static const int buildNumber = 24;
+  static const String appVersion = "3.5.1";
+  static const int buildNumber = 36;
   static const String buildEdition = "Release";
 
-  /// Standard display string: "Version - 2.3.0 (Build 6)"
-  static String get display => "Version - $appVersion (Build $buildNumber)";
+  /// Standard display string: "Tadren - 3.5.1 (36)"
+  static String get display => "Tadren - $appVersion ($buildNumber)";
 
-  /// Clean display string: "Version - 2.3.0"
+  /// Clean display string: "Version - 3.5.1"
   static String get cleanVersion => "Version - $appVersion";
 
-  /// Full display string
-  static String get fullDisplay => "Version - $appVersion (Build $buildNumber)";
+  /// Full display string: "Tadren - 3.5.1 (36)"
+  static String get fullDisplay => "Tadren - $appVersion ($buildNumber)";
 }

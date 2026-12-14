@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "365331740823",
+    "project_id": "tadren-dev",
+    "storage_bucket": "tadren-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:365331740823:android:373a0dfa73fee1c7b911d2",
+        "android_client_info": {
+          "package_name": "com.fuellogger.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAL3bD8YefKJiaGEmdNSyuL9Y_nA1Uq9hM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

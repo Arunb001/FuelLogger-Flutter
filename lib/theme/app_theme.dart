@@ -1,17 +1,209 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import '../models/fuel_card.dart';
+
+@immutable
+class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
+  final Color canvasBg;
+  final Color surfaceCard;
+  final Color surfaceElevated;
+  final Color cardBorder;
+  final Color subtleBorder;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textMuted;
+  final Color accentPrimary;
+  final Color mileageGreen;
+  final Color distanceBlue;
+  final Color costAmber;
+  final Color navBarBg;
+  final Color inputBorder;
+
+  const AppSemanticColors({
+    required this.canvasBg,
+    required this.surfaceCard,
+    required this.surfaceElevated,
+    required this.cardBorder,
+    required this.subtleBorder,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textMuted,
+    required this.accentPrimary,
+    required this.mileageGreen,
+    required this.distanceBlue,
+    required this.costAmber,
+    required this.navBarBg,
+    required this.inputBorder,
+  });
+
+  bool get isBorderless => cardBorder == Colors.transparent;
+
+  BorderSide get cardBorderSide => isBorderless
+      ? BorderSide.none
+      : BorderSide(color: cardBorder, width: 1);
+
+  BoxBorder? get cardBoxBorder =>
+      isBorderless ? null : Border.all(color: cardBorder, width: 1);
+
+  /// A2 Darker — Pure OLED Obsidian (borderless cards on pitch black void)
+  static const AppSemanticColors dark = AppSemanticColors(
+    canvasBg: Color(0xFF000000),
+    surfaceCard: Color(0xFF0E0E12),
+    surfaceElevated: Color(0xFF17171D),
+    cardBorder: Colors.transparent,
+    subtleBorder: Color(0xFF1B1B22),
+    textPrimary: Color(0xFFFFFFFF),
+    textSecondary: Color(0xFFB6B6BE),
+    textMuted: Color(0xFF84848D),
+    accentPrimary: Color(0xFFE63946),
+    mileageGreen: Color(0xFF3DDC84),
+    distanceBlue: Color(0xFF4EA8DE),
+    costAmber: Color(0xFFFFB020),
+    navBarBg: Color(0xFF050507),
+    inputBorder: Color(0xFF6A6A76),
+  );
+
+  /// Option C — Swiss Light (Instrument Newsprint)
+  static const AppSemanticColors light = AppSemanticColors(
+    canvasBg: Color(0xFFF4F4F0),
+    surfaceCard: Color(0xFFFFFFFF),
+    surfaceElevated: Color(0xFFEAEAE4),
+    cardBorder: Color(0xFFDCDCD8),
+    subtleBorder: Color(0xFFDCDCD8),
+    textPrimary: Color(0xFF121212),
+    textSecondary: Color(0xFF4E4E52),
+    textMuted: Color(0xFF6B6B70),
+    accentPrimary: Color(0xFFD62839),
+    mileageGreen: Color(0xFF0E8A4D),
+    distanceBlue: Color(0xFF1D6FA5),
+    costAmber: Color(0xFF8A5200),
+    navBarBg: Color(0xFFFFFFFF),
+    inputBorder: Color(0xFF85857F),
+  );
+
+  @override
+  AppSemanticColors copyWith({
+    Color? canvasBg,
+    Color? surfaceCard,
+    Color? surfaceElevated,
+    Color? cardBorder,
+    Color? subtleBorder,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textMuted,
+    Color? accentPrimary,
+    Color? mileageGreen,
+    Color? distanceBlue,
+    Color? costAmber,
+    Color? navBarBg,
+    Color? inputBorder,
+  }) {
+    return AppSemanticColors(
+      canvasBg: canvasBg ?? this.canvasBg,
+      surfaceCard: surfaceCard ?? this.surfaceCard,
+      surfaceElevated: surfaceElevated ?? this.surfaceElevated,
+      cardBorder: cardBorder ?? this.cardBorder,
+      subtleBorder: subtleBorder ?? this.subtleBorder,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textMuted: textMuted ?? this.textMuted,
+      accentPrimary: accentPrimary ?? this.accentPrimary,
+      mileageGreen: mileageGreen ?? this.mileageGreen,
+      distanceBlue: distanceBlue ?? this.distanceBlue,
+      costAmber: costAmber ?? this.costAmber,
+      navBarBg: navBarBg ?? this.navBarBg,
+      inputBorder: inputBorder ?? this.inputBorder,
+    );
+  }
+
+  @override
+  AppSemanticColors lerp(ThemeExtension<AppSemanticColors>? other, double t) {
+    if (other is! AppSemanticColors) return this;
+    return AppSemanticColors(
+      canvasBg: Color.lerp(canvasBg, other.canvasBg, t)!,
+      surfaceCard: Color.lerp(surfaceCard, other.surfaceCard, t)!,
+      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
+      cardBorder: Color.lerp(cardBorder, other.cardBorder, t)!,
+      subtleBorder: Color.lerp(subtleBorder, other.subtleBorder, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      accentPrimary: Color.lerp(accentPrimary, other.accentPrimary, t)!,
+      mileageGreen: Color.lerp(mileageGreen, other.mileageGreen, t)!,
+      distanceBlue: Color.lerp(distanceBlue, other.distanceBlue, t)!,
+      costAmber: Color.lerp(costAmber, other.costAmber, t)!,
+      navBarBg: Color.lerp(navBarBg, other.navBarBg, t)!,
+      inputBorder: Color.lerp(inputBorder, other.inputBorder, t)!,
+    );
+  }
+}
+
+extension AppColorsContext on BuildContext {
+  AppSemanticColors get appColors =>
+      Theme.of(this).extension<AppSemanticColors>() ?? AppSemanticColors.dark;
+
+  bool get isDarkTheme => Theme.of(this).brightness == Brightness.dark;
+}
+
+extension FuelCardStatusColor on FuelCardStatus {
+  Color color(AppSemanticColors c) {
+    switch (this) {
+      case FuelCardStatus.healthy:
+        return c.mileageGreen;
+      case FuelCardStatus.low:
+        return c.costAmber;
+      case FuelCardStatus.critical:
+        return c.accentPrimary;
+    }
+  }
+}
+
+/// Shared Tadren Cockpit typography helpers using offline bundled TTFs.
+abstract class AppTextStyles {
+  static const String displayFontFamily = 'SpaceGrotesk';
+  static const String monoFontFamily = 'JetBrainsMono';
+
+  static TextStyle mono({
+    double fontSize = 14,
+    FontWeight fontWeight = FontWeight.w600,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    return TextStyle(
+      fontFamily: monoFontFamily,
+      fontFamilyFallback: const [displayFontFamily],
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      height: height,
+      letterSpacing: letterSpacing,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+
+  static TextStyle sectionHeader(AppSemanticColors c) {
+    return TextStyle(
+      fontFamily: displayFontFamily,
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 1.35,
+      color: c.textSecondary,
+    );
+  }
+}
 
 class AppTheme {
-  static const Color scaffoldBg = Color(0xFF14161C);
-  static const Color cardBg = Color(0xFF1E222D);
-  static const Color surfaceHigh = Color(0xFF262B38);
-  static const Color borderColor = Color(0xFF2D3342);
+  static const Color scaffoldBg = Color(0xFF000000);
+  static const Color cardBg = Color(0xFF0E0E12);
+  static const Color surfaceHigh = Color(0xFF17171D);
+  static const Color borderColor = Color(0xFF1B1B22);
 
-  static const Color primary = Color(0xFFFF5252);
-  static const Color primaryDark = Color(0xFFD32F2F);
-  static const Color mileageGreen = Color(0xFF69F0AE);
-  static const Color distanceBlue = Color(0xFF40C4FF);
-  static const Color costAmber = Color(0xFFFFD54F);
+  static const Color primary = Color(0xFFE63946);
+  static const Color primaryDark = Color(0xFFD62839);
+  static const Color mileageGreen = Color(0xFF3DDC84);
+  static const Color distanceBlue = Color(0xFF4EA8DE);
+  static const Color costAmber = Color(0xFFFFB020);
 
   static Color hexToColor(String hex) {
     try {
@@ -22,102 +214,220 @@ class AppTheme {
     }
   }
 
-  // Vehicle Theme Color Gradients
   static const Map<String, List<Color>> vehicleGradients = {
-    'red': [Color(0xFFB71C1C), Color(0xFF3E0A0A)],
-    'blue': [Color(0xFF0D47A1), Color(0xFF081C44)],
-    'purple': [Color(0xFF4A148C), Color(0xFF1A0538)],
-    'green': [Color(0xFF1B5E20), Color(0xFF0A290E)],
-    'orange': [Color(0xFFE65100), Color(0xFF421500)],
-    'cyan': [Color(0xFF006064), Color(0xFF002224)],
+    'red': [Color(0xFF9E1F2A), Color(0xFF2B0A0E)],
+    'blue': [Color(0xFF1D6FA5), Color(0xFF0B2233)],
+    'purple': [Color(0xFF6B2F8A), Color(0xFF1F0D2A)],
+    'green': [Color(0xFF0E8A4D), Color(0xFF082617)],
+    'orange': [Color(0xFFD97706), Color(0xFF361D04)],
+    'cyan': [Color(0xFF0E7490), Color(0xFF07232B)],
   };
 
   static const Map<String, Color> vehiclePrimaryColors = {
-    'red': Color(0xFFFF5252),
-    'blue': Color(0xFF2196F3),
-    'purple': Color(0xFFAB47BC),
-    'green': Color(0xFF4CAF50),
-    'orange': Color(0xFFFF9800),
-    'cyan': Color(0xFF00BCD4),
+    'red': Color(0xFFE63946),
+    'blue': Color(0xFF4EA8DE),
+    'purple': Color(0xFFC084FC),
+    'green': Color(0xFF3DDC84),
+    'orange': Color(0xFFFFB020),
+    'cyan': Color(0xFF22D3EE),
   };
+
+  static const List<String> vehicleCustomHexSwatches = [
+    '#3B82F6',
+    '#E63946',
+    '#FF4D00',
+    '#00D084',
+    '#8B5CF6',
+    '#06B6D4',
+    '#FFB020',
+    '#EC4899',
+    '#A3E635',
+    '#9CA3AF',
+  ];
+
+  /// Resolves either a named preset key (`red`, `blue`, ...) or a `#RRGGBB`
+  /// custom hex string saved inside [Vehicle.colorKey].
+  static Color resolveVehicleColor(String colorKey, {Color? fallback}) {
+    final trimmed = colorKey.trim();
+    if (trimmed.isEmpty) return fallback ?? primary;
+    final preset = vehiclePrimaryColors[trimmed];
+    if (preset != null) return preset;
+    if (trimmed.startsWith('#') ||
+        RegExp(r'^[0-9A-Fa-f]{6,8}$').hasMatch(trimmed)) {
+      return hexToColor(trimmed);
+    }
+    return fallback ?? primary;
+  }
 
   static const Map<String, IconData> vehicleIcons = {
-    'bike': Icons.two_wheeler,
-    'car': Icons.directions_car,
-    'bus': Icons.directions_bus,
-    'van': Icons.airport_shuttle,
-    'truck': Icons.local_shipping,
+    'bike': PhosphorIconsRegular.motorcycle,
+    'car': PhosphorIconsRegular.car,
+    'bus': PhosphorIconsRegular.bus,
+    'van': PhosphorIconsRegular.van,
+    'truck': PhosphorIconsRegular.truck,
   };
 
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => _buildTheme(Brightness.dark, AppSemanticColors.dark);
+  static ThemeData get lightTheme => _buildTheme(Brightness.light, AppSemanticColors.light);
+
+  static ThemeData _buildTheme(Brightness brightness, AppSemanticColors colors) {
+    final bool isDark = brightness == Brightness.dark;
+    final baseTextTheme = isDark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
+    final textTheme = baseTextTheme.apply(
+      fontFamily: AppTextStyles.displayFontFamily,
+      bodyColor: colors.textPrimary,
+      displayColor: colors.textPrimary,
+    );
+
     return ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: scaffoldBg,
-      primaryColor: primary,
-      colorScheme: const ColorScheme.dark(
-        primary: primary,
-        secondary: mileageGreen,
-        surface: cardBg,
-        onSurface: Colors.white,
+      useMaterial3: true,
+      brightness: brightness,
+      fontFamily: AppTextStyles.displayFontFamily,
+      scaffoldBackgroundColor: colors.canvasBg,
+      primaryColor: colors.accentPrimary,
+      extensions: [colors],
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: colors.accentPrimary,
         onPrimary: Colors.white,
+        secondary: colors.accentPrimary,
+        onSecondary: Colors.white,
+        error: colors.accentPrimary,
+        onError: Colors.white,
+        surface: colors.surfaceCard,
+        onSurface: colors.textPrimary,
+        surfaceContainerHighest: colors.surfaceElevated,
+        outline: colors.subtleBorder,
       ),
-      textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
+      textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: scaffoldBg,
+        backgroundColor: colors.canvasBg,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: colors.textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
+        titleTextStyle: TextStyle(
+          fontFamily: AppTextStyles.displayFontFamily,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          color: colors.textPrimary,
+          letterSpacing: -0.25,
         ),
       ),
       cardTheme: CardThemeData(
-        color: cardBg,
-        elevation: 2,
+        color: colors.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shadowColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: borderColor, width: 0.8),
+          borderRadius: BorderRadius.circular(12),
+          side: colors.cardBorderSide,
         ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: colors.surfaceElevated,
+        selectedColor: colors.accentPrimary.withOpacity(isDark ? 0.22 : 0.14),
+        secondarySelectedColor:
+            colors.accentPrimary.withOpacity(isDark ? 0.22 : 0.14),
+        checkmarkColor: colors.accentPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return BorderSide(
+            color: selected
+                ? colors.accentPrimary
+                : (colors.isBorderless ? Colors.transparent : colors.cardBorder),
+            width: 1,
+          );
+        }),
+        labelStyle: TextStyle(
+          fontFamily: AppTextStyles.displayFontFamily,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: colors.textPrimary,
+        ),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: AppTextStyles.displayFontFamily,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: isDark ? Colors.white : colors.accentPrimary,
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.subtleBorder, width: 1),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.surfaceCard,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: colors.subtleBorder,
+        thickness: 1,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           foregroundColor: Colors.white,
-          backgroundColor: primary,
-          textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          backgroundColor: colors.accentPrimary,
+          elevation: 0,
+          textStyle: const TextStyle(
+            fontFamily: AppTextStyles.displayFontFamily,
+            fontWeight: FontWeight.w700,
+            fontSize: 14.5,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.white,
-          side: const BorderSide(color: borderColor),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          foregroundColor: colors.textPrimary,
+          side: BorderSide(color: colors.subtleBorder, width: 1),
+          textStyle: const TextStyle(
+            fontFamily: AppTextStyles.displayFontFamily,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: primary,
+          foregroundColor: colors.accentPrimary,
+          textStyle: const TextStyle(
+            fontFamily: AppTextStyles.displayFontFamily,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceHigh,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        fillColor: colors.surfaceElevated,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: borderColor),
+          borderSide: BorderSide(color: colors.inputBorder, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: borderColor),
+          borderSide: BorderSide(color: colors.inputBorder, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: primary, width: 1.5),
+          borderSide: BorderSide(color: colors.accentPrimary, width: 1.4),
         ),
-        labelStyle: const TextStyle(color: Colors.grey, fontSize: 13),
-        hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+        labelStyle: TextStyle(color: colors.textSecondary, fontSize: 12.5),
+        hintStyle: TextStyle(color: colors.textMuted, fontSize: 12.5),
       ),
     );
   }

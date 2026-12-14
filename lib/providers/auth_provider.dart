@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/env.dart';
 import '../services/supabase_service.dart';
 import '../services/cache_service.dart';
 import '../widgets/update_dialog.dart';
@@ -10,6 +11,8 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   String _errorMessage = '';
   String? _deepLinkError;
+  String? _customName;
+  String? _customAvatarUrl;
 
   User? get user => _user;
   bool get isAuthenticated => (_user != null && SupabaseService.hasValidSession) || _isGuest;
@@ -18,6 +21,46 @@ class AuthProvider extends ChangeNotifier {
   String get errorMessage => _errorMessage;
   String get userEmail => _isGuest ? 'guest@fuellogger.app' : (_user?.email ?? 'guest@fuellogger.app');
 
+  String get googleDisplayName {
+    if (_isGuest || _user == null) return '';
+    final meta = _user!.userMetadata;
+    final raw = (meta?['full_name'] ?? meta?['name'] ?? '').toString().trim();
+    return raw;
+  }
+
+  String get googleAvatarUrl {
+    if (_isGuest || _user == null) return '';
+    final meta = _user!.userMetadata;
+    final raw = (meta?['avatar_url'] ?? meta?['picture'] ?? '').toString().trim();
+    return raw;
+  }
+
+  String get displayName {
+    if (_customName != null && _customName!.trim().isNotEmpty) {
+      return _customName!.trim();
+    }
+    if (googleDisplayName.isNotEmpty) return googleDisplayName;
+    if (!_isGuest && (_user?.email?.isNotEmpty ?? false)) {
+      final prefix = _user!.email!.split('@').first.trim();
+      if (prefix.isNotEmpty) return prefix;
+    }
+    return 'Guest Rider';
+  }
+
+  String? get avatarUrl {
+    if (_customAvatarUrl != null && _customAvatarUrl!.trim().isNotEmpty) {
+      return _customAvatarUrl!.trim();
+    }
+    if (!_isGuest && googleAvatarUrl.isNotEmpty) {
+      return googleAvatarUrl;
+    }
+    return null;
+  }
+
+  bool get hasCustomProfile =>
+      (_customName != null && _customName!.trim().isNotEmpty) ||
+      (_customAvatarUrl != null && _customAvatarUrl!.trim().isNotEmpty);
+
   String? takeDeepLinkError() {
     final msg = _deepLinkError;
     _deepLinkError = null;
@@ -25,29 +68,118 @@ class AuthProvider extends ChangeNotifier {
   }
 
   AuthProvider() {
-    Supabase.instance.client.auth.onAuthStateChange.listen(
-      (data) {
-        if (data.session != null) {
-          _user = data.session?.user;
-          _isGuest = false;
-          _errorMessage = '';
-          _deepLinkError = null;
+    _loadCachedProfile();
+    if (_user != null && SupabaseService.hasValidSession) {
+      refreshProfile();
+    }
+    try {
+      Supabase.instance.client.auth.onAuthStateChange.listen(
+        (data) {
+          if (data.session != null) {
+            _user = data.session?.user;
+            _isGuest = false;
+            _errorMessage = '';
+            _deepLinkError = null;
+            _loadCachedProfile();
+            notifyListeners();
+            refreshProfile();
+          }
+        },
+        onError: (Object error) {
+          final cleaned = _cleanError(error.toString());
+          _errorMessage = cleaned;
+          _deepLinkError = cleaned;
           notifyListeners();
+        },
+      );
+    } catch (_) {}
+  }
+
+  void _loadCachedProfile() {
+    final uid = _isGuest ? 'guest' : (_user?.id ?? '');
+    final cached = CacheService.getCachedUserProfile(uid);
+    _customName = cached['customName'];
+    _customAvatarUrl = cached['customAvatarUrl'];
+  }
+
+  Future<void> refreshProfile() async {
+    final profile = await SupabaseService.getUserProfile();
+    _customName = profile['customName'];
+    _customAvatarUrl = profile['customAvatarUrl'];
+    notifyListeners();
+  }
+
+  Future<bool> updateProfile({
+    String? customName,
+    Uint8List? newAvatarRawBytes,
+    bool keepExistingAvatar = true,
+  }) async {
+    _setLoading(true);
+    try {
+      String? resolvedUrl = keepExistingAvatar ? _customAvatarUrl : null;
+      if (newAvatarRawBytes != null) {
+        final compressed =
+            SupabaseService.compressAndCropAvatar(newAvatarRawBytes);
+        if (compressed == null) {
+          _errorMessage = 'Could not decode selected image.';
+          notifyListeners();
+          return false;
         }
-      },
-      onError: (Object error) {
-        final cleaned = _cleanError(error.toString());
-        _errorMessage = cleaned;
-        _deepLinkError = cleaned;
-        notifyListeners();
-      },
-    );
+        if (!_isGuest && SupabaseService.isAuthenticated) {
+          final uploaded = await SupabaseService.uploadAvatarJpeg(compressed);
+          if (uploaded == null) {
+            _errorMessage = 'Failed to upload profile photo. Check connection.';
+            notifyListeners();
+            return false;
+          }
+          resolvedUrl = uploaded;
+        }
+      }
+
+      final cleanName =
+          (customName != null && customName.trim().isNotEmpty)
+              ? customName.trim()
+              : null;
+      final ok = await SupabaseService.saveUserProfile(
+        customName: cleanName,
+        customAvatarUrl: resolvedUrl,
+      );
+      _customName = cleanName;
+      _customAvatarUrl = resolvedUrl;
+      notifyListeners();
+      return ok;
+    } catch (e) {
+      _errorMessage = _cleanError(e.toString());
+      notifyListeners();
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> resetProfile() async {
+    _setLoading(true);
+    try {
+      final ok = await SupabaseService.resetUserProfile();
+      _customName = null;
+      _customAvatarUrl = null;
+      notifyListeners();
+      return ok;
+    } catch (e) {
+      _errorMessage = _cleanError(e.toString());
+      notifyListeners();
+      return false;
+    } finally {
+      _setLoading(false);
+    }
   }
 
   void continueAsGuest() {
+    if (!AppConfig.isDev) return;
     _isGuest = true;
     _user = null;
     _errorMessage = '';
+    _loadCachedProfile();
     notifyListeners();
   }
 
@@ -269,6 +401,8 @@ class AuthProvider extends ChangeNotifier {
     await SupabaseService.signOut();
     _user = null;
     _isGuest = false;
+    _customName = null;
+    _customAvatarUrl = null;
     notifyListeners();
   }
 
@@ -288,7 +422,9 @@ class AuthProvider extends ChangeNotifier {
       return 'This link has already been used or expired. If you opened a reset link in Chrome, copy the Chrome URL and paste it here, or sign in with your password / request a fresh link.';
     }
     if (raw.contains('ApiException: 10') || raw.contains('sign_in_failed') || raw.contains('api.ApiException')) {
-      return 'Google Sign-In configuration error (unregistered SHA-1). Please sign in with password or use Guest Mode.';
+      return AppConfig.isDev
+          ? 'Google Sign-In configuration error (unregistered SHA-1). Please sign in with password or use Guest Mode.'
+          : 'Google Sign-In failed. Please try again or sign in with Email & Password.';
     }
     if (raw.contains('over_email_send_rate_limit') || raw.contains('rate limit')) {
       return 'Rate limit reached. Please sign in with Google or try again later.';
@@ -297,7 +433,9 @@ class AuthProvider extends ChangeNotifier {
       return 'Account already exists. Please sign in with your password.';
     }
     if (raw.contains('network_error') || raw.contains('SocketException')) {
-      return 'Network connection issue. You can continue in Guest (Offline) Mode.';
+      return AppConfig.isDev
+          ? 'Network connection issue. You can continue in Guest (Offline) Mode.'
+          : 'Network connection issue. Please check your internet connection and try again.';
     }
     return raw
         .replaceAll('AuthException', '')
