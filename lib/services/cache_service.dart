@@ -34,6 +34,7 @@ class CacheService {
   static const String _keyDrivingLicencesPrefix = 'cached_driving_licences_';
   static const String _keyUpdateConfig = 'cached_app_update_config';
   static const String _keyThemeMode = 'app_theme_mode';
+  static const String _keyBlackMode = 'app_black_mode';
   static const String _keyNotificationsPrefix = 'cached_notifications_';
   static const String _keySeenAnnouncements = 'seen_announcement_ids';
   static const String _keyTriggeredAlertsPrefix = 'triggered_alerts_';
@@ -209,20 +210,61 @@ class CacheService {
     return uid.isNotEmpty ? '${_keyFuelColors}_$uid' : _keyFuelColors;
   }
 
+  static void _migrateLegacyStandardFuelColorSync([String? userId]) {
+    final key = _fuelColorsKey(userId);
+    final raw = _prefs?.getString(key);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final legacy = map['standard petrol'];
+      const canonicalKey = 'standard / unleaded';
+      if (legacy != null) {
+        if (!map.containsKey(canonicalKey)) {
+          map[canonicalKey] = legacy;
+        }
+        map.remove('standard petrol');
+        _prefs?.setString(key, jsonEncode(map));
+      }
+    } catch (_) {}
+  }
+
   static List<String> getCachedFuelTypes([String? userId]) {
+    _migrateLegacyStandardFuelColorSync(userId);
     final key = _fuelTypesKey(userId);
     final list = _prefs?.getStringList(key);
     if (list != null && list.isNotEmpty) {
-      final migrated = list.map((t) {
-        if (t.toLowerCase().contains('unleaded') || t == 'Standard / Unleaded') {
-          return 'Standard petrol';
+      final migrated = <String>[];
+      final seenLower = <String>{};
+      var didMigrate = false;
+      for (final raw in list) {
+        final clean = raw.trim();
+        if (clean.isEmpty) {
+          didMigrate = true;
+          continue;
         }
-        return t;
-      }).toSet().toList();
-      return migrated;
+        final lower = clean.toLowerCase();
+        final normalized =
+            (lower == 'standard petrol' || lower == 'standard / unleaded')
+                ? FuelLog.defaultFuelType
+                : clean;
+        if (normalized != raw) {
+          didMigrate = true;
+        }
+        if (seenLower.add(normalized.toLowerCase())) {
+          migrated.add(normalized);
+        } else {
+          didMigrate = true;
+        }
+      }
+      if (migrated.isNotEmpty) {
+        if (didMigrate) {
+          _prefs?.setStringList(key, migrated);
+        }
+        return migrated;
+      }
     }
-    // New user default: strictly ONE type "Standard petrol"
-    return ['Standard petrol'];
+    // New user default: strictly ONE type "Standard / Unleaded"
+    return [FuelLog.defaultFuelType];
   }
 
   static bool hasCachedFuelTypes([String? userId]) =>
@@ -231,6 +273,88 @@ class CacheService {
   static Future<void> saveCachedFuelTypes(List<String> types, [String? userId]) async {
     final key = _fuelTypesKey(userId);
     await _prefs?.setStringList(key, types);
+  }
+
+  /// Renames [oldName] -> [newName] across cached fuel types, custom fuel color
+  /// hex mappings, and all locally cached vehicle fuel logs for [userId].
+  static Future<void> renameFuelTypeInCache(
+    String oldName,
+    String newName, [
+    String? userId,
+  ]) async {
+    final oldClean = oldName.trim();
+    final newClean = newName.trim();
+    if (oldClean.isEmpty || newClean.isEmpty) return;
+
+    final oldLower = oldClean.toLowerCase();
+    final newLower = newClean.toLowerCase();
+
+    // 1. Preserve custom (or default/hash) color hex under the new key.
+    final preservedHex = getFuelColorHex(oldClean, userId);
+    final colorKey = _fuelColorsKey(userId);
+    final rawColors = _prefs?.getString(colorKey);
+    Map<String, dynamic> colorMap = {};
+    if (rawColors != null && rawColors.isNotEmpty) {
+      try {
+        colorMap = Map<String, dynamic>.from(jsonDecode(rawColors) as Map);
+      } catch (_) {}
+    }
+    if (oldLower != newLower) {
+      colorMap.remove(oldLower);
+    }
+    colorMap[newLower] = preservedHex;
+    await _prefs?.setString(colorKey, jsonEncode(colorMap));
+
+    // 2. Update cached fuel types list in place (deduping case-insensitively).
+    final currentTypes = getCachedFuelTypes(userId);
+    final updatedTypes = <String>[];
+    final seenLower = <String>{};
+    for (final item in currentTypes) {
+      final candidate =
+          item.trim().toLowerCase() == oldLower ? newClean : item.trim();
+      if (candidate.isNotEmpty && seenLower.add(candidate.toLowerCase())) {
+        updatedTypes.add(candidate);
+      }
+    }
+    if (!seenLower.contains(newLower)) {
+      updatedTypes.add(newClean);
+    }
+    await saveCachedFuelTypes(updatedTypes, userId);
+    await removePendingFuelTypeDelete(newClean, userId);
+
+    // 3. Update all cached vehicle logs across vehicles for this user.
+    final vehicleIds = <String>{
+      'local_primary',
+      for (final v in getCachedVehicles())
+        if (v.id.isNotEmpty) v.id,
+    };
+    final keys = _prefs?.getKeys() ?? const <String>{};
+    for (final k in keys) {
+      if (k.startsWith(_keyPrefixLogs)) {
+        final vid = k.substring(_keyPrefixLogs.length);
+        if (vid.isNotEmpty) vehicleIds.add(vid);
+      }
+    }
+    final scopedUid = (userId ?? SupabaseService.userId).trim();
+    for (final vid in vehicleIds) {
+      final logs = getCachedLogs(vid);
+      if (logs.isEmpty) continue;
+      var changed = false;
+      final updatedLogs = logs.map((log) {
+        final sameUser =
+            scopedUid.isEmpty || log.userId.isEmpty || log.userId == scopedUid;
+        if (sameUser &&
+            log.fuelType.trim().toLowerCase() == oldLower &&
+            log.fuelType != newClean) {
+          changed = true;
+          return log.copyWith(fuelType: newClean);
+        }
+        return log;
+      }).toList();
+      if (changed) {
+        await saveCachedLogs(vid, updatedLogs);
+      }
+    }
   }
 
   static String _scopedKey(String prefix, [String? userId]) {
@@ -413,6 +537,14 @@ class CacheService {
 
   static Future<void> saveThemeMode(String mode) async {
     await _prefs?.setString(_keyThemeMode, mode);
+  }
+
+  static bool getIsBlackMode() {
+    return _prefs?.getBool(_keyBlackMode) ?? false;
+  }
+
+  static Future<void> saveIsBlackMode(bool enabled) async {
+    await _prefs?.setBool(_keyBlackMode, enabled);
   }
 
   // ── Service Logs Cache (F5) ──
@@ -647,6 +779,14 @@ class CacheService {
         final map = jsonDecode(raw) as Map<String, dynamic>;
         if (map.containsKey(clean)) {
           return map[clean].toString();
+        }
+        if (clean == 'standard / unleaded' &&
+            map.containsKey('standard petrol')) {
+          return map['standard petrol'].toString();
+        }
+        if (clean == 'standard petrol' &&
+            map.containsKey('standard / unleaded')) {
+          return map['standard / unleaded'].toString();
         }
       } catch (_) {}
     }

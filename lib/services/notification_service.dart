@@ -67,6 +67,35 @@ class NotificationService {
   static bool _initialized = false;
   static bool _tzInitialized = false;
   static String? _pendingInitialPayload;
+  static final Set<String> _sessionShownKeys = <String>{};
+  static Completer<void>? _evalLockTail;
+
+  @visibleForTesting
+  static void resetSessionDedupeForTest() {
+    _sessionShownKeys.clear();
+    _evalLockTail = null;
+  }
+
+  static String _sessionKey(String uid, String alertKey) => '$uid::$alertKey';
+
+  static Future<T> _withEvalLock<T>(Future<T> Function() action) async {
+    final prev = _evalLockTail;
+    final next = Completer<void>();
+    _evalLockTail = next;
+    if (prev != null) {
+      await prev.future.catchError((_) {});
+    }
+    try {
+      return await action();
+    } finally {
+      if (!next.isCompleted) {
+        Zone.root.run(() => next.complete());
+      }
+      if (identical(_evalLockTail, next)) {
+        _evalLockTail = null;
+      }
+    }
+  }
 
   static final StreamController<String?> _tapController =
       StreamController<String?>.broadcast();
@@ -281,6 +310,52 @@ class NotificationService {
     }
   }
 
+  /// Inserts [key] synchronously into [triggered] & [_sessionShownKeys] before
+  /// recording into the Bell Inbox and optionally displaying an immediate OS alert.
+  static Future<void> _emitAlertOnce({
+    required String uid,
+    required Set<String> triggered,
+    required String key,
+    required int osId,
+    required String title,
+    required String body,
+    required AppNotificationType type,
+    required bool allowImmediateOsAlerts,
+    bool isReminder = false,
+    String? payload,
+    String? vehicleId,
+  }) async {
+    final sessionKey = _sessionKey(uid, key);
+    if (triggered.contains(key) || _sessionShownKeys.contains(sessionKey)) {
+      return;
+    }
+    triggered.add(key);
+    _sessionShownKeys.add(sessionKey);
+    await CacheService.addTriggeredAlertKey(key, uid);
+
+    if (allowImmediateOsAlerts) {
+      await _showNow(
+        osId: osId,
+        inboxId: key,
+        title: title,
+        body: body,
+        type: type,
+        isReminder: isReminder,
+        payload: payload,
+        vehicleId: vehicleId,
+      );
+    } else {
+      await _recordInInbox(
+        id: key,
+        title: title,
+        body: body,
+        type: type,
+        routePayload: payload,
+        vehicleId: vehicleId,
+      );
+    }
+  }
+
   static Future<void> _scheduleInexact({
     required int osId,
     required String title,
@@ -342,114 +417,140 @@ class NotificationService {
     required ServiceSummary serviceSummary,
     List<VehicleInsurance> insurances = const [],
     List<VehiclePermit> permits = const [],
+    bool allowImmediateOsAlerts = true,
   }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
 
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled) {
-      await _plugin.cancelAll();
-      return;
-    }
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled) {
+        try {
+          await _plugin.cancelAll();
+        } catch (_) {}
+        return;
+      }
 
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
 
-    // 1. Service Due / Overdue Check
-    if (prefs.serviceDueReminders && serviceLogs.isNotEmpty) {
-      await _evaluateServiceReminders(
-        uid: uid,
-        vehicle: vehicle,
-        serviceSummary: serviceSummary,
-        triggered: triggered,
-      );
-    } else {
-      try {
-        await _plugin.cancel(id: _idServiceReminder);
-      } catch (_) {}
-    }
+      // 1. Service Due / Overdue Check
+      if (prefs.serviceDueReminders && serviceLogs.isNotEmpty) {
+        await _evaluateServiceReminders(
+          uid: uid,
+          vehicle: vehicle,
+          serviceSummary: serviceSummary,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+      } else {
+        try {
+          await _plugin.cancel(id: _idServiceReminder);
+        } catch (_) {}
+      }
 
-    // 1b. Pollution Certificate (PUC) Expiry Check
-    if (prefs.serviceDueReminders) {
+      // 1b. Pollution Certificate (PUC), Insurance, FC, Road Tax & Permit Checks
+      if (prefs.serviceDueReminders) {
+        await _evaluatePucReminders(
+          uid: uid,
+          vehicle: vehicle,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+        await _evaluateInsuranceReminders(
+          uid: uid,
+          vehicle: vehicle,
+          policies: insurances,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+        await _evaluateFcReminders(
+          uid: uid,
+          vehicle: vehicle,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+        await _evaluateRoadTaxReminders(
+          uid: uid,
+          vehicle: vehicle,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+        await _evaluatePermitReminders(
+          uid: uid,
+          vehicle: vehicle,
+          permits: permits,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+      } else {
+        try {
+          await _plugin.cancel(id: _idPucReminder);
+          await _plugin.cancel(id: _idInsuranceReminder);
+          await _plugin.cancel(id: _idFcReminder);
+          await _plugin.cancel(id: _idRoadTaxReminder);
+          await _plugin.cancel(id: _idPermitReminder);
+        } catch (_) {}
+      }
+
+      // 2. Fill-Up Check-In Nudge
+      if (prefs.fillUpNudge && fuelLogs.isNotEmpty) {
+        await _evaluateFillUpNudge(
+          uid: uid,
+          vehicle: vehicle,
+          latestLog: fuelLogs.first,
+          nudgeDays: prefs.fillUpNudgeDays,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+      } else {
+        try {
+          await _plugin.cancel(id: _idFillNudge);
+        } catch (_) {}
+      }
+
+      // 3. Distance Milestones
+      if (prefs.milestones && fuelSummary.totalDistance > 0) {
+        await _evaluateMilestones(
+          uid: uid,
+          vehicle: vehicle,
+          totalDistance: fuelSummary.totalDistance,
+          triggered: triggered,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+        );
+      }
+    });
+  }
+
+  /// Immediately re-evaluates PUC expiry alerts after user saves/renews PUC details.
+  static Future<void> evaluatePucForVehicle(
+    Vehicle vehicle, {
+    bool allowImmediateOsAlerts = true,
+  }) async {
+    final uid = SupabaseService.userId;
+    if (uid.isEmpty) return;
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled || !prefs.serviceDueReminders) {
+        try {
+          await _plugin.cancel(id: _idPucReminder);
+        } catch (_) {}
+        return;
+      }
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
       await _evaluatePucReminders(
         uid: uid,
         vehicle: vehicle,
         triggered: triggered,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
       );
-      await _evaluateInsuranceReminders(
-        uid: uid,
-        vehicle: vehicle,
-        policies: insurances,
-        triggered: triggered,
-      );
-      await _evaluateFcReminders(
-        uid: uid,
-        vehicle: vehicle,
-        triggered: triggered,
-      );
-      await _evaluateRoadTaxReminders(
-        uid: uid,
-        vehicle: vehicle,
-        triggered: triggered,
-      );
-      await _evaluatePermitReminders(
-        uid: uid,
-        vehicle: vehicle,
-        permits: permits,
-        triggered: triggered,
-      );
-    } else {
-      try {
-        await _plugin.cancel(id: _idPucReminder);
-        await _plugin.cancel(id: _idInsuranceReminder);
-        await _plugin.cancel(id: _idFcReminder);
-        await _plugin.cancel(id: _idRoadTaxReminder);
-        await _plugin.cancel(id: _idPermitReminder);
-      } catch (_) {}
-    }
-
-    // 2. Fill-Up Check-In Nudge
-    if (prefs.fillUpNudge && fuelLogs.isNotEmpty) {
-      await _evaluateFillUpNudge(
-        uid: uid,
-        vehicle: vehicle,
-        latestLog: fuelLogs.first,
-        nudgeDays: prefs.fillUpNudgeDays,
-        triggered: triggered,
-      );
-    } else {
-      await _plugin.cancel(id: _idFillNudge);
-    }
-
-    // 3. Distance Milestones
-    if (prefs.milestones && fuelSummary.totalDistance > 0) {
-      await _evaluateMilestones(
-        uid: uid,
-        vehicle: vehicle,
-        totalDistance: fuelSummary.totalDistance,
-        triggered: triggered,
-      );
-    }
-  }
-
-  /// Immediately re-evaluates PUC expiry alerts after user saves/renews PUC details.
-  static Future<void> evaluatePucForVehicle(Vehicle vehicle) async {
-    final uid = SupabaseService.userId;
-    if (uid.isEmpty) return;
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled || !prefs.serviceDueReminders) {
-      try {
-        await _plugin.cancel(id: _idPucReminder);
-      } catch (_) {}
-      return;
-    }
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
-    await _evaluatePucReminders(uid: uid, vehicle: vehicle, triggered: triggered);
+    });
   }
 
   static Future<void> _evaluatePucReminders({
     required String uid,
     required Vehicle vehicle,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     final status = vehicle.pucStatus();
     final days = vehicle.pucRemainingDays();
@@ -465,40 +566,40 @@ class NotificationService {
 
     if (status == PucStatus.expired) {
       final key = 'puc_expired_${vehicle.id}_$expiryStr';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idPucAlert,
-          inboxId: key,
-          title: '${vehicle.name}: PUC Expired',
-          body:
-              'Pollution Certificate expired on ${Formatters.shortDate(expiryStr)}. Renew at the earliest.',
-          type: AppNotificationType.pucDue,
-          isReminder: true,
-          payload: 'puc',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idPucAlert,
+        title: '${vehicle.name}: PUC Expired',
+        body:
+            'Pollution Certificate expired on ${Formatters.shortDate(expiryStr)}. Renew at the earliest.',
+        type: AppNotificationType.pucDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'puc',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
     if (status == PucStatus.expiringSoon) {
       final key = 'puc_soon_${vehicle.id}_$expiryStr';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idPucAlert,
-          inboxId: key,
-          title: '${vehicle.name}: PUC Expiring Soon',
-          body: days == 0
-              ? 'Pollution Certificate expires today (${Formatters.shortDate(expiryStr)}).'
-              : 'Pollution Certificate expires in $days days (${Formatters.shortDate(expiryStr)}).',
-          type: AppNotificationType.pucDue,
-          isReminder: true,
-          payload: 'puc',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idPucAlert,
+        title: '${vehicle.name}: PUC Expiring Soon',
+        body: days == 0
+            ? 'Pollution Certificate expires today (${Formatters.shortDate(expiryStr)}).'
+            : 'Pollution Certificate expires in $days days (${Formatters.shortDate(expiryStr)}).',
+        type: AppNotificationType.pucDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'puc',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
@@ -523,24 +624,28 @@ class NotificationService {
   /// Immediately re-evaluates Insurance expiry alerts after adding/updating policies.
   static Future<void> evaluateInsuranceForVehicle(
     Vehicle vehicle,
-    List<VehicleInsurance> policies,
-  ) async {
+    List<VehicleInsurance> policies, {
+    bool allowImmediateOsAlerts = true,
+  }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled || !prefs.serviceDueReminders) {
-      try {
-        await _plugin.cancel(id: _idInsuranceReminder);
-      } catch (_) {}
-      return;
-    }
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
-    await _evaluateInsuranceReminders(
-      uid: uid,
-      vehicle: vehicle,
-      policies: policies,
-      triggered: triggered,
-    );
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled || !prefs.serviceDueReminders) {
+        try {
+          await _plugin.cancel(id: _idInsuranceReminder);
+        } catch (_) {}
+        return;
+      }
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
+      await _evaluateInsuranceReminders(
+        uid: uid,
+        vehicle: vehicle,
+        policies: policies,
+        triggered: triggered,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+      );
+    });
   }
 
   static Future<void> _evaluateInsuranceReminders({
@@ -548,6 +653,7 @@ class NotificationService {
     required Vehicle vehicle,
     required List<VehicleInsurance> policies,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     try {
       await _plugin.cancel(id: _idInsuranceReminder);
@@ -569,37 +675,37 @@ class NotificationService {
 
       if (st == InsuranceStatus.expired && !hasFutureActive) {
         final key = 'ins_expired_${p.id}_${p.validTo}';
-        if (!triggered.contains(key)) {
-          await CacheService.addTriggeredAlertKey(key, uid);
-          await _showNow(
-            osId: _idInsuranceAlert,
-            inboxId: key,
-            title: '${vehicle.name}: Insurance Expired',
-            body:
-                '${p.insuranceName} expired on ${Formatters.shortDate(p.validTo)}. Renew immediately.',
-            type: AppNotificationType.insuranceDue,
-            isReminder: true,
-            payload: 'insurance',
-            vehicleId: vehicle.id,
-          );
-        }
+        await _emitAlertOnce(
+          uid: uid,
+          triggered: triggered,
+          key: key,
+          osId: _idInsuranceAlert,
+          title: '${vehicle.name}: Insurance Expired',
+          body:
+              '${p.insuranceName} expired on ${Formatters.shortDate(p.validTo)}. Renew immediately.',
+          type: AppNotificationType.insuranceDue,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+          isReminder: true,
+          payload: 'insurance',
+          vehicleId: vehicle.id,
+        );
       } else if (st == InsuranceStatus.expiringSoon && !hasFutureActive) {
         final key = 'ins_soon_${p.id}_${p.validTo}';
-        if (!triggered.contains(key)) {
-          await CacheService.addTriggeredAlertKey(key, uid);
-          await _showNow(
-            osId: _idInsuranceAlert,
-            inboxId: key,
-            title: '${vehicle.name}: Insurance Expiring Soon',
-            body: days == 0
-                ? '${p.insuranceName} expires today (${Formatters.shortDate(p.validTo)}).'
-                : '${p.insuranceName} expires in $days days (${Formatters.shortDate(p.validTo)}).',
-            type: AppNotificationType.insuranceDue,
-            isReminder: true,
-            payload: 'insurance',
-            vehicleId: vehicle.id,
-          );
-        }
+        await _emitAlertOnce(
+          uid: uid,
+          triggered: triggered,
+          key: key,
+          osId: _idInsuranceAlert,
+          title: '${vehicle.name}: Insurance Expiring Soon',
+          body: days == 0
+              ? '${p.insuranceName} expires today (${Formatters.shortDate(p.validTo)}).'
+              : '${p.insuranceName} expires in $days days (${Formatters.shortDate(p.validTo)}).',
+          type: AppNotificationType.insuranceDue,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+          isReminder: true,
+          payload: 'insurance',
+          vehicleId: vehicle.id,
+        );
       } else if (st == InsuranceStatus.active) {
         if (nearestUpcomingReminder == null ||
             p.validTo.compareTo(nearestUpcomingReminder.validTo) < 0) {
@@ -630,29 +736,34 @@ class NotificationService {
 
   /// Evaluates user-scoped Driving Licence expiry alerts (<= 30 days).
   static Future<void> evaluateDrivingLicences(
-    List<DrivingLicence> licences,
-  ) async {
+    List<DrivingLicence> licences, {
+    bool allowImmediateOsAlerts = true,
+  }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled || !prefs.serviceDueReminders) {
-      try {
-        await _plugin.cancel(id: _idDrivingLicenceReminder);
-      } catch (_) {}
-      return;
-    }
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
-    await _evaluateDrivingLicences(
-      uid: uid,
-      licences: licences,
-      triggered: triggered,
-    );
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled || !prefs.serviceDueReminders) {
+        try {
+          await _plugin.cancel(id: _idDrivingLicenceReminder);
+        } catch (_) {}
+        return;
+      }
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
+      await _evaluateDrivingLicences(
+        uid: uid,
+        licences: licences,
+        triggered: triggered,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+      );
+    });
   }
 
   static Future<void> _evaluateDrivingLicences({
     required String uid,
     required List<DrivingLicence> licences,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     try {
       await _plugin.cancel(id: _idDrivingLicenceReminder);
@@ -671,35 +782,35 @@ class NotificationService {
 
       if (st == DrivingLicenceStatus.expired) {
         final key = 'dl_expired_${dl.id}_${dl.validTo}';
-        if (!triggered.contains(key)) {
-          await CacheService.addTriggeredAlertKey(key, uid);
-          await _showNow(
-            osId: _idDrivingLicenceAlert,
-            inboxId: key,
-            title: 'Driving Licence Expired',
-            body:
-                '$label expired on ${Formatters.shortDate(dl.validTo)}. Renew at the earliest.',
-            type: AppNotificationType.drivingLicenceDue,
-            isReminder: true,
-            payload: 'driving_licence',
-          );
-        }
+        await _emitAlertOnce(
+          uid: uid,
+          triggered: triggered,
+          key: key,
+          osId: _idDrivingLicenceAlert,
+          title: 'Driving Licence Expired',
+          body:
+              '$label expired on ${Formatters.shortDate(dl.validTo)}. Renew at the earliest.',
+          type: AppNotificationType.drivingLicenceDue,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+          isReminder: true,
+          payload: 'driving_licence',
+        );
       } else if (st == DrivingLicenceStatus.expiringSoon) {
         final key = 'dl_soon_${dl.id}_${dl.validTo}';
-        if (!triggered.contains(key)) {
-          await CacheService.addTriggeredAlertKey(key, uid);
-          await _showNow(
-            osId: _idDrivingLicenceAlert,
-            inboxId: key,
-            title: 'Driving Licence Expiring Soon',
-            body: days == 0
-                ? '$label expires today (${Formatters.shortDate(dl.validTo)}).'
-                : '$label expires in $days days (${Formatters.shortDate(dl.validTo)}).',
-            type: AppNotificationType.drivingLicenceDue,
-            isReminder: true,
-            payload: 'driving_licence',
-          );
-        }
+        await _emitAlertOnce(
+          uid: uid,
+          triggered: triggered,
+          key: key,
+          osId: _idDrivingLicenceAlert,
+          title: 'Driving Licence Expiring Soon',
+          body: days == 0
+              ? '$label expires today (${Formatters.shortDate(dl.validTo)}).'
+              : '$label expires in $days days (${Formatters.shortDate(dl.validTo)}).',
+          type: AppNotificationType.drivingLicenceDue,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+          isReminder: true,
+          payload: 'driving_licence',
+        );
       } else if (st == DrivingLicenceStatus.active) {
         if (nearestUpcomingReminder == null ||
             dl.validTo.compareTo(nearestUpcomingReminder.validTo) < 0) {
@@ -734,24 +845,35 @@ class NotificationService {
   }
 
   /// Immediately re-evaluates Vehicle FC alerts after saving/renewing FC dates.
-  static Future<void> evaluateFcForVehicle(Vehicle vehicle) async {
+  static Future<void> evaluateFcForVehicle(
+    Vehicle vehicle, {
+    bool allowImmediateOsAlerts = true,
+  }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled || !prefs.serviceDueReminders) {
-      try {
-        await _plugin.cancel(id: _idFcReminder);
-      } catch (_) {}
-      return;
-    }
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
-    await _evaluateFcReminders(uid: uid, vehicle: vehicle, triggered: triggered);
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled || !prefs.serviceDueReminders) {
+        try {
+          await _plugin.cancel(id: _idFcReminder);
+        } catch (_) {}
+        return;
+      }
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
+      await _evaluateFcReminders(
+        uid: uid,
+        vehicle: vehicle,
+        triggered: triggered,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+      );
+    });
   }
 
   static Future<void> _evaluateFcReminders({
     required String uid,
     required Vehicle vehicle,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     final status = vehicle.fcStatus();
     final days = vehicle.fcRemainingDays();
@@ -767,40 +889,40 @@ class NotificationService {
 
     if (status == FcStatus.expired) {
       final key = 'fc_expired_${vehicle.id}_$validToStr';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idFcAlert,
-          inboxId: key,
-          title: '${vehicle.name}: Vehicle FC Expired',
-          body:
-              'Fitness Certificate expired on ${Formatters.shortDate(validToStr)}. Renew at the earliest.',
-          type: AppNotificationType.fcDue,
-          isReminder: true,
-          payload: 'fc',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idFcAlert,
+        title: '${vehicle.name}: Vehicle FC Expired',
+        body:
+            'Fitness Certificate expired on ${Formatters.shortDate(validToStr)}. Renew at the earliest.',
+        type: AppNotificationType.fcDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'fc',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
     if (status == FcStatus.expiringSoon) {
       final key = 'fc_soon_${vehicle.id}_$validToStr';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idFcAlert,
-          inboxId: key,
-          title: '${vehicle.name}: Vehicle FC Expiring Soon',
-          body: days == 0
-              ? 'Fitness Certificate expires today (${Formatters.shortDate(validToStr)}).'
-              : 'Fitness Certificate expires in $days days (${Formatters.shortDate(validToStr)}).',
-          type: AppNotificationType.fcDue,
-          isReminder: true,
-          payload: 'fc',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idFcAlert,
+        title: '${vehicle.name}: Vehicle FC Expiring Soon',
+        body: days == 0
+            ? 'Fitness Certificate expires today (${Formatters.shortDate(validToStr)}).'
+            : 'Fitness Certificate expires in $days days (${Formatters.shortDate(validToStr)}).',
+        type: AppNotificationType.fcDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'fc',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
@@ -823,28 +945,35 @@ class NotificationService {
   }
 
   /// Immediately re-evaluates Commercial Road Tax alerts after saving/clearing dates.
-  static Future<void> evaluateRoadTaxForVehicle(Vehicle vehicle) async {
+  static Future<void> evaluateRoadTaxForVehicle(
+    Vehicle vehicle, {
+    bool allowImmediateOsAlerts = true,
+  }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled || !prefs.serviceDueReminders) {
-      try {
-        await _plugin.cancel(id: _idRoadTaxReminder);
-      } catch (_) {}
-      return;
-    }
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
-    await _evaluateRoadTaxReminders(
-      uid: uid,
-      vehicle: vehicle,
-      triggered: triggered,
-    );
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled || !prefs.serviceDueReminders) {
+        try {
+          await _plugin.cancel(id: _idRoadTaxReminder);
+        } catch (_) {}
+        return;
+      }
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
+      await _evaluateRoadTaxReminders(
+        uid: uid,
+        vehicle: vehicle,
+        triggered: triggered,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+      );
+    });
   }
 
   static Future<void> _evaluateRoadTaxReminders({
     required String uid,
     required Vehicle vehicle,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     final status = vehicle.roadTaxStatus();
     final days = vehicle.roadTaxRemainingDays();
@@ -860,40 +989,40 @@ class NotificationService {
 
     if (status == RoadTaxStatus.expired) {
       final key = 'road_tax_expired_${vehicle.id}_$validToStr';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idRoadTaxAlert,
-          inboxId: key,
-          title: '${vehicle.name}: Road Tax Expired',
-          body:
-              'Commercial Road Tax expired on ${Formatters.shortDate(validToStr)}. Renew at the earliest.',
-          type: AppNotificationType.roadTaxDue,
-          isReminder: true,
-          payload: 'road_tax',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idRoadTaxAlert,
+        title: '${vehicle.name}: Road Tax Expired',
+        body:
+            'Commercial Road Tax expired on ${Formatters.shortDate(validToStr)}. Renew at the earliest.',
+        type: AppNotificationType.roadTaxDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'road_tax',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
     if (status == RoadTaxStatus.expiringSoon) {
       final key = 'road_tax_soon_${vehicle.id}_$validToStr';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idRoadTaxAlert,
-          inboxId: key,
-          title: '${vehicle.name}: Road Tax Expiring Soon',
-          body: days == 0
-              ? 'Commercial Road Tax expires today (${Formatters.shortDate(validToStr)}).'
-              : 'Commercial Road Tax expires in $days days (${Formatters.shortDate(validToStr)}).',
-          type: AppNotificationType.roadTaxDue,
-          isReminder: true,
-          payload: 'road_tax',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idRoadTaxAlert,
+        title: '${vehicle.name}: Road Tax Expiring Soon',
+        body: days == 0
+            ? 'Commercial Road Tax expires today (${Formatters.shortDate(validToStr)}).'
+            : 'Commercial Road Tax expires in $days days (${Formatters.shortDate(validToStr)}).',
+        type: AppNotificationType.roadTaxDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'road_tax',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
@@ -918,24 +1047,28 @@ class NotificationService {
   /// Immediately re-evaluates Commercial Permit expiry alerts (5d short / 15d standard threshold).
   static Future<void> evaluatePermitsForVehicle(
     Vehicle vehicle,
-    List<VehiclePermit> permits,
-  ) async {
+    List<VehiclePermit> permits, {
+    bool allowImmediateOsAlerts = true,
+  }) async {
     final uid = SupabaseService.userId;
     if (uid.isEmpty) return;
-    final prefs = CacheService.getNotificationPreferences();
-    if (!prefs.enabled || !prefs.serviceDueReminders) {
-      try {
-        await _plugin.cancel(id: _idPermitReminder);
-      } catch (_) {}
-      return;
-    }
-    final triggered = CacheService.getTriggeredAlertKeys(uid);
-    await _evaluatePermitReminders(
-      uid: uid,
-      vehicle: vehicle,
-      permits: permits,
-      triggered: triggered,
-    );
+    return _withEvalLock(() async {
+      final prefs = CacheService.getNotificationPreferences();
+      if (!prefs.enabled || !prefs.serviceDueReminders) {
+        try {
+          await _plugin.cancel(id: _idPermitReminder);
+        } catch (_) {}
+        return;
+      }
+      final triggered = CacheService.getTriggeredAlertKeys(uid);
+      await _evaluatePermitReminders(
+        uid: uid,
+        vehicle: vehicle,
+        permits: permits,
+        triggered: triggered,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+      );
+    });
   }
 
   static Future<void> _evaluatePermitReminders({
@@ -943,6 +1076,7 @@ class NotificationService {
     required Vehicle vehicle,
     required List<VehiclePermit> permits,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     try {
       await _plugin.cancel(id: _idPermitReminder);
@@ -963,37 +1097,37 @@ class NotificationService {
 
       if (st == VehiclePermitStatus.expired) {
         final key = 'permit_expired_${p.id}_${p.validTo}';
-        if (!triggered.contains(key)) {
-          await CacheService.addTriggeredAlertKey(key, uid);
-          await _showNow(
-            osId: _idPermitAlert,
-            inboxId: key,
-            title: '${vehicle.name}: Permit Expired',
-            body:
-                '$label expired on ${Formatters.shortDate(p.validTo)}. Renew at the earliest.',
-            type: AppNotificationType.permitDue,
-            isReminder: true,
-            payload: 'permits',
-            vehicleId: vehicle.id,
-          );
-        }
+        await _emitAlertOnce(
+          uid: uid,
+          triggered: triggered,
+          key: key,
+          osId: _idPermitAlert,
+          title: '${vehicle.name}: Permit Expired',
+          body:
+              '$label expired on ${Formatters.shortDate(p.validTo)}. Renew at the earliest.',
+          type: AppNotificationType.permitDue,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+          isReminder: true,
+          payload: 'permits',
+          vehicleId: vehicle.id,
+        );
       } else if (st == VehiclePermitStatus.expiringSoon) {
         final key = 'permit_soon_${p.id}_${p.validTo}_${p.alertThresholdDays}';
-        if (!triggered.contains(key)) {
-          await CacheService.addTriggeredAlertKey(key, uid);
-          await _showNow(
-            osId: _idPermitAlert,
-            inboxId: key,
-            title: '${vehicle.name}: Permit Expiring Soon',
-            body: days == 0
-                ? '$label expires today (${Formatters.shortDate(p.validTo)}).'
-                : '$label expires in $days days (${Formatters.shortDate(p.validTo)}).',
-            type: AppNotificationType.permitDue,
-            isReminder: true,
-            payload: 'permits',
-            vehicleId: vehicle.id,
-          );
-        }
+        await _emitAlertOnce(
+          uid: uid,
+          triggered: triggered,
+          key: key,
+          osId: _idPermitAlert,
+          title: '${vehicle.name}: Permit Expiring Soon',
+          body: days == 0
+              ? '$label expires today (${Formatters.shortDate(p.validTo)}).'
+              : '$label expires in $days days (${Formatters.shortDate(p.validTo)}).',
+          type: AppNotificationType.permitDue,
+          allowImmediateOsAlerts: allowImmediateOsAlerts,
+          isReminder: true,
+          payload: 'permits',
+          vehicleId: vehicle.id,
+        );
       } else if (st == VehiclePermitStatus.active ||
           st == VehiclePermitStatus.upcoming) {
         final end = p.validToDateTime;
@@ -1030,51 +1164,52 @@ class NotificationService {
     required Vehicle vehicle,
     required ServiceSummary serviceSummary,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     if (serviceSummary.isOverdue) {
       final key =
           'svc_overdue_${vehicle.id}_${serviceSummary.nextDueKm ?? ""}_${serviceSummary.nextDueDate ?? ""}';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idServiceDueAlert,
-          inboxId: key,
-          title: '${vehicle.name}: Service Overdue',
-          body:
-              'Scheduled maintenance target has passed. Tap to log or update your next service.',
-          type: AppNotificationType.serviceOverdue,
-          isReminder: true,
-          payload: 'service',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idServiceDueAlert,
+        title: '${vehicle.name}: Service Overdue',
+        body:
+            'Scheduled maintenance target has passed. Tap to log or update your next service.',
+        type: AppNotificationType.serviceOverdue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'service',
+        vehicleId: vehicle.id,
+      );
       return;
     }
 
     if (serviceSummary.isDueSoon) {
       final key =
           'svc_due_${vehicle.id}_${serviceSummary.nextDueKm ?? ""}_${serviceSummary.nextDueDate ?? ""}';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        final parts = <String>[];
-        if (serviceSummary.remainingKm != null) {
-          parts.add('${serviceSummary.remainingKm!.round()} km left');
-        }
-        if (serviceSummary.remainingDays != null) {
-          parts.add('${serviceSummary.remainingDays} days left');
-        }
-        final detail = parts.isNotEmpty ? parts.join(' / ') : 'coming up soon';
-        await _showNow(
-          osId: _idServiceDueAlert,
-          inboxId: key,
-          title: '${vehicle.name}: Service Due Soon',
-          body: 'Next maintenance ($detail). Plan your service visit.',
-          type: AppNotificationType.serviceDue,
-          isReminder: true,
-          payload: 'service',
-          vehicleId: vehicle.id,
-        );
+      final parts = <String>[];
+      if (serviceSummary.remainingKm != null) {
+        parts.add('${serviceSummary.remainingKm!.round()} km left');
       }
+      if (serviceSummary.remainingDays != null) {
+        parts.add('${serviceSummary.remainingDays} days left');
+      }
+      final detail = parts.isNotEmpty ? parts.join(' / ') : 'coming up soon';
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idServiceDueAlert,
+        title: '${vehicle.name}: Service Due Soon',
+        body: 'Next maintenance ($detail). Plan your service visit.',
+        type: AppNotificationType.serviceDue,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'service',
+        vehicleId: vehicle.id,
+      );
     }
 
     // Schedule upcoming date-based reminder at 09:00 AM (7 days ahead if possible)
@@ -1109,6 +1244,7 @@ class NotificationService {
     required FuelLog latestLog,
     required int nudgeDays,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     final lastDate = DateTime.tryParse(latestLog.date.split(' ').first);
     if (lastDate == null) return;
@@ -1118,24 +1254,26 @@ class NotificationService {
         DateTime(lastDate.year, lastDate.month, lastDate.day, 18)
             .add(Duration(days: nudgeDays));
 
-    await _plugin.cancel(id: _idFillNudge);
+    try {
+      await _plugin.cancel(id: _idFillNudge);
+    } catch (_) {}
 
     if (now.isAfter(targetDate)) {
       final key = 'fill_nudge_${vehicle.id}_${latestLog.id}_$nudgeDays';
-      if (!triggered.contains(key)) {
-        await CacheService.addTriggeredAlertKey(key, uid);
-        await _showNow(
-          osId: _idFillNudge,
-          inboxId: key,
-          title: 'Time to log a fill-up?',
-          body:
-              'No fuel log recorded for ${vehicle.name} in over $nudgeDays days.',
-          type: AppNotificationType.fillUpNudge,
-          isReminder: true,
-          payload: 'upload',
-          vehicleId: vehicle.id,
-        );
-      }
+      await _emitAlertOnce(
+        uid: uid,
+        triggered: triggered,
+        key: key,
+        osId: _idFillNudge,
+        title: 'Time to log a fill-up?',
+        body:
+            'No fuel log recorded for ${vehicle.name} in over $nudgeDays days.',
+        type: AppNotificationType.fillUpNudge,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
+        isReminder: true,
+        payload: 'upload',
+        vehicleId: vehicle.id,
+      );
     } else {
       await _scheduleInexact(
         osId: _idFillNudge,
@@ -1154,6 +1292,7 @@ class NotificationService {
     required Vehicle vehicle,
     required double totalDistance,
     required Set<String> triggered,
+    required bool allowImmediateOsAlerts,
   }) async {
     const thresholds = [1000, 5000, 10000, 25000, 50000, 100000];
     int? highestReached;
@@ -1163,21 +1302,21 @@ class NotificationService {
     if (highestReached == null) return;
 
     final key = 'milestone_km_${vehicle.id}_$highestReached';
-    if (!triggered.contains(key)) {
-      await CacheService.addTriggeredAlertKey(key, uid);
-      final osId = 3000 + (key.hashCode & 0x0FFF);
-      await _showNow(
-        osId: osId,
-        inboxId: key,
-        title: 'Distance Milestone: $highestReached km!',
-        body:
-            '${vehicle.name} has crossed $highestReached km of tracked distance in Tadren.',
-        type: AppNotificationType.milestone,
-        isReminder: false,
-        payload: 'home',
-        vehicleId: vehicle.id,
-      );
-    }
+    final osId = 3000 + (key.hashCode & 0x0FFF);
+    await _emitAlertOnce(
+      uid: uid,
+      triggered: triggered,
+      key: key,
+      osId: osId,
+      title: 'Distance Milestone: $highestReached km!',
+      body:
+          '${vehicle.name} has crossed $highestReached km of tracked distance in Tadren.',
+      type: AppNotificationType.milestone,
+      allowImmediateOsAlerts: allowImmediateOsAlerts,
+      isReminder: false,
+      payload: 'home',
+      vehicleId: vehicle.id,
+    );
   }
 
   /// Syncs remote announcements / festival wishes from Supabase `app_announcements`.

@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV & PROD Version**: `Tadren - 3.5.1 (36)` (`main` & `feat/v3-dev` synced at `v3.5.1+36`)
+- **Current DEV Version**: `Tadren - 3.5.2 (37)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -480,39 +480,15 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 - [x] **TELEM-01 — Firebase Crashlytics & Analytics (`lib/services/telemetry_service.dart`)**: Added `firebase_core`, `firebase_crashlytics`, `firebase_analytics`, Gradle plugins (`google-services:4.6.0`, `crashlytics:3.0.8`), isolated DEV/PROD `google-services.json`, fatal crash handlers + privacy-safe feature events, and updated `PRIVACY_POLICY.md`.
 - [x] **Verification (`3.4.5+34`)**: Added `test/milestone10_5_test.dart`, verified `dart analyze lib test` (`No issues found!`), `flutter test` (`79/79` passing), and DEV release APK build (`build\app\outputs\flutter-apk\app-dev-release.apk`).
 
-
-Instructions for next step:
-
-Our fuel logger app on play store is now on live. So we're going to proceed with new tadren update release.
-
-1. Prepare all documents and media contents for next update and let me know what you need from my side.
-2. Plan to works for dev chat to prepare sql and app bundle developements.
-3. let dev chat to do all things. I'll do human interaction needed things.
-4. Is it good to release new update now?
-
-1. Old app screenshots and logos are totally different. Get App pages screenshots from this path "C:\Users\arunb\PycharmProjects\FuelLogger-Flutter\store_assets\screenshots\user_inputs".
-2. You have logos already. Prepare feature graphics using login page theme.
-3. While you editing app pages screenshots remove guest mode in login page.
-4. Also remove guest login in production app and change all prod keys in prod app.
-
-Test reviews from "DEV — feat/v3-dev v3.5.0+35" apply this changes on DEV and PROD. Improve user experience. Build PROD bundle for play store update and DEV apk.
-After development test completely.
-For [TARGET: DEV — feat/v3-dev v3.5.0+35] Note: It's not a data test. It's only UI and feature implementation.
-Test reviews and Changes:
-1. Utilities page:
-	- Change days left as "# days Left" instead of "#d OK".
-	- Show lowest days insurance days on insurance card.
-
-2. Fuel cards page:
-	- Need negative value also, user may use fuel card overlimit. So let user to show that negative value. and also let user to toggle on over limit.
-
-3. Reports:
-	- Need to get report for service and trip too. let user to select fuel, service and trip.
-
-4. Settings:
-	- Update user guide with latest features.
-
 ---
+
+    ### Completed in Version 3.5.2 (Build 37 — `feat/v3-dev` DEV ONLY • Milestone 13):
+52. **Milestone 13 — UX Simplification, Theme Modes, Trips Split, Notification Fixes & Fuel Edit/Insights Polish (`3.5.2+37` — DEV ONLY)**:
+- [x] **FIX-13.1 — Notification Dedupe & Zone-Safe Lock (`notification_service.dart`, `garage_provider.dart`)**: Added zone-safe `_withEvalLock` queue + synchronous `_sessionShownKeys` deduplication across all 7 `evaluate*` methods; `GarageProvider.switchVehicle` passes `allowImmediateOsAlerts: false` so vehicle switching never repeats immediate OS chimes/banners.
+- [x] **FEAT-13.1 — `'Standard / Unleaded'` & Fuel Grade Rename (`fuel_type_manager_dialog.dart`, `garage_provider.dart`, `supabase_service.dart`, `cache_service.dart`, `fuel_log.dart`, `016_v3_m13_trips_split_fuel_rename.sql`)**: Restored `'Standard / Unleaded'` default fuel name, added reverse alias color fallback, and added pencil rename button (`ManageFuelTypesDialog`) cascading atomically across `fuel_types`, `fuel_logs`, and local cache while keeping custom hex colors.
+- [x] **UX-13.1 — `Light` / `Dark` / `System` + `Black Mode` (`app_theme.dart`, `theme_provider.dart`, `app.dart`, `settings_view.dart`)**: Renamed theme tiles to `Light | Dark | System`, updated `Dark` to Soft Dark Slate (`#121318`), and added persistent `Black Mode` (`#000000` OLED) switch beneath the theme selector.
+- [x] **FEAT-13.2 & FIX-13.2 — Trip Cost Split, Auto Return Stop, Trip Date & 48dp Switch (`trip.dart`, `trip_item.dart`, `trip_cost_calculator.dart`, `trips_upload_body.dart`, `trip_detail_sheet.dart`)**: Added equal split (`whole` / `selected` items, `2–99` people, `Split Total` / `Per Person Share` / `Your Unsplit Cost`, Copy Split Summary, split pills), auto closing `<Start Location>` return stop (`END • <Point A>`), `Trip Date` picker in Start/Edit Trip, and `48dp` high-contrast Round Trip toggle.
+- [x] **UX-13.2 & Post-QA Requests (`home_view.dart`, `utilities_view.dart`, `logs_view.dart`, `calculations_view.dart`, `mode_toggle_bar.dart`)**: Fixed Home over-limit negative Card Balance (`Formatters.signedCurrency` + Signal Red `OVER LIMIT`), plain labels (`Distance`, `Card Balance`, `Documents`), 2-card Utilities (`VEHICLE & FUEL` / `COMMERCIAL & REPORTS`), `44dp+` hit targets, calm `Marks` cards, 1-strip Trips `+ Add` dock, Signal Red border on `OVERALL TELEMETRY` in Fuel Insights, and `Full Tank` / `Partial Fill` toggle in Fuel Edit dialog (`fuel_fill_flag`).
 
     ### Completed in Version 3.5.1 (Build 36 — `feat/v3-dev` & `main` Synced • Milestone 12 PROD Cutover):
 51. **Milestone 12 — Production Cutover, UX Review Batch, Guest Removal, PROD Key Isolation & Store Media (`3.5.1+36`)**:
@@ -522,7 +498,16 @@ Test reviews and Changes:
 - [x] **PROD-01, PROD-02 & MEDIA-01 (`login_view.dart`, `auth_provider.dart`, `env_prod.dart`, `store_assets/`)**: Strictly hid `'Continue as Guest (Offline)'` and blocked `AuthProvider.continueAsGuest()` when `!AppConfig.isDev`; verified isolated PROD keys (`hjprefmnofrqyjocihto`, Web Client `376743404421-kuj7117qutn4svh9lff4o3i97tom44br...`, `tadren-prod` `com.fuellogger.app`); regenerated `01_home.png`–`06_login.png` (guest CTA removed) and Login-themed `feature_graphic_1024x500.png`.
 - [x] **PROD-03 Verification, Backup, Archive & Release Cutover (`3.5.1+36`)**: Exported pre-cutover PROD backup (`FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`), applied `001`–`015` to PROD (`min_supported_build = 24`), passed `dart analyze lib test` (`No issues found!`) + `106/106` `flutter test` cases (`test/milestone12_test.dart` + full suite), built DEV APK + signed obfuscated PROD `.aab` (`FuelLogger-Backups\v3.5.1-build36\`), merged `feat/v3-dev` -> `main`, and tagged `v3.5.1-build36`.
 
-
+Test review:
+1. Notification repeated every time while switching vehicles
+2. Change fuel type "Standard petrol" in "standard / Unleaded"
+3. Let user change fuel type name added fuel type
+4. Theme name change to "light, dark and system". Also add "Black mode" for Dark theme.
+5. Add split options in trip logs. let user choose which one is need to split or whole trip cost.
+6. Trip logs round trip not showing same place on trip items as END point B. Also let user to choose date for that trip because user may update after trip. and round trip button not fully visible on edit trip option.
+7. Refer UI test result.md once and plan everything for develop.
+8. User wants looks simple UI. Think and suggest me.
+Once confirm before update plannings.md 
 
 
 

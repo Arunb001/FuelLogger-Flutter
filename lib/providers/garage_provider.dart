@@ -30,6 +30,7 @@ class GarageProvider extends ChangeNotifier {
   List<Trip> _trips = [];
   String? _lastTripError;
   String? _lastFuelCardError;
+  String? _lastFuelTypeError;
   final List<Future<void>> _inFlightTypeOps = [];
   TelemetrySummary _summary = TelemetrySummary.empty();
   ServiceSummary _serviceSummary = ServiceSummary.empty();
@@ -56,6 +57,7 @@ class GarageProvider extends ChangeNotifier {
     _trips = [];
     _lastTripError = null;
     _lastFuelCardError = null;
+    _lastFuelTypeError = null;
     _summary = TelemetrySummary.empty();
     _serviceSummary = ServiceSummary.empty();
     _fuelTypes = CacheService.getCachedFuelTypes();
@@ -196,6 +198,7 @@ class GarageProvider extends ChangeNotifier {
   List<Trip> get trips => _trips;
   String? get lastTripError => _lastTripError;
   String? get lastFuelCardError => _lastFuelCardError;
+  String? get lastFuelTypeError => _lastFuelTypeError;
 
   void clearTripError() {
     _lastTripError = null;
@@ -203,6 +206,10 @@ class GarageProvider extends ChangeNotifier {
 
   void clearFuelCardError() {
     _lastFuelCardError = null;
+  }
+
+  void clearFuelTypeError() {
+    _lastFuelTypeError = null;
   }
 
   Trip? get openTripForActiveVehicle {
@@ -413,11 +420,13 @@ class GarageProvider extends ChangeNotifier {
     _trips = cachedTrips.isNotEmpty ? _sortTrips(cachedTrips) : [];
     notifyListeners();
 
-    // Revalidate with cloud
-    await _loadLogsForActiveVehicle();
+    // Revalidate with cloud (suppress immediate OS chimes while switching vehicles)
+    await _loadLogsForActiveVehicle(allowImmediateOsAlerts: false);
   }
 
-  Future<void> _loadLogsForActiveVehicle() async {
+  Future<void> _loadLogsForActiveVehicle({
+    bool allowImmediateOsAlerts = true,
+  }) async {
     if (_activeVehicle == null) {
       _fuelLogs = [];
       _serviceLogs = [];
@@ -459,6 +468,7 @@ class GarageProvider extends ChangeNotifier {
         serviceSummary: _serviceSummary,
         insurances: _insurances,
         permits: _permits,
+        allowImmediateOsAlerts: allowImmediateOsAlerts,
       );
       notifyListeners();
       return;
@@ -494,6 +504,7 @@ class GarageProvider extends ChangeNotifier {
       serviceSummary: _serviceSummary,
       insurances: _insurances,
       permits: _permits,
+      allowImmediateOsAlerts: allowImmediateOsAlerts,
     );
     notifyListeners();
   }
@@ -1442,6 +1453,38 @@ class GarageProvider extends ChangeNotifier {
     return true;
   }
 
+  /// Ensures a round trip with at least one destination stop ends at `startLocation`.
+  Future<Trip> _ensureRoundTripEndStopIfNeeded(
+    Trip trip,
+    String vehicleId,
+  ) async {
+    final cleanStart = trip.startLocation.trim();
+    final locItems = trip.locationItems;
+    if (!trip.isRoundTrip || cleanStart.isEmpty || locItems.isEmpty) {
+      return trip;
+    }
+    final lastStop = locItems.last.title.trim();
+    if (lastStop.toLowerCase() == cleanStart.toLowerCase()) {
+      return trip;
+    }
+    final returnStop = TripItem(
+      id: '',
+      tripId: trip.id,
+      userId: SupabaseService.userId,
+      itemOrder: trip.nextItemOrder,
+      itemType: TripItemType.location,
+      title: cleanStart,
+    );
+    final created = await SupabaseService.addTripItem(
+      returnStop,
+      vehicleId: vehicleId,
+    );
+    if (created == null) {
+      return trip;
+    }
+    return trip.copyWith(items: [...trip.sortedItems, created]);
+  }
+
   Future<bool> closeTrip(
     String tripId, {
     required double endOdometer,
@@ -1464,8 +1507,12 @@ class GarageProvider extends ChangeNotifier {
 
     final vehicleId =
         _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final preparedTarget = await _ensureRoundTripEndStopIfNeeded(
+      target,
+      vehicleId,
+    );
     final breakdown = TripCostCalculator.calculate(
-      trip: target,
+      trip: preparedTarget,
       vehicleFuelLogs: _fuelLogs,
       vehicleServiceLogs: _serviceLogs,
       vehicleSummary: _summary,
@@ -1541,6 +1588,7 @@ class GarageProvider extends ChangeNotifier {
     bool clearEndOdometer = false,
     double? usedFuelCostOverride,
     bool clearUsedFuelCostOverride = false,
+    DateTime? startedAt,
   }) async {
     _lastTripError = null;
     if (_activeVehicle == null) return false;
@@ -1554,6 +1602,7 @@ class GarageProvider extends ChangeNotifier {
     final nextEndOdo =
         clearEndOdometer ? null : (endOdometer ?? target.endOdometer);
     final nextRoundTrip = isRoundTrip ?? target.isRoundTrip;
+    final nextStartedAt = startedAt ?? target.startedAt;
 
     if (nextName.isEmpty || nextStartLoc.isEmpty || nextStartOdo < 0) {
       _lastTripError = 'Trip name, start location, and valid odometer are required.';
@@ -1578,6 +1627,7 @@ class GarageProvider extends ChangeNotifier {
       usedFuelCostOverride: usedFuelCostOverride,
       clearUsedFuelCostOverride:
           clearUsedFuelCostOverride && usedFuelCostOverride == null,
+      startedAt: nextStartedAt,
     );
 
     final double? nextComputedFuel;
@@ -1610,6 +1660,9 @@ class GarageProvider extends ChangeNotifier {
       'computed_used_fuel_cost': nextComputedFuel,
       'used_fuel_is_estimated': nextIsEstimated,
     };
+    if (startedAt != null) {
+      payload['started_at'] = nextStartedAt.toUtc().toIso8601String();
+    }
     if (usedFuelCostOverride != null) {
       payload['used_fuel_cost_override'] =
           double.parse(usedFuelCostOverride.toStringAsFixed(2));
@@ -1626,16 +1679,82 @@ class GarageProvider extends ChangeNotifier {
       return false;
     }
 
-    final updated = previewTrip.copyWith(
+    var updated = previewTrip.copyWith(
       computedUsedFuelCost: nextComputedFuel,
       clearComputedUsedFuelCost: nextComputedFuel == null,
       usedFuelIsEstimated: nextIsEstimated,
+      updatedAt: DateTime.now(),
+    );
+    if (updated.isClosed) {
+      updated = await _ensureRoundTripEndStopIfNeeded(updated, vehicleId);
+    }
+    _trips = _sortTrips(
+      _trips.map((t) => t.id == tripId ? updated : t).toList(),
+    );
+    await CacheService.saveCachedTrips(vehicleId, _trips);
+    notifyListeners();
+    return true;
+  }
+
+  /// Updates equal-split configuration (`splitMode`, `splitCount`,
+  /// `splitIncludeFuel`, `splitIncludeService`, and per-expense `splitItemIds`).
+  Future<bool> updateTripSplit(
+    String tripId, {
+    required String splitMode,
+    required int splitCount,
+    required bool splitIncludeFuel,
+    required bool splitIncludeService,
+    Set<String>? splitItemIds,
+  }) async {
+    _lastTripError = null;
+    if (_activeVehicle == null) return false;
+    final target = tripById(tripId);
+    if (target == null) return false;
+
+    final vehicleId =
+        _activeVehicle!.id.isNotEmpty ? _activeVehicle!.id : 'local_primary';
+    final safeMode = Trip.normalizeSplitMode(splitMode);
+    final safeCount = Trip.clampSplitCount(splitCount);
+
+    final ok = await SupabaseService.updateTripSplit(
+      tripId,
+      vehicleId,
+      splitMode: safeMode,
+      splitCount: safeCount,
+      splitIncludeFuel: splitIncludeFuel,
+      splitIncludeService: splitIncludeService,
+      splitItemIds: splitItemIds,
+    );
+    if (!ok) {
+      _lastTripError = SupabaseService.lastTripError;
+      return false;
+    }
+
+    final updatedItems = splitItemIds == null
+        ? target.items
+        : target.items
+            .map(
+              (item) => item.copyWith(
+                isSplit: item.isExpense && splitItemIds.contains(item.id),
+              ),
+            )
+            .toList();
+    final updated = target.copyWith(
+      splitMode: safeMode,
+      splitCount: safeCount,
+      splitIncludeFuel: splitIncludeFuel,
+      splitIncludeService: splitIncludeService,
+      items: updatedItems,
       updatedAt: DateTime.now(),
     );
     _trips = _sortTrips(
       _trips.map((t) => t.id == tripId ? updated : t).toList(),
     );
     await CacheService.saveCachedTrips(vehicleId, _trips);
+    TelemetryService.logEvent('trip_split_updated', {
+      'split_mode': safeMode,
+      'split_count': safeCount,
+    });
     notifyListeners();
     return true;
   }
@@ -2185,13 +2304,21 @@ class GarageProvider extends ChangeNotifier {
       }
     }
 
+    String normalizeCanonicalFuel(String raw) {
+      final clean = raw.trim();
+      final lower = clean.toLowerCase();
+      if (lower == 'standard petrol' || lower == 'standard / unleaded') {
+        return FuelLog.defaultFuelType;
+      }
+      return clean;
+    }
+
     if (cloudTypes != null && cloudTypes.isNotEmpty) {
       for (final item in cloudTypes) {
         final rawName = item['name']!;
         final color = item['color']!;
-        final name =
-            (rawName == 'Standard / Unleaded') ? 'Standard petrol' : rawName;
-        if (!remainingPendingLower.contains(name.toLowerCase().trim())) {
+        final name = normalizeCanonicalFuel(rawName);
+        if (!remainingPendingLower.contains(name.toLowerCase())) {
           addUnique(name);
           await CacheService.setFuelColorHex(name, color, uid);
         }
@@ -2200,14 +2327,13 @@ class GarageProvider extends ChangeNotifier {
       // Cloud returned empty rows: seed from logs ONLY for first-time / legacy migration.
       if (hadSavedLocal) {
         for (final c in CacheService.getCachedFuelTypes(uid)) {
-          final name = (c == 'Standard / Unleaded') ? 'Standard petrol' : c;
-          addUnique(name);
+          addUnique(normalizeCanonicalFuel(c));
         }
       } else {
         for (final l in logs) {
           final lt = l.fuelType.trim();
           if (lt.isEmpty) continue;
-          final name = (lt == 'Standard / Unleaded') ? 'Standard petrol' : lt;
+          final name = normalizeCanonicalFuel(lt);
           final lower = name.toLowerCase();
           if (!remainingPendingLower.contains(lower) && seenLower.add(lower)) {
             result.add(name);
@@ -2222,29 +2348,102 @@ class GarageProvider extends ChangeNotifier {
       // without resurrecting deleted types from historical logs.
       if (hadSavedLocal) {
         for (final c in CacheService.getCachedFuelTypes(uid)) {
-          final name = (c == 'Standard / Unleaded') ? 'Standard petrol' : c;
-          addUnique(name);
+          addUnique(normalizeCanonicalFuel(c));
         }
       } else {
         for (final l in logs) {
           final lt = l.fuelType.trim();
           if (lt.isEmpty) continue;
-          final name = (lt == 'Standard / Unleaded') ? 'Standard petrol' : lt;
-          addUnique(name);
+          addUnique(normalizeCanonicalFuel(lt));
         }
       }
     }
 
-    // For a brand new user with 0 entries, ensure at least ONE default fuel: "Standard petrol"
+    // For a brand new user with 0 entries, ensure at least ONE default fuel: "Standard / Unleaded"
     if (result.isEmpty) {
-      result.add('Standard petrol');
-      await SupabaseService.addCloudFuelType('Standard petrol', '#FF5252');
-      await CacheService.setFuelColorHex('Standard petrol', '#FF5252', uid);
+      result.add(FuelLog.defaultFuelType);
+      await SupabaseService.addCloudFuelType(FuelLog.defaultFuelType, '#FF5252');
+      await CacheService.setFuelColorHex(
+        FuelLog.defaultFuelType,
+        '#FF5252',
+        uid,
+      );
     }
 
     _fuelTypes = result;
     await CacheService.saveCachedFuelTypes(_fuelTypes, uid);
     notifyListeners();
+  }
+
+  /// Renames [oldName] -> [newName] across cloud `fuel_types`, historical
+  /// `fuel_logs` across all vehicles, local cache & colors, active `_fuelLogs`,
+  /// and recomputed telemetry summary.
+  Future<bool> renameFuelType(String oldName, String newName) async {
+    _lastFuelTypeError = null;
+    final oldClean = oldName.trim();
+    final newClean = newName.trim();
+    if (oldClean.isEmpty || newClean.isEmpty) {
+      _lastFuelTypeError = 'Fuel type name cannot be empty.';
+      return false;
+    }
+    if (oldClean == newClean) {
+      return true;
+    }
+
+    final oldLower = oldClean.toLowerCase();
+    final newLower = newClean.toLowerCase();
+    final duplicate = _fuelTypes.any((existing) {
+      final lower = existing.trim().toLowerCase();
+      return lower == newLower && lower != oldLower;
+    });
+    if (duplicate) {
+      _lastFuelTypeError = '"$newClean" already exists in fuel types.';
+      return false;
+    }
+
+    await _drainInFlightTypeOps();
+    final uid = SupabaseService.userId;
+
+    final cloudOk =
+        await SupabaseService.renameCloudFuelType(oldClean, newClean);
+    if (!cloudOk) {
+      _lastFuelTypeError =
+          'Could not rename "$oldClean". Please check your connection and try again.';
+      return false;
+    }
+
+    await CacheService.renameFuelTypeInCache(oldClean, newClean, uid);
+
+    final updatedTypes = <String>[];
+    final seenLower = <String>{};
+    for (final ft in _fuelTypes) {
+      final candidate =
+          ft.trim().toLowerCase() == oldLower ? newClean : ft.trim();
+      if (candidate.isNotEmpty && seenLower.add(candidate.toLowerCase())) {
+        updatedTypes.add(candidate);
+      }
+    }
+    if (!seenLower.contains(newLower)) {
+      updatedTypes.add(newClean);
+    }
+    _fuelTypes = updatedTypes;
+
+    var logsChanged = false;
+    _fuelLogs = _fuelLogs.map((log) {
+      if (log.fuelType.trim().toLowerCase() == oldLower &&
+          log.fuelType != newClean) {
+        logsChanged = true;
+        return log.copyWith(fuelType: newClean);
+      }
+      return log;
+    }).toList();
+    if (logsChanged || _fuelLogs.isNotEmpty) {
+      _summary = TelemetryEngine.computeSummary(_fuelLogs);
+    }
+
+    TelemetryService.logEvent('fuel_type_renamed');
+    notifyListeners();
+    return true;
   }
 
   void addCustomFuelType(String name) {

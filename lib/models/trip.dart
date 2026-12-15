@@ -17,6 +17,23 @@ enum TripStatus {
 
 /// Vehicle-scoped trip accounting record persisted in `public.trips`.
 class Trip {
+  static const String splitModeNone = 'none';
+  static const String splitModeWhole = 'whole';
+  static const String splitModeSelected = 'selected';
+
+  static String normalizeSplitMode(dynamic raw) {
+    final s = raw?.toString().trim().toLowerCase() ?? '';
+    if (s == splitModeWhole) return splitModeWhole;
+    if (s == splitModeSelected) return splitModeSelected;
+    return splitModeNone;
+  }
+
+  static int clampSplitCount(int count) {
+    if (count < 2) return 2;
+    if (count > 99) return 99;
+    return count;
+  }
+
   final String id;
   final String userId;
   final String vehicleId;
@@ -29,6 +46,10 @@ class Trip {
   final double? usedFuelCostOverride;
   final double? computedUsedFuelCost;
   final bool usedFuelIsEstimated;
+  final String splitMode;
+  final int splitCount;
+  final bool splitIncludeFuel;
+  final bool splitIncludeService;
   final DateTime startedAt;
   final DateTime? endedAt;
   final DateTime? createdAt;
@@ -48,16 +69,23 @@ class Trip {
     this.usedFuelCostOverride,
     this.computedUsedFuelCost,
     this.usedFuelIsEstimated = false,
+    this.splitMode = splitModeNone,
+    int splitCount = 2,
+    this.splitIncludeFuel = true,
+    this.splitIncludeService = true,
     required this.startedAt,
     this.endedAt,
     this.createdAt,
     this.updatedAt,
     this.items = const [],
-  });
+  }) : splitCount = splitCount < 2 ? 2 : (splitCount > 99 ? 99 : splitCount);
 
   bool get isOpen => status == TripStatus.open;
   bool get isClosed => status == TripStatus.closed;
   bool get hasUsedFuelOverride => usedFuelCostOverride != null;
+  bool get isWholeSplit => normalizeSplitMode(splitMode) == splitModeWhole;
+  bool get isSelectedSplit => normalizeSplitMode(splitMode) == splitModeSelected;
+  bool get isSplitEnabled => isWholeSplit || isSelectedSplit;
 
   /// Effective used fuel cost honoring manual override before computed fuel cost.
   double get effectiveUsedFuelCost =>
@@ -178,6 +206,22 @@ class Trip {
     return double.tryParse(raw.toString().trim());
   }
 
+  static int? _parseNullableInt(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw.toString().trim());
+  }
+
+  static bool _parseBool(dynamic raw, [bool fallback = false]) {
+    if (raw == null) return fallback;
+    if (raw is bool) return raw;
+    final s = raw.toString().trim().toLowerCase();
+    if (s == 'true' || s == '1') return true;
+    if (s == 'false' || s == '0') return false;
+    return fallback;
+  }
+
   factory Trip.fromJson(Map<String, dynamic> json) {
     final rawItems = json['trip_items'] ?? json['items'];
     final parsedItems = <TripItem>[];
@@ -209,6 +253,10 @@ class Trip {
       computedUsedFuelCost:
           _parseNullableDouble(json['computed_used_fuel_cost']),
       usedFuelIsEstimated: json['used_fuel_is_estimated'] == true,
+      splitMode: normalizeSplitMode(json['split_mode']),
+      splitCount: clampSplitCount(_parseNullableInt(json['split_count']) ?? 2),
+      splitIncludeFuel: _parseBool(json['split_include_fuel'], true),
+      splitIncludeService: _parseBool(json['split_include_service'], true),
       startedAt: json['started_at'] != null
           ? (DateTime.tryParse(json['started_at'].toString()) ?? DateTime.now())
           : DateTime.now(),
@@ -246,6 +294,10 @@ class Trip {
           ? double.parse(computedUsedFuelCost!.toStringAsFixed(2))
           : null,
       'used_fuel_is_estimated': usedFuelIsEstimated,
+      'split_mode': normalizeSplitMode(splitMode),
+      'split_count': clampSplitCount(splitCount),
+      'split_include_fuel': splitIncludeFuel,
+      'split_include_service': splitIncludeService,
       'started_at': startedAt.toUtc().toIso8601String(),
       'ended_at': endedAt?.toUtc().toIso8601String(),
     };
@@ -283,6 +335,10 @@ class Trip {
     double? computedUsedFuelCost,
     bool clearComputedUsedFuelCost = false,
     bool? usedFuelIsEstimated,
+    String? splitMode,
+    int? splitCount,
+    bool? splitIncludeFuel,
+    bool? splitIncludeService,
     DateTime? startedAt,
     DateTime? endedAt,
     bool clearEndedAt = false,
@@ -307,6 +363,14 @@ class Trip {
           ? null
           : (computedUsedFuelCost ?? this.computedUsedFuelCost),
       usedFuelIsEstimated: usedFuelIsEstimated ?? this.usedFuelIsEstimated,
+      splitMode: splitMode != null
+          ? normalizeSplitMode(splitMode)
+          : this.splitMode,
+      splitCount: splitCount != null
+          ? clampSplitCount(splitCount)
+          : this.splitCount,
+      splitIncludeFuel: splitIncludeFuel ?? this.splitIncludeFuel,
+      splitIncludeService: splitIncludeService ?? this.splitIncludeService,
       startedAt: startedAt ?? this.startedAt,
       endedAt: clearEndedAt ? null : (endedAt ?? this.endedAt),
       createdAt: createdAt ?? this.createdAt,

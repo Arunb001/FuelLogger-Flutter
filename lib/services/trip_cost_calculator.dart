@@ -30,6 +30,12 @@ class TripCostBreakdown {
   final double totalTripCost;
   final Map<String, double> categoryTotals;
   final double? appliedCostPerKm;
+  final bool isSplitEnabled;
+  final int splitCount;
+  final double splitTotal;
+  final double perPersonShare;
+  final double yourUnsplitCost;
+  final double yourTotalShare;
 
   const TripCostBreakdown({
     this.tripDistanceKm = 0.0,
@@ -45,6 +51,12 @@ class TripCostBreakdown {
     this.totalTripCost = 0.0,
     this.categoryTotals = const {},
     this.appliedCostPerKm,
+    this.isSplitEnabled = false,
+    this.splitCount = 2,
+    this.splitTotal = 0.0,
+    this.perPersonShare = 0.0,
+    this.yourUnsplitCost = 0.0,
+    this.yourTotalShare = 0.0,
   });
 
   /// Non-zero spend breakdown suitable for charts (`Used Fuel`, `Service`, categories).
@@ -232,6 +244,8 @@ class TripCostCalculator {
     double linkedFuelPumpSpend = 0.0;
     double serviceCost = 0.0;
     double expensesCost = 0.0;
+    double selectedExpenseCost = 0.0;
+    double unsplitExpenseCost = 0.0;
     final categoryTotals = <String, double>{
       for (final category in TripItem.expenseCategories) category: 0.0,
     };
@@ -254,6 +268,11 @@ class TripCostCalculator {
         categoryTotals[category] =
             _round2((categoryTotals[category] ?? 0.0) + item.amount);
         expensesCost += item.amount;
+        if (item.isSplit) {
+          selectedExpenseCost += item.amount;
+        } else {
+          unsplitExpenseCost += item.amount;
+        }
       }
     }
 
@@ -380,6 +399,35 @@ class TripCostCalculator {
     final totalTripCost =
         _round2(effectiveUsedFuelCost + serviceCost + expensesCost);
 
+    final safeSplitMode = Trip.normalizeSplitMode(trip.splitMode);
+    final safeSplitCount = Trip.clampSplitCount(trip.splitCount);
+    final isSplitEnabled = safeSplitMode != Trip.splitModeNone;
+
+    double splitTotal = 0.0;
+    double perPersonShare = 0.0;
+    double yourUnsplitCost = totalTripCost;
+    double yourTotalShare = totalTripCost;
+
+    if (safeSplitMode == Trip.splitModeWhole) {
+      splitTotal = totalTripCost;
+      perPersonShare = _round2(splitTotal / safeSplitCount);
+      yourUnsplitCost = 0.0;
+      yourTotalShare = perPersonShare;
+    } else if (safeSplitMode == Trip.splitModeSelected) {
+      splitTotal = _round2(
+        (trip.splitIncludeFuel ? effectiveUsedFuelCost : 0.0) +
+            (trip.splitIncludeService ? serviceCost : 0.0) +
+            selectedExpenseCost,
+      );
+      perPersonShare = _round2(splitTotal / safeSplitCount);
+      yourUnsplitCost = _round2(
+        (!trip.splitIncludeFuel ? effectiveUsedFuelCost : 0.0) +
+            (!trip.splitIncludeService ? serviceCost : 0.0) +
+            unsplitExpenseCost,
+      );
+      yourTotalShare = _round2(perPersonShare + yourUnsplitCost);
+    }
+
     return TripCostBreakdown(
       tripDistanceKm: tripDistanceKm,
       usedFuelCost: computedUsedFuelCost,
@@ -394,6 +442,12 @@ class TripCostCalculator {
       totalTripCost: totalTripCost,
       categoryTotals: categoryTotals,
       appliedCostPerKm: appliedCostPerKm,
+      isSplitEnabled: isSplitEnabled,
+      splitCount: safeSplitCount,
+      splitTotal: splitTotal,
+      perPersonShare: perPersonShare,
+      yourUnsplitCost: yourUnsplitCost,
+      yourTotalShare: yourTotalShare,
     );
   }
 

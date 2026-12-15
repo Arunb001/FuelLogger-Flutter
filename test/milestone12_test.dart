@@ -141,10 +141,10 @@ void main() {
   });
 
   group('Milestone 12 Unit Tests — Formatters, Over-Limit, Trips Reports & PROD Isolation', () {
-    test('AppVersion is bumped cleanly to 3.5.1 (36)', () {
-      expect(AppVersion.appVersion, '3.5.1');
-      expect(AppVersion.buildNumber, 36);
-      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
+    test('AppVersion is bumped cleanly to 3.5.2 (37)', () {
+      expect(AppVersion.appVersion, '3.5.2');
+      expect(AppVersion.buildNumber, 37);
+      expect(AppVersion.display, 'Tadren - 3.5.2 (37)');
     });
 
     test('UX-12.2: Formatters.signedCurrency handles negative, zero, positive & NaN cleanly', () {

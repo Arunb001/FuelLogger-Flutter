@@ -62,6 +62,7 @@ class TripItem {
   final String? serviceLogId;
   final String? expenseCategory;
   final double amount;
+  final bool isSplit;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -76,6 +77,7 @@ class TripItem {
     this.serviceLogId,
     this.expenseCategory,
     this.amount = 0.0,
+    this.isSplit = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -118,6 +120,15 @@ class TripItem {
     return int.tryParse(raw.toString().trim()) ?? fallback;
   }
 
+  static bool _parseBool(dynamic raw, [bool fallback = false]) {
+    if (raw == null) return fallback;
+    if (raw is bool) return raw;
+    final s = raw.toString().trim().toLowerCase();
+    if (s == 'true' || s == '1') return true;
+    if (s == 'false' || s == '0') return false;
+    return fallback;
+  }
+
   factory TripItem.fromJson(Map<String, dynamic> json) {
     final itemType = TripItemType.fromKey(json['item_type']);
     return TripItem(
@@ -133,6 +144,7 @@ class TripItem {
           ? normalizeExpenseCategory(json['expense_category'])
           : null,
       amount: _parseDouble(json['amount']),
+      isSplit: _parseBool(json['is_split'], false),
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString())
           : null,
@@ -162,6 +174,7 @@ class TripItem {
       'service_log_id': cleanServiceId,
       'expense_category': cleanCategory,
       'amount': double.parse(amount.toStringAsFixed(2)),
+      'is_split': isSplit,
     };
   }
 
@@ -193,6 +206,7 @@ class TripItem {
     String? expenseCategory,
     bool clearExpenseCategory = false,
     double? amount,
+    bool? isSplit,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -210,6 +224,7 @@ class TripItem {
           ? null
           : (expenseCategory ?? this.expenseCategory),
       amount: amount ?? this.amount,
+      isSplit: isSplit ?? this.isSplit,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

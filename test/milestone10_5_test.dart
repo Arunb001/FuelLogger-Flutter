@@ -69,15 +69,19 @@ void main() {
       expect(AppSemanticColors.light.costAmber, const Color(0xFF8A5200));
       expect(AppSemanticColors.light.textMuted, const Color(0xFF6B6B70));
       expect(AppSemanticColors.light.inputBorder, const Color(0xFF85857F));
-      expect(AppSemanticColors.dark.inputBorder, const Color(0xFF6A6A76));
-      expect(AppSemanticColors.dark.cardBorder, Colors.transparent);
+      expect(AppSemanticColors.dark.inputBorder, const Color(0xFF6E7385));
+      expect(AppSemanticColors.black.inputBorder, const Color(0xFF6A6A76));
+      expect(AppSemanticColors.black.cardBorder, Colors.transparent);
 
       final lightInput = AppTheme.lightTheme.inputDecorationTheme.enabledBorder
           as OutlineInputBorder;
       final darkInput = AppTheme.darkTheme.inputDecorationTheme.enabledBorder
           as OutlineInputBorder;
+      final blackInput = AppTheme.blackTheme.inputDecorationTheme.enabledBorder
+          as OutlineInputBorder;
       expect(lightInput.borderSide.color, const Color(0xFF85857F));
-      expect(darkInput.borderSide.color, const Color(0xFF6A6A76));
+      expect(darkInput.borderSide.color, const Color(0xFF6E7385));
+      expect(blackInput.borderSide.color, const Color(0xFF6A6A76));
     });
 
     test('BUG-02: Retired fuel & service types do not resurrect on refresh', () async {
@@ -89,7 +93,7 @@ void main() {
           vehicleId: 'local_primary',
           runId: 1,
           date: '2026-12-01',
-          fuelType: 'Standard petrol',
+          fuelType: 'Standard / Unleaded',
           fuelCost: 500,
           litersToFill: 5,
           fromOdometer: 1000,
@@ -108,14 +112,14 @@ void main() {
       ];
 
       await garage.syncFuelTypesWithCloudAndLogs(fuelLogs);
-      expect(garage.fuelTypes, containsAll(['Standard petrol', 'XP95']));
+      expect(garage.fuelTypes, containsAll(['Standard / Unleaded', 'XP95']));
 
       garage.removeCustomFuelType('XP95');
       expect(garage.fuelTypes, isNot(contains('XP95')));
 
       // Refresh / resync must keep retired XP95 out of active pickers.
       await garage.syncFuelTypesWithCloudAndLogs(fuelLogs);
-      expect(garage.fuelTypes, ['Standard petrol']);
+      expect(garage.fuelTypes, ['Standard / Unleaded']);
 
       // Service types follow the exact same retirement persistence rule.
       final serviceLogs = [
@@ -172,7 +176,7 @@ void main() {
             fromOdometer: 1200,
           ),
         ]);
-        await CacheService.saveCachedFuelTypes(['Standard petrol', 'XP95']);
+        await CacheService.saveCachedFuelTypes(['Standard / Unleaded', 'XP95']);
         final garage = GarageProvider();
 
         await tester.pumpWidget(
@@ -205,7 +209,7 @@ void main() {
         await tester.tap(find.text('Remove'));
         await tester.pumpAndSettle();
 
-        expect(garage.fuelTypes, ['Standard petrol']);
+        expect(garage.fuelTypes, ['Standard / Unleaded']);
 
         // Close dialog and inspect Edit Fill-Up on Marks for retired XP95 log.
         await tester.tap(find.text('Done'));
@@ -216,7 +220,8 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.textContaining('XP95'), findsOneWidget);
+        expect(find.text('#1 • XP95'), findsOneWidget);
+        expect(find.textContaining('XP95'), findsWidgets);
         await tester.tap(find.textContaining('#1').first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Edit Entry'));

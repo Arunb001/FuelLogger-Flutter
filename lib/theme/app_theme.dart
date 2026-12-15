@@ -45,8 +45,26 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   BoxBorder? get cardBoxBorder =>
       isBorderless ? null : Border.all(color: cardBorder, width: 1);
 
-  /// A2 Darker — Pure OLED Obsidian (borderless cards on pitch black void)
+  /// Soft Dark Slate — Low-glare slate surfaces with crisp 1px borders
   static const AppSemanticColors dark = AppSemanticColors(
+    canvasBg: Color(0xFF121318),
+    surfaceCard: Color(0xFF1B1C24),
+    surfaceElevated: Color(0xFF232530),
+    cardBorder: Color(0xFF2A2D39),
+    subtleBorder: Color(0xFF2A2D39),
+    textPrimary: Color(0xFFFFFFFF),
+    textSecondary: Color(0xFFB8BCC8),
+    textMuted: Color(0xFF8C90A0),
+    accentPrimary: Color(0xFFE63946),
+    mileageGreen: Color(0xFF3DDC84),
+    distanceBlue: Color(0xFF4EA8DE),
+    costAmber: Color(0xFFFFB020),
+    navBarBg: Color(0xFF15161D),
+    inputBorder: Color(0xFF6E7385),
+  );
+
+  /// Pure OLED Obsidian — Pitch #000000 void with borderless cards
+  static const AppSemanticColors black = AppSemanticColors(
     canvasBg: Color(0xFF000000),
     surfaceCard: Color(0xFF0E0E12),
     surfaceElevated: Color(0xFF17171D),
@@ -268,6 +286,7 @@ class AppTheme {
   };
 
   static ThemeData get darkTheme => _buildTheme(Brightness.dark, AppSemanticColors.dark);
+  static ThemeData get blackTheme => _buildTheme(Brightness.dark, AppSemanticColors.black);
   static ThemeData get lightTheme => _buildTheme(Brightness.light, AppSemanticColors.light);
 
   static ThemeData _buildTheme(Brightness brightness, AppSemanticColors colors) {
@@ -284,6 +303,9 @@ class AppTheme {
       brightness: brightness,
       fontFamily: AppTextStyles.displayFontFamily,
       scaffoldBackgroundColor: colors.canvasBg,
+      canvasColor: colors.surfaceCard,
+      cardColor: colors.surfaceCard,
+      dividerColor: colors.subtleBorder,
       primaryColor: colors.accentPrimary,
       extensions: [colors],
       colorScheme: ColorScheme(
@@ -296,6 +318,7 @@ class AppTheme {
         onError: Colors.white,
         surface: colors.surfaceCard,
         onSurface: colors.textPrimary,
+        onSurfaceVariant: colors.textSecondary,
         surfaceContainerHighest: colors.surfaceElevated,
         outline: colors.subtleBorder,
       ),
@@ -327,9 +350,9 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: colors.surfaceElevated,
-        selectedColor: colors.accentPrimary.withOpacity(isDark ? 0.22 : 0.14),
+        selectedColor: colors.accentPrimary.withValues(alpha: isDark ? 0.22 : 0.14),
         secondarySelectedColor:
-            colors.accentPrimary.withOpacity(isDark ? 0.22 : 0.14),
+            colors.accentPrimary.withValues(alpha: isDark ? 0.22 : 0.14),
         checkmarkColor: colors.accentPrimary,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         shape: RoundedRectangleBorder(
@@ -356,6 +379,36 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           color: isDark ? Colors.white : colors.accentPrimary,
         ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return colors.textMuted.withValues(alpha: 0.55);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return Colors.white;
+          }
+          return isDark ? const Color(0xFFD2D5E0) : const Color(0xFF5C5C62);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return colors.surfaceElevated.withValues(alpha: 0.45);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return colors.accentPrimary;
+          }
+          return colors.surfaceElevated;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return colors.subtleBorder;
+          }
+          if (states.contains(WidgetState.selected)) {
+            return colors.accentPrimary;
+          }
+          return colors.inputBorder;
+        }),
+        trackOutlineWidth: const WidgetStatePropertyAll(1.1),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surfaceCard,
@@ -423,6 +476,18 @@ class AppTheme {
           borderSide: BorderSide(color: colors.inputBorder, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: colors.accentPrimary, width: 1.4),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: colors.subtleBorder, width: 1),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: colors.accentPrimary, width: 1),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: BorderSide(color: colors.accentPrimary, width: 1.4),
         ),

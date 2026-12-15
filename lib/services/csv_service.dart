@@ -11,7 +11,7 @@ class CsvService {
   /// Generates a minimal sample CSV template with header and exactly 1 sample row as requested.
   static String generateSampleCsv() {
     return '''run_id,date,fuel_type,odometer,fuel_cost,liters_to_fill,fuel_density,fill_flag,station_name,remark
-1,2026-11-01,Standard petrol,1929,801.00,9.30,750.7,F,IndianOil,Highway commute''';
+1,2026-11-01,${FuelLog.defaultFuelType},1929,801.00,9.30,750.7,F,IndianOil,Highway commute''';
   }
 
   /// Parses CSV string into structured FuelLog objects with full cycle telemetry recalculated.
@@ -151,8 +151,11 @@ class CsvService {
       if (runId <= 0) runId = autoRun;
       autoRun = runId + 1;
 
-      String fuelType = rawFuelType.isNotEmpty ? rawFuelType : 'Standard petrol';
-      if (fuelType == '-' || fuelType == '0') fuelType = 'Standard petrol';
+      String fuelType =
+          rawFuelType.isNotEmpty ? rawFuelType : FuelLog.defaultFuelType;
+      if (fuelType == '-' || fuelType == '0') {
+        fuelType = FuelLog.defaultFuelType;
+      }
 
       String flag = rawFlag.toUpperCase();
       if (flag != 'P' && flag != 'F') {

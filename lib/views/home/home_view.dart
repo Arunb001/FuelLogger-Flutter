@@ -160,24 +160,33 @@ class HomeView extends StatelessWidget {
     final Color cardProgressColor;
     double? cardProgress;
     if (primaryCard != null) {
-      cardValue = primaryCard.cardLimit > 0 && primaryCard.remaining <= 0
-          ? '₹0'
-          : Formatters.currency(
-              primaryCard.remaining,
-              decimals: primaryCard.remaining % 1 != 0,
-            );
-      cardSub =
-          '${primaryCard.cardName} • of ${Formatters.currency(primaryCard.cardLimit)}';
-      final isHealthy = primaryCard.balanceStatus == FuelCardStatus.healthy;
-      cardValueColor =
-          isHealthy ? c.textPrimary : primaryCard.balanceStatus.color(c);
-      cardIconColor =
-          isHealthy ? c.textMuted : primaryCard.balanceStatus.color(c);
-      cardProgressColor =
-          isHealthy ? c.accentPrimary : primaryCard.balanceStatus.color(c);
+      final bool isOverdrawn = primaryCard.remaining < 0;
+      final bool isOverLimit = isOverdrawn ||
+          (primaryCard.cardLimit > 0 &&
+              primaryCard.limitUsed > primaryCard.cardLimit);
+      cardValue = Formatters.signedCurrency(
+        primaryCard.remaining,
+        decimals: primaryCard.remaining % 1 != 0,
+      );
+      cardSub = isOverLimit
+          ? 'OVER LIMIT • ${primaryCard.cardName}'
+          : '${primaryCard.cardName} • of ${Formatters.currency(primaryCard.cardLimit)}';
+      final isHealthy =
+          !isOverLimit && primaryCard.balanceStatus == FuelCardStatus.healthy;
+      cardValueColor = isOverLimit
+          ? c.accentPrimary
+          : (isHealthy ? c.textPrimary : primaryCard.balanceStatus.color(c));
+      cardIconColor = isOverLimit
+          ? c.accentPrimary
+          : (isHealthy ? c.textMuted : primaryCard.balanceStatus.color(c));
+      cardProgressColor = isOverLimit
+          ? c.accentPrimary
+          : (isHealthy ? c.accentPrimary : primaryCard.balanceStatus.color(c));
       cardProgress = primaryCard.cardLimit > 0
-          ? primaryCard.remainingPercent
-          : null;
+          ? (isOverLimit
+              ? primaryCard.usagePercent
+              : primaryCard.remainingPercent)
+          : (isOverdrawn ? 1.0 : null);
     } else {
       cardValue = '--';
       cardSub = garage.fuelCards.isEmpty
@@ -301,6 +310,7 @@ class HomeView extends StatelessWidget {
               final unread = NotificationService.getUnreadCount();
               return IconButton(
                 tooltip: 'Notifications',
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 icon: Badge(
                   isLabelVisible: unread > 0,
                   label: Text(unread > 9 ? '9+' : '$unread'),
@@ -326,21 +336,36 @@ class HomeView extends StatelessWidget {
             },
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 16, left: 4),
+            padding: const EdgeInsets.only(right: 10, left: 2),
             child: Center(
-              child: UserAvatarWidget(
-                key: const Key('home_profile_avatar_btn'),
-                displayName: auth?.displayName ?? 'Guest Rider',
-                avatarUrl: auth?.avatarUrl,
-                isGuest: auth?.isGuest ?? true,
-                size: 32,
-                tooltip: 'Account & Settings',
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SettingsView()),
-                  );
-                },
+              child: Tooltip(
+                message: 'Account & Settings',
+                child: Material(
+                  color: Colors.transparent,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    key: const Key('home_profile_avatar_btn'),
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const SettingsView()),
+                      );
+                    },
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: UserAvatarWidget(
+                          displayName: auth?.displayName ?? 'Guest Rider',
+                          avatarUrl: auth?.avatarUrl,
+                          isGuest: auth?.isGuest ?? true,
+                          size: 32,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -369,7 +394,7 @@ class HomeView extends StatelessWidget {
                   ),
 
                   if (serviceSummary.needsBanner) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: _ServiceDueAlertBanner(
@@ -404,7 +429,7 @@ class HomeView extends StatelessWidget {
                               Expanded(
                                 child: MetricTile(
                                   minHeight: 102,
-                                  label: 'Distance Driven',
+                                  label: 'Distance',
                                   value: totalKmStr,
                                   valueColor: c.textPrimary,
                                   icon: PhosphorIconsRegular.trendUp,
@@ -419,7 +444,7 @@ class HomeView extends StatelessWidget {
                               Expanded(
                                 child: MetricTile(
                                   minHeight: 102,
-                                  label: 'Fuel Card Limit',
+                                  label: 'Card Balance',
                                   value: cardValue,
                                   subtitle: cardSub.toUpperCase(),
                                   valueColor: cardValueColor,
@@ -440,7 +465,7 @@ class HomeView extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 14),
                         IntrinsicHeight(
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -488,7 +513,7 @@ class HomeView extends StatelessWidget {
                           ),
                         ),
 
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
 
                         _RecentFuelLogCard(
                           key: const Key('home_recent_fuel_card'),
@@ -499,7 +524,7 @@ class HomeView extends StatelessWidget {
                               _openLogModal(context, initialIsService: false),
                         ),
 
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 14),
 
                         _LatestServiceCard(
                           key: const Key('home_latest_service_card'),
@@ -546,7 +571,7 @@ class _VehiclePillStrip extends StatelessWidget {
           ];
 
     return SizedBox(
-      height: 34,
+      height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: vehicles.length + 1,
@@ -554,7 +579,7 @@ class _VehiclePillStrip extends StatelessWidget {
         itemBuilder: (context, idx) {
           if (idx == vehicles.length) {
             return InkWell(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
               onTap: () {
                 if (active != null) {
                   VehicleAppBarTitle.showVehiclePickerSheet(
@@ -566,22 +591,23 @@ class _VehiclePillStrip extends StatelessWidget {
                 }
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(22),
                   border: c.cardBoxBorder,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(PhosphorIconsRegular.plus, size: 13, color: c.textSecondary),
-                    const SizedBox(width: 4),
+                    Icon(PhosphorIconsRegular.plus, size: 13.5, color: c.textSecondary),
+                    const SizedBox(width: 5),
                     Text(
                       'Garage',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: c.textSecondary,
                       ),
@@ -604,7 +630,7 @@ class _VehiclePillStrip extends StatelessWidget {
               AppTheme.vehicleIcons[v.iconKey] ?? PhosphorIconsRegular.car;
 
           return InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(22),
             onTap: () async {
               if (isSelected) return;
               HapticFeedback.selectionClick();
@@ -612,11 +638,12 @@ class _VehiclePillStrip extends StatelessWidget {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: isSelected ? c.surfaceElevated : c.surfaceCard,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(22),
                 border: isSelected
                     ? Border.all(color: vColor, width: 1.2)
                     : c.cardBoxBorder,
@@ -706,7 +733,7 @@ class _HeroTelemetrySection extends StatelessWidget {
         : '--';
     final headerText = recent.isNotEmpty
         ? 'AVG MILEAGE • ${recent.length} CYCLES'
-        : 'AVERAGE MILEAGE';
+        : 'AVG MILEAGE';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -719,11 +746,18 @@ class _HeroTelemetrySection extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      headerText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.sectionHeader(c),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          headerText,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTextStyles.sectionHeader(c),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -859,40 +893,46 @@ class _HeroTelemetrySection extends StatelessWidget {
         else
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: GestureDetector(
-              onTap: onLogTap,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(12),
-                  border: c.cardBoxBorder,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      PhosphorIconsRegular.chartLineUp,
-                      size: 17,
-                      color: curveColor,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Log 2 full-tank cycles to plot efficiency curve',
-                        style:
-                            TextStyle(fontSize: 12.5, color: c.textSecondary),
+            child: Material(
+              color: c.surfaceCard,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onLogTap,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: c.cardBoxBorder,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        PhosphorIconsRegular.chartLineUp,
+                        size: 17,
+                        color: curveColor,
                       ),
-                    ),
-                    Text(
-                      'Log',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: c.accentPrimary,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Log 2 full-tank cycles to plot efficiency curve',
+                          style:
+                              TextStyle(fontSize: 12.5, color: c.textSecondary),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Text(
+                        'Log',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: c.accentPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1110,9 +1150,9 @@ class _RecentFuelLogCard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
-                minimumSize: const Size(64, 34),
+                minimumSize: const Size(64, 44),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(9),
                 ),
@@ -1168,11 +1208,18 @@ class _RecentFuelLogCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      'RECENT FUEL LOG (#${log.runId})',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.sectionHeader(c),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'RECENT FUEL LOG (#${log.runId})',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: AppTextStyles.sectionHeader(c),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1302,8 +1349,8 @@ class _LatestServiceCard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
-                minimumSize: const Size(64, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                minimumSize: const Size(64, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(9),
                 ),
@@ -1470,7 +1517,8 @@ class _ServiceDueAlertBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: tint.withOpacity(0.55), width: 1),

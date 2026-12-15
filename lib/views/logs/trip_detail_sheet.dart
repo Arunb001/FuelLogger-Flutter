@@ -28,15 +28,16 @@ class TripTimelineCard extends StatelessWidget {
     final c = context.appColors;
     final hasEndOdo =
         trip.endOdometer != null && trip.endOdometer! >= trip.startOdometer;
-    final distanceText = !hasEndOdo
-        ? 'OPEN'
+    final distanceLabel = !hasEndOdo
+        ? 'Open'
         : (breakdown.tripDistanceKm <= 0
             ? '0 km'
             : Formatters.km(breakdown.tripDistanceKm, forceDecimal: false));
 
-    final fuelCount = trip.fuelItems.length;
-    final svcCount = trip.serviceItems.length;
-    final expCount = trip.expenseItems.length;
+    final itemCount = trip.items.length;
+    final itemsLabel = itemCount == 0
+        ? 'No items'
+        : '$itemCount ${itemCount == 1 ? 'item' : 'items'}';
     final compactDate = Formatters.compactDate(
       trip.startedAt.toLocal().toIso8601String(),
     );
@@ -48,7 +49,8 @@ class TripTimelineCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: c.cardBoxBorder,
@@ -58,142 +60,70 @@ class TripTimelineCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  TripStatusPill(isOpen: trip.isOpen),
-                  const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      trip.isRoundTrip
-                          ? '$compactDate • Round'
-                          : compactDate,
+                      trip.tripName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: c.textSecondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 94),
+                    constraints: const BoxConstraints(maxWidth: 112),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: Text(
-                        distanceText,
-                        style: AppTextStyles.mono(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: trip.isOpen && !hasEndOdo
-                              ? c.mileageGreen
-                              : c.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                trip.tripName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: c.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Row(
-                children: [
-                  Icon(
-                    PhosphorIconsRegular.path,
-                    size: 13,
-                    color: c.distanceBlue,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      trip.routeLabel.isEmpty
-                          ? trip.startLocation
-                          : trip.routeLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Divider(height: 12, color: c.subtleBorder),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: (fuelCount == 0 && svcCount == 0 && expCount == 0)
-                        ? Text(
-                            'ODO ${Formatters.odometer(trip.startOdometer).toUpperCase()}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.mono(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w500,
-                              color: c.textMuted,
-                            ),
-                          )
-                        : Wrap(
-                            spacing: 5,
-                            runSpacing: 4,
-                            children: [
-                              if (fuelCount > 0)
-                                _TripCountChip(
-                                  label: 'Fuel $fuelCount',
-                                  tint: c.accentPrimary,
-                                ),
-                              if (svcCount > 0)
-                                _TripCountChip(
-                                  label: 'Svc $svcCount',
-                                  tint: c.costAmber,
-                                ),
-                              if (expCount > 0)
-                                _TripCountChip(
-                                  label: 'Exp $expCount',
-                                  tint: c.mileageGreen,
-                                ),
-                            ],
-                          ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
                         formatTripCurrency(
                           breakdown.totalTripCost,
                           decimals: true,
                         ),
                         style: AppTextStyles.mono(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: c.textPrimary,
                         ),
                       ),
-                      if (breakdown.isEstimated)
-                        Text(
-                          'est',
-                          style: AppTextStyles.mono(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.costAmber,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$compactDate • $distanceLabel • $itemsLabel',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: c.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TripStatusPill(isOpen: trip.isOpen),
+                  if (trip.isRoundTrip)
+                    const _CompactTripBadge(label: 'ROUND'),
+                  if (breakdown.isEstimated)
+                    _CompactTripBadge(
+                      label: 'EST',
+                      tint: c.costAmber,
+                    ),
+                  if (breakdown.isSplitEnabled)
+                    _TripSplitPill(
+                      key: Key('trip_card_split_pill_${trip.id}'),
+                      splitCount: breakdown.splitCount,
+                      perPersonShare: breakdown.perPersonShare,
+                    ),
                 ],
               ),
             ],
@@ -204,24 +134,25 @@ class TripTimelineCard extends StatelessWidget {
   }
 }
 
-class _TripCountChip extends StatelessWidget {
+class _CompactTripBadge extends StatelessWidget {
   final String label;
-  final Color tint;
+  final Color? tint;
 
-  const _TripCountChip({
+  const _CompactTripBadge({
     required this.label,
-    required this.tint,
+    this.tint,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
+    final fg = tint ?? c.distanceBlue;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: tint.withOpacity(0.38), width: 0.9),
+        color: fg.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: fg.withValues(alpha: 0.35), width: 1),
       ),
       child: Text(
         label,
@@ -230,7 +161,64 @@ class _TripCountChip extends StatelessWidget {
         style: AppTextStyles.mono(
           fontSize: 10,
           fontWeight: FontWeight.w700,
-          color: c.textSecondary,
+          color: fg,
+        ),
+      ),
+    );
+  }
+}
+
+class _TripSplitPill extends StatelessWidget {
+  final int splitCount;
+  final double perPersonShare;
+
+  const _TripSplitPill({
+    super.key,
+    required this.splitCount,
+    required this.perPersonShare,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final shareStr = formatTripCurrency(perPersonShare, decimals: true);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: c.distanceBlue.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: c.distanceBlue.withValues(alpha: 0.42),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              PhosphorIconsRegular.users,
+              size: 11,
+              color: c.distanceBlue,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'SPLIT ÷$splitCount • $shareStr/ea',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTextStyles.mono(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: c.distanceBlue,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -307,6 +295,7 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(minimumSize: const Size(88, 44)),
                 child: const Text('Close'),
               ),
             ],
@@ -323,6 +312,19 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
     final endOdoStr = trip.endOdometer != null
         ? ' → ${Formatters.odometer(trip.endOdometer!)}'
         : ' → Open';
+    final cleanStart = trip.startLocation.trim();
+    final locItems = trip.locationItems;
+    final hasDestStop = locItems.any(
+      (i) => i.title.trim().toLowerCase() != cleanStart.toLowerCase(),
+    );
+    final lastLocIsReturn = locItems.isNotEmpty &&
+        locItems.last.title.trim().toLowerCase() == cleanStart.toLowerCase();
+    final hasProjectedEnd = trip.isRoundTrip &&
+        cleanStart.isNotEmpty &&
+        hasDestStop &&
+        !lastLocIsReturn;
+    final timelineCount =
+        trip.sortedItems.length + 1 + (hasProjectedEnd ? 1 : 0);
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxH),
@@ -351,35 +353,44 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
               ),
               Row(
                 children: [
-                  TripStatusPill(isOpen: trip.isOpen),
-                  if (trip.isRoundTrip) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.distanceBlue.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'ROUND TRIP',
-                        style: AppTextStyles.mono(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          color: c.distanceBlue,
-                        ),
-                      ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TripStatusPill(isOpen: trip.isOpen),
+                        if (trip.isRoundTrip)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.distanceBlue.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'ROUND TRIP',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: AppTextStyles.mono(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: c.distanceBlue,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  ],
-                  const Spacer(),
+                  ),
+                  const SizedBox(width: 8),
                   IconButton(
+                    key: const Key('trip_detail_edit_btn'),
                     tooltip: 'Edit trip details',
                     onPressed: () => showEditTripDetailsSheet(context, trip),
-                    visualDensity: VisualDensity.compact,
                     constraints:
-                        const BoxConstraints(minWidth: 34, minHeight: 34),
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
                     icon: Icon(
                       PhosphorIconsRegular.pencilSimple,
                       size: 18,
@@ -395,9 +406,8 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
                         Navigator.pop(context);
                       }
                     },
-                    visualDensity: VisualDensity.compact,
                     constraints:
-                        const BoxConstraints(minWidth: 34, minHeight: 34),
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
                     icon: Icon(
                       PhosphorIconsRegular.trashSimple,
                       size: 18,
@@ -438,9 +448,32 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(
+                    PhosphorIconsRegular.calendar,
+                    size: 14,
+                    color: c.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Trip Date • $startStr',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.mono(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               Text(
-                '$startStr • ODO ${Formatters.odometer(trip.startOdometer)}$endOdoStr',
+                'ODO ${Formatters.odometer(trip.startOdometer)}$endOdoStr',
                 style: AppTextStyles.mono(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
@@ -518,9 +551,22 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
               const SizedBox(height: 12),
               TripCostSummaryGrid(trip: trip, breakdown: breakdown),
               const SizedBox(height: 12),
+              _TripSplitSection(
+                trip: trip,
+                breakdown: breakdown,
+                onOpenSplitSheet: () => showTripSplitSheet(context, trip),
+                onCopySummary: () async {
+                  final text = buildTripSplitSummaryText(trip, breakdown);
+                  await Clipboard.setData(ClipboardData(text: text));
+                  HapticFeedback.selectionClick();
+                  if (!context.mounted) return;
+                  showCustomSnackBar(context, 'Split summary copied!');
+                },
+              ),
+              const SizedBox(height: 12),
               if (trip.isOpen)
                 SizedBox(
-                  height: 44,
+                  height: 48,
                   child: ElevatedButton.icon(
                     key: const Key('trip_detail_close_btn'),
                     onPressed: () => showCloseTripSheet(context, trip),
@@ -558,17 +604,20 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
                           size: 16,
                           color: c.textPrimary,
                         ),
-                        label: Text(
-                          _isReopening ? 'Reopening...' : 'Reopen Trip',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _isReopening ? 'Reopening...' : 'Reopen Trip',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 46),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 12,
@@ -591,17 +640,20 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
                           size: 16,
                           color: c.accentPrimary,
                         ),
-                        label: Text(
-                          'Edit Odo / Fuel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.accentPrimary,
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Edit Odo / Fuel',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: c.accentPrimary,
+                            ),
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 46),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 12,
@@ -628,7 +680,7 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
               ),
               const SizedBox(height: 16),
               Text(
-                'TRIP ITEMS (${trip.sortedItems.length + 1})',
+                'TRIP ITEMS ($timelineCount)',
                 style: AppTextStyles.sectionHeader(c),
               ),
               const SizedBox(height: 8),
@@ -662,6 +714,274 @@ class _TripDetailSheetState extends State<TripDetailSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _TripSplitSection extends StatelessWidget {
+  final Trip trip;
+  final TripCostBreakdown breakdown;
+  final VoidCallback onOpenSplitSheet;
+  final VoidCallback onCopySummary;
+
+  const _TripSplitSection({
+    required this.trip,
+    required this.breakdown,
+    required this.onOpenSplitSheet,
+    required this.onCopySummary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    if (!breakdown.isSplitEnabled) {
+      return SizedBox(
+        height: 46,
+        child: OutlinedButton.icon(
+          key: const Key('trip_detail_split_btn'),
+          onPressed: onOpenSplitSheet,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 46),
+            side: BorderSide(color: c.subtleBorder),
+          ),
+          icon: Icon(
+            PhosphorIconsRegular.users,
+            size: 17,
+            color: c.distanceBlue,
+          ),
+          label: Text(
+            'Split Trip Cost',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: c.textPrimary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final modeLabel = trip.isWholeSplit ? 'Whole Trip' : 'Selected Items';
+    return Container(
+      key: const Key('trip_detail_split_section'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: c.cardBoxBorder,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                PhosphorIconsRegular.users,
+                size: 15,
+                color: c.distanceBlue,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'SPLIT TRIP COST',
+                    maxLines: 1,
+                    style: AppTextStyles.sectionHeader(c),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 155),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: c.distanceBlue.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$modeLabel • ÷ ${trip.splitCount}',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: AppTextStyles.mono(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: c.distanceBlue,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _SplitBreakdownRow(
+            label: 'Split Total',
+            value: formatTripCurrency(breakdown.splitTotal, decimals: true),
+            valueColor: c.textPrimary,
+          ),
+          _SplitBreakdownRow(
+            label: 'Per Person Share (÷ ${trip.splitCount})',
+            value: formatTripCurrency(breakdown.perPersonShare, decimals: true),
+            valueColor: c.distanceBlue,
+            bold: true,
+          ),
+          _SplitBreakdownRow(
+            label: 'Your Unsplit Cost',
+            value: formatTripCurrency(
+              breakdown.yourUnsplitCost,
+              decimals: true,
+            ),
+            valueColor: breakdown.yourUnsplitCost > 0
+                ? c.textPrimary
+                : c.textSecondary,
+          ),
+          if (breakdown.yourUnsplitCost > 0)
+            _SplitBreakdownRow(
+              label: 'Your Total Share',
+              value: formatTripCurrency(
+                breakdown.yourTotalShare,
+                decimals: true,
+              ),
+              valueColor: c.textPrimary,
+              bold: true,
+            ),
+          Divider(height: 16, color: c.subtleBorder),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final splitBtn = OutlinedButton.icon(
+                key: const Key('trip_detail_split_btn'),
+                onPressed: onOpenSplitSheet,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  side: BorderSide(color: c.subtleBorder),
+                ),
+                icon: Icon(
+                  PhosphorIconsRegular.slidersHorizontal,
+                  size: 16,
+                  color: c.textPrimary,
+                ),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Split Trip Cost',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+              );
+
+              final copyBtn = OutlinedButton.icon(
+                key: const Key('trip_detail_copy_split_btn'),
+                onPressed: onCopySummary,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  side: BorderSide(
+                    color: c.distanceBlue.withValues(alpha: 0.5),
+                  ),
+                ),
+                icon: Icon(
+                  PhosphorIconsRegular.copy,
+                  size: 16,
+                  color: c.distanceBlue,
+                ),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Copy Split Summary',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: c.distanceBlue,
+                    ),
+                  ),
+                ),
+              );
+
+              if (constraints.maxWidth < 360) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: 46, child: splitBtn),
+                    const SizedBox(height: 8),
+                    SizedBox(height: 46, child: copyBtn),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: SizedBox(height: 46, child: splitBtn)),
+                  const SizedBox(width: 8),
+                  Expanded(child: SizedBox(height: 46, child: copyBtn)),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SplitBreakdownRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color valueColor;
+  final bool bold;
+
+  const _SplitBreakdownRow({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+    this.bold = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: bold ? 13 : 12.5,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+                color: bold ? c.textPrimary : c.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 112),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                style: AppTextStyles.mono(
+                  fontSize: bold ? 14 : 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: valueColor,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

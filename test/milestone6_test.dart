@@ -190,7 +190,7 @@ void main() {
       final garage = GarageProvider();
       await tester.pumpWidget(_wrapWithProviders(garage: garage, child: const HomeView()));
 
-      expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
+      expect(find.text('CARD BALANCE'), findsOneWidget);
       expect(find.text('₹3,000'), findsOneWidget);
       expect(find.text('SERVICE DUE'), findsOneWidget);
       expect(find.text('LATEST SERVICE'), findsOneWidget);

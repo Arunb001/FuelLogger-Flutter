@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.5.1 (36)', () {
-      expect(AppVersion.appVersion, '3.5.1');
-      expect(AppVersion.buildNumber, 36);
-      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
+    test('AppVersion targets 3.5.2 (37)', () {
+      expect(AppVersion.appVersion, '3.5.2');
+      expect(AppVersion.buildNumber, 37);
+      expect(AppVersion.display, 'Tadren - 3.5.2 (37)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {
@@ -298,7 +298,7 @@ void main() {
       // 1st system back from Insights jumps back to Home
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
+      expect(find.text('CARD BALANCE'), findsOneWidget);
       expect(find.text('Press back again to exit'), findsNothing);
 
       // Next system back on Home surfaces 2-tap exit prompt instead of immediate close
@@ -381,8 +381,9 @@ void main() {
       await tester.pumpWidget(_wrapM8(garage: garage, child: const SettingsView()));
       expect(find.textContaining('follow your phone system theme'), findsNothing);
       expect(find.text('System'), findsOneWidget);
-      expect(find.text('Swiss Light'), findsOneWidget);
-      expect(find.text('Cockpit'), findsOneWidget);
+      expect(find.text('Light'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('Black Mode'), findsOneWidget);
       expect(find.text('Inbox'), findsNothing);
 
       await tester.pumpWidget(_wrapM8(garage: garage, child: const UploadView()));
@@ -422,7 +423,7 @@ void main() {
         expect(find.text('Pollution Certificate'), findsOneWidget);
         expect(find.text('Insurance Policies'), findsOneWidget);
         expect(find.text('Vehicle FC'), findsOneWidget);
-        expect(find.text('Reports & Data Backup'), findsOneWidget);
+        expect(find.text('Reports & CSV Backup'), findsOneWidget);
       }
 
       // Open Insurance
@@ -447,7 +448,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open Reports
-      await tester.tap(find.text('Reports & Data Backup'));
+      await tester.tap(find.text('Reports & CSV Backup'));
       await tester.pumpAndSettle();
       expect(find.byType(ReportsView), findsOneWidget);
       expect(find.text('Data Backup & CSV Transfer'), findsOneWidget);
