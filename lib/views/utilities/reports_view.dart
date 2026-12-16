@@ -638,6 +638,7 @@ class _FormatChipCard extends StatelessWidget {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
+        constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
         decoration: BoxDecoration(
           color: selected ? accent.withOpacity(0.10) : c.surfaceElevated,
@@ -652,14 +653,16 @@ class _FormatChipCard extends StatelessWidget {
             Icon(icon, size: 16, color: selected ? accent : c.textSecondary),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? accent : c.textPrimary,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? accent : c.textPrimary,
+                  ),
                 ),
               ),
             ),

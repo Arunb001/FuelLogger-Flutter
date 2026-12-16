@@ -1286,33 +1286,15 @@ class _BlackModeRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Black Mode',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: canUseBlackMode ? c.textPrimary : c.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Pure #000000 OLED black surfaces',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: canUseBlackMode
-                            ? c.textSecondary
-                            : c.textMuted.withValues(alpha: 0.78),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Black Mode',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: canUseBlackMode ? c.textPrimary : c.textMuted,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

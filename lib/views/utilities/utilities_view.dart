@@ -524,21 +524,27 @@ class _MatteFuelCardGauge extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'PRIMARY FUEL CARD',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.mono(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                        color: c.textMuted,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'PRIMARY FUEL CARD',
+                          maxLines: 1,
+                          style: AppTextStyles.mono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: c.textMuted,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 185),
+                    constraints: const BoxConstraints(maxWidth: 175),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,

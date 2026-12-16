@@ -121,15 +121,18 @@ class MetricTile extends StatelessWidget {
           ],
           if (subtitle != null) ...[
             const SizedBox(height: 3),
-            Text(
-              subtitle!,
-              style: AppTextStyles.mono(
-                color: c.textMuted,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                subtitle!,
+                style: AppTextStyles.mono(
+                  color: c.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ],

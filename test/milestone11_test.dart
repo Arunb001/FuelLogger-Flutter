@@ -129,10 +129,10 @@ void main() {
   });
 
   group('Milestone 11 — Models & Business Rules (FEAT-02 & FEAT-03)', () {
-    test('AppVersion is bumped cleanly to 3.5.2 (37)', () {
-      expect(AppVersion.appVersion, '3.5.2');
-      expect(AppVersion.buildNumber, 37);
-      expect(AppVersion.display, 'Tadren - 3.5.2 (37)');
+    test('AppVersion is bumped cleanly to 3.5.3 (38)', () {
+      expect(AppVersion.appVersion, '3.5.3');
+      expect(AppVersion.buildNumber, 38);
+      expect(AppVersion.display, 'Tadren - 3.5.3 (38)');
     });
 
     test('Vehicle RoadTaxStatus thresholds (notSet, valid, expiringSoon <=30d, expired) & JSON roundtrip', () {

@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Tadren - 3.5.2 (37)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
+- **Current DEV Version**: `Tadren - 3.5.3 (38)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -482,6 +482,14 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 
 ---
 
+    ### Completed in Version 3.5.3 (Build 38 — `feat/v3-dev` DEV ONLY • Milestone 13.1):
+53. **Milestone 13.1 — Fuel Switch Contrast, Black Mode Copy, Trip Split Cleanup & `1.3×` Polish (`3.5.3+38` — DEV ONLY)**:
+- [x] **FIX-13.1.1 — Fuel Card `Allow Over-Limit` Switch Contrast (`fuel_cards_view.dart`)**: Replaced `activeColor: c.accentPrimary` with `activeThumbColor: Colors.white`, `activeTrackColor: c.accentPrimary`, and `MaterialTapTargetSize.padded` (`48dp`) across Light, Dark, and Black modes.
+- [x] **UX-13.1.1 — Clean Black Mode Row (`settings_view.dart`)**: Removed `'Pure #000000 OLED black surfaces'` subtitle under `'Black Mode'` while preserving `50dp` row height and Light-mode tooltip.
+- [x] **FIX-13.1.2 & UX-13.1.2 — Trip Split Sheet & Dock Cleanup (`trips_upload_body.dart`, `trip_cost_calculator.dart`)**: Conditionally hid empty `Used Fuel` / `Service` rows in `Select Items`, defaulted `_includeService` to `false` when no service items exist, guarded `effectiveUsedFuelCost > 0` / `serviceCost > 0` in `TripCostCalculator`, and removed `Split` from `TripAddActionsGrid` (`Stop | Fuel | Service | Expense` only, keeping `_TripSplitSection` inside `TripDetailSheet`).
+- [x] **UX-13.1.3 — `1.3×` Ellipsis & User Guide Refresh (`user_guide_sheet.dart`, `metric_tile.dart`, `utilities_view.dart`, `reports_view.dart`)**: Updated User Guide (`Light, Dark, Black Mode & Tachometer PTR`, `Trip Date`, `Equal Cost Split`), wrapped `MetricTile` subtitle & `'PRIMARY FUEL CARD'` header in `FittedBox(scaleDown)`, and set `minHeight: 48` + `FittedBox` on `ReportsView` format chips.
+- [x] **DEV SQL `017`, Tests & DEV APK Gate (`3.5.3+38`)**: Applied `017_v3_tadren_app_config_3_5_3.sql` on DEV Supabase (`qjwuajdcyrdlnjplvtsr`), added `test/milestone13_1_test.dart`, passed `dart analyze lib test` + `122/122` `flutter test` cases, and built DEV APK.
+
     ### Completed in Version 3.5.2 (Build 37 — `feat/v3-dev` DEV ONLY • Milestone 13):
 52. **Milestone 13 — UX Simplification, Theme Modes, Trips Split, Notification Fixes & Fuel Edit/Insights Polish (`3.5.2+37` — DEV ONLY)**:
 - [x] **FIX-13.1 — Notification Dedupe & Zone-Safe Lock (`notification_service.dart`, `garage_provider.dart`)**: Added zone-safe `_withEvalLock` queue + synchronous `_sessionShownKeys` deduplication across all 7 `evaluate*` methods; `GarageProvider.switchVehicle` passes `allowImmediateOsAlerts: false` so vehicle switching never repeats immediate OS chimes/banners.
@@ -499,15 +507,11 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 - [x] **PROD-03 Verification, Backup, Archive & Release Cutover (`3.5.1+36`)**: Exported pre-cutover PROD backup (`FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`), applied `001`–`015` to PROD (`min_supported_build = 24`), passed `dart analyze lib test` (`No issues found!`) + `106/106` `flutter test` cases (`test/milestone12_test.dart` + full suite), built DEV APK + signed obfuscated PROD `.aab` (`FuelLogger-Backups\v3.5.1-build36\`), merged `feat/v3-dev` -> `main`, and tagged `v3.5.1-build36`.
 
 Test review:
-1. Notification repeated every time while switching vehicles
-2. Change fuel type "Standard petrol" in "standard / Unleaded"
-3. Let user change fuel type name added fuel type
-4. Theme name change to "light, dark and system". Also add "Black mode" for Dark theme.
-5. Add split options in trip logs. let user choose which one is need to split or whole trip cost.
-6. Trip logs round trip not showing same place on trip items as END point B. Also let user to choose date for that trip because user may update after trip. and round trip button not fully visible on edit trip option.
-7. Refer UI test result.md once and plan everything for develop.
-8. User wants looks simple UI. Think and suggest me.
-Once confirm before update plannings.md 
+1. Over limit button not completely visible once turned on in fuel cards
+2. Remove Black mode short description under black mode option
+3. Trip split option showing service in select item but my trip didn't have service item in that trip list.
+4. remove split option from trip append item
+5. Check Ui test results.md and plan for next update. let me know then update on plannings.md once I approve.
 
 
 

@@ -1,8 +1,8 @@
 # Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `feat/v3-dev` & `main` Synced • PROD & DEV SQL `001`–`015` Verified • `106/106` Tests Passed) + **Milestone 13 (`v3.5.2+37` UX Simplification, Theme Modes, Trips Split & DEV Fixes) Approved for DEV ONLY**.  
+> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `main` Synced • PROD & DEV SQL `001`–`015`) + Milestones 13 & 13.1 Implemented on DEV (`3.5.3+38` • DEV SQL `016`–`017`) — **HOLDING PROD until DEV QA Sign-Off**.  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
-> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until DEV Milestone 13 QA passes)  
+> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until DEV Milestone 13.1 QA passes)  
 > **Historical Changelog:** [`instructions.md`](instructions.md)
 
 ---
@@ -965,5 +965,40 @@ All 28 production-ready image & Android XML assets for **Sample 19A** are alread
      - **NEVER run `016` on PROD (`hjprefmnofrqyjocihto`), edit `main`, or build a PROD `.aab` until DEV QA is approved by User.**
    - **Bump Version & Verify:** Update [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.2+37`**; add `test/milestone13_test.dart` covering notification dedupe across vehicle switches, `'Standard / Unleaded'` + fuel type rename cascade, `ThemeProvider` (`Light/Dark/System` + `Black Mode`), `Trip` split calculations + auto round-trip end stop + trip date picker, `HomeView` negative card balance, and `360×800` at `1.3×` overflow/tap-target checks.
    - Run `dart analyze lib test` + `flutter test` + synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`, update `instructions.md`, check off M13 here, and push `feat/v3-dev`. *(Wait for explicit user confirmation before moving to PROD!)*
+
+---
+
+#### 8.16 Fuel Switch Contrast, Black Mode Copy, Trip Split Dock Cleanup & `1.3×` UI Polish (Milestone 13.1 • `v3.5.3+38` — DEV ONLY) `[DONE — DEV v3.5.3+38]`
+*(Scope & UX decisions confirmed `2026-12-16` from [`instructions.md` (L501–506)](instructions.md#L501-L506) & [`UI test result.md`](UI%20test%20result.md). **TARGET STRICTLY DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) ONLY** — hold `main`, PROD Supabase `hjprefmnofrqyjocihto`, and signed `.aab` until DEV QA passes and user explicitly approves PROD promotion.)*
+
+1. **FIX-13.1.1 — Fuel Card `Allow Over-Limit` Switch Visibility When Turned ON ([`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart)):**
+   - **Root Cause:** `_FuelCardItem` passes deprecated `activeColor: c.accentPrimary` to `Switch(...)`; under Flutter 3.50 Material 3, `activeColor` sets `activeThumbColor` (`c.accentPrimary`) while `AppTheme.switchTheme.trackColor` ALSO renders `c.accentPrimary`, making thumb and track identical Signal Red when ON.
+   - **Fix Targets:** Remove `activeColor: c.accentPrimary`, pass **`activeThumbColor: Colors.white`** and **`activeTrackColor: c.accentPrimary`** explicitly, and switch `materialTapTargetSize: MaterialTapTargetSize.padded` for clean `48dp` accessibility across Light, Dark, and Black modes.
+
+2. **UX-13.1.1 — Remove `Black Mode` Subtitle Under Black Mode Option ([`settings_view.dart`](lib/views/settings/settings_view.dart)):**
+   - Inside `_BlackModeRow`, remove `'Pure #000000 OLED black surfaces'` (`SizedBox(height: 2)` + subtitle `Text`) so the row renders cleanly as `'Black Mode'` + trailing `Switch` (`minHeight: 50`), keeping the disabled Light-mode `Tooltip`.
+
+3. **FIX-13.1.2 — Hide Empty `Service` / `Used Fuel` Checkboxes in Trip Split `Select Items` ([`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_cost_calculator.dart`](lib/services/trip_cost_calculator.dart)):**
+   - **Root Cause:** `_TripSplitModalSheet` renders `_SplitCheckboxRow(title: 'Service')` and `'Used Fuel'` unconditionally under `Select Items` even when the trip has no service items (`preview.serviceCost <= 0`) or fuel cost, and `_includeService` initializes from `Trip.splitIncludeService = true`.
+   - **Fix Targets:**
+     - Compute `hasFuelRow = currentTrip.fuelItems.isNotEmpty || preview.effectiveUsedFuelCost > 0` and `hasServiceRow = currentTrip.serviceItems.isNotEmpty || preview.serviceCost > 0`.
+     - Conditionally render `'Used Fuel'` (`Key('split_include_fuel_checkbox')`) only when `hasFuelRow`, and `'Service'` (`Key('split_include_service_checkbox')`) only when `hasServiceRow` (render clean empty hint if fuel, service, and itemized expenses are all absent).
+     - Default `_includeService` to `false` when `t.serviceItems.isEmpty`, persist `false` for hidden fuel/service toggles inside `_saveSplit`, and explicitly guard `effectiveUsedFuelCost > 0` / `serviceCost > 0` in `TripCostCalculator.calculate` (`splitModeSelected`).
+
+4. **UX-13.1.2 — Remove `Split` from Trip `APPEND ITEM` / `ADD TO TRIP` Dock ([`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_detail_sheet.dart`](lib/views/logs/trip_detail_sheet.dart)):**
+   - **Target:** Remove `'Split'` (`Key('trip_add_split_btn')`) from `TripAddActionsGrid` (`Stop | Fuel | Service | Expense` only) so it no longer appears next to `Expense` under `APPEND ITEM` (`Marks → Trip`) or `ADD TO TRIP` (`+ Log → Trips`).
+   - **Placement Preserved:** Keep `_TripSplitSection` inside [`TripDetailSheet`](lib/views/logs/trip_detail_sheet.dart) positioned right above `Reopen Trip` & `Edit Odo / Fuel` (and `End & Close Trip` while open) as the single Split configuration & summary entry point.
+
+5. **UX-13.1.3 — `UI test result.md` Cosmetic & `1.3×` Ellipsis Polish ([`user_guide_sheet.dart`](lib/views/settings/user_guide_sheet.dart), [`metric_tile.dart`](lib/widgets/metric_tile.dart), [`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`reports_view.dart`](lib/views/utilities/reports_view.dart)):**
+   - **User Guide Updates (`§3`, `§7` & header):** Replace legacy `'Cockpit Dark, Swiss Light & Tachometer PTR'` / `'Cockpit (borderless OLED Obsidian Dark), Swiss Light, or System'` copy with **`Light, Dark, Black Mode & Tachometer PTR`**, add `Trip Date` + `Equal Cost Split` summary under `§3`, and update the sheet subtitle to `'Fuel, service, trips, documents & reports guide'`.
+   - **Eliminate `1.3×` Ellipsis (`360×800` at `1.3×` font scale):**
+     - [`MetricTile`](lib/widgets/metric_tile.dart): Wrap single-line `subtitle` inside `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft)` so Home `'OVER LIMIT • <Card>'` never truncates to `'OVER LIMIT • H…'`.
+     - [`UtilitiesView`](lib/views/utilities/utilities_view.dart): Wrap `'PRIMARY FUEL CARD'` header inside `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft)` (balancing adjacent status pill `maxWidth: 175`) so it never clips to `'PRIMARY FU…'`.
+     - [`ReportsView`](lib/views/utilities/reports_view.dart): Set `minHeight: 48` on `_FormatChipCard` and wrap `'PDF Report (.pdf)'` / `'CSV Sheet (.csv)'` inside `FittedBox(fit: BoxFit.scaleDown)` (preserving existing test keys/strings in `milestone10_3_obsidian_test.dart`) so neither clips at `1.3×`.
+
+6. **DEV Version Bump, DEV `app_config` `017`, Tests & DEV APK Gate (`v3.5.3+38` — DEV ONLY First):**
+   - Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.3+38`**; create & apply idempotent `supabase_migrations/017_v3_tadren_app_config_3_5_3.sql` updating DEV `public.app_config` (`3.5.3`, build `38`, `min_supported_build = 24`) on DEV Supabase (`qjwuajdcyrdlnjplvtsr`) ONLY.
+   - Sync version assertions (`3.5.3 (38)`) across `milestone8_test.dart`, `milestone9_10_test.dart`, `milestone11_test.dart`, `milestone12_test.dart`, `milestone13_test.dart`, and add **`test/milestone13_1_test.dart`** verifying all 5 items (`FIX-13.1.1`, `UX-13.1.1`, `FIX-13.1.2`, `UX-13.1.2`, `UX-13.1.3`) at `360dp / 1.3×`.
+   - Run `dart analyze lib test`, `flutter test`, and synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; update `instructions.md`, check off `8.16`, and push `feat/v3-dev`. *(Do **NOT** touch `main` or PROD until DEV QA passes and user explicitly approves PROD promotion!)*
 
 

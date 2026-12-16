@@ -468,8 +468,9 @@ class _FuelCardItem extends StatelessWidget {
                   const SizedBox(width: 8),
                   Switch(
                     value: card.allowOverlimit,
-                    activeColor: c.accentPrimary,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: c.accentPrimary,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onChanged: onToggleOverlimit,
                   ),
                 ],

@@ -1402,20 +1402,6 @@ class TripAddActionsGrid extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 5),
-          Expanded(
-            child: _TripAddActionButton(
-              key: const Key('trip_add_split_btn'),
-              tooltip: trip.isSplitEnabled
-                  ? 'Split Trip Cost (÷${trip.splitCount})'
-                  : 'Split Trip Cost',
-              icon: PhosphorIconsRegular.usersThree,
-              label: 'Split',
-              tint: trip.isSplitEnabled ? c.distanceBlue : c.textSecondary,
-              active: trip.isSplitEnabled,
-              onTap: () => showTripSplitSheet(context, trip),
-            ),
-          ),
         ],
       ),
     );
@@ -1427,7 +1413,6 @@ class _TripAddActionButton extends StatelessWidget {
   final String label;
   final String tooltip;
   final Color tint;
-  final bool active;
   final VoidCallback onTap;
 
   const _TripAddActionButton({
@@ -1436,7 +1421,6 @@ class _TripAddActionButton extends StatelessWidget {
     required this.label,
     required this.tooltip,
     required this.tint,
-    this.active = false,
     required this.onTap,
   });
 
@@ -1446,7 +1430,7 @@ class _TripAddActionButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: active ? c.surfaceElevated : c.surfaceCard,
+        color: c.surfaceCard,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -1457,9 +1441,7 @@ class _TripAddActionButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: active
-                    ? tint.withValues(alpha: 0.65)
-                    : (c.isBorderless ? c.subtleBorder : c.cardBorder),
+                color: c.isBorderless ? c.subtleBorder : c.cardBorder,
                 width: 1,
               ),
             ),
@@ -1478,7 +1460,7 @@ class _TripAddActionButton extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: active ? tint : c.textPrimary,
+                      color: c.textPrimary,
                     ),
                   ),
                 ),
@@ -3776,7 +3758,7 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
     _peopleCount = Trip.clampSplitCount(t.splitCount);
     _peopleCtrl = TextEditingController(text: '$_peopleCount');
     _includeFuel = t.splitIncludeFuel;
-    _includeService = t.splitIncludeService;
+    _includeService = t.serviceItems.isEmpty ? false : t.splitIncludeService;
     _selectedExpenseIds = {
       for (final item in t.expenseItems)
         if (item.isSplit) item.id,
@@ -3806,6 +3788,8 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
     GarageProvider garage,
     Trip currentTrip, {
     required String targetMode,
+    required bool hasFuelRow,
+    required bool hasServiceRow,
   }) async {
     if (targetMode != Trip.splitModeNone && !_formKey.currentState!.validate()) {
       return;
@@ -3819,8 +3803,8 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
       currentTrip.id,
       splitMode: targetMode,
       splitCount: safeCount,
-      splitIncludeFuel: _includeFuel,
-      splitIncludeService: _includeService,
+      splitIncludeFuel: hasFuelRow && _includeFuel,
+      splitIncludeService: hasServiceRow && _includeService,
       splitItemIds:
           targetMode == Trip.splitModeSelected ? _selectedExpenseIds : null,
     );
@@ -3872,6 +3856,10 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
       vehicleServiceLogs: garage.serviceLogs,
       vehicleSummary: garage.summary,
     );
+    final hasFuelRow =
+        currentTrip.fuelItems.isNotEmpty || preview.effectiveUsedFuelCost > 0;
+    final hasServiceRow =
+        currentTrip.serviceItems.isNotEmpty || preview.serviceCost > 0;
 
     final expenses = currentTrip.expenseItems;
 
@@ -4036,77 +4024,79 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
                     ),
                     child: Column(
                       children: [
-                        _SplitCheckboxRow(
-                          key: const Key('split_include_fuel_checkbox'),
-                          title: preview.isEstimated
-                              ? 'Used Fuel (Est)'
-                              : 'Used Fuel',
-                          amountText: formatTripCurrency(
-                            preview.effectiveUsedFuelCost,
-                            decimals: true,
-                          ),
-                          value: _includeFuel,
-                          onChanged: (v) => setState(() {
-                            _includeFuel = v;
-                            _copied = false;
-                          }),
-                        ),
-                        Divider(height: 1, color: c.subtleBorder),
-                        _SplitCheckboxRow(
-                          key: const Key('split_include_service_checkbox'),
-                          title: 'Service',
-                          amountText: formatTripCurrency(
-                            preview.serviceCost,
-                            decimals: true,
-                          ),
-                          value: _includeService,
-                          onChanged: (v) => setState(() {
-                            _includeService = v;
-                            _copied = false;
-                          }),
-                        ),
-                        for (final item in expenses) ...[
-                          Divider(height: 1, color: c.subtleBorder),
+                        if (hasFuelRow)
                           _SplitCheckboxRow(
-                            key: Key('split_expense_checkbox_${item.id}'),
-                            title: item.title,
+                            key: const Key('split_include_fuel_checkbox'),
+                            title: preview.isEstimated
+                                ? 'Used Fuel (Est)'
+                                : 'Used Fuel',
+                            amountText: formatTripCurrency(
+                              preview.effectiveUsedFuelCost,
+                              decimals: true,
+                            ),
+                            value: _includeFuel,
+                            onChanged: (v) => setState(() {
+                              _includeFuel = v;
+                              _copied = false;
+                            }),
+                          ),
+                        if (hasServiceRow) ...[
+                          if (hasFuelRow) Divider(height: 1, color: c.subtleBorder),
+                          _SplitCheckboxRow(
+                            key: const Key('split_include_service_checkbox'),
+                            title: 'Service',
+                            amountText: formatTripCurrency(
+                              preview.serviceCost,
+                              decimals: true,
+                            ),
+                            value: _includeService,
+                            onChanged: (v) => setState(() {
+                              _includeService = v;
+                              _copied = false;
+                            }),
+                          ),
+                        ],
+                        for (int idx = 0; idx < expenses.length; idx++) ...[
+                          if (hasFuelRow || hasServiceRow || idx > 0)
+                            Divider(height: 1, color: c.subtleBorder),
+                          _SplitCheckboxRow(
+                            key: Key('split_expense_checkbox_${expenses[idx].id}'),
+                            title: expenses[idx].title,
                             subtitle: TripItem.normalizeExpenseCategory(
-                                  item.expenseCategory,
+                                  expenses[idx].expenseCategory,
                                 ) ??
                                 'Expense',
                             amountText: formatTripCurrency(
-                              item.amount,
+                              expenses[idx].amount,
                               decimals: true,
                             ),
-                            value: _selectedExpenseIds.contains(item.id),
+                            value: _selectedExpenseIds.contains(expenses[idx].id),
                             onChanged: (v) {
                               setState(() {
                                 if (v) {
-                                  _selectedExpenseIds.add(item.id);
+                                  _selectedExpenseIds.add(expenses[idx].id);
                                 } else {
-                                  _selectedExpenseIds.remove(item.id);
+                                  _selectedExpenseIds.remove(expenses[idx].id);
                                 }
                                 _copied = false;
                               });
                             },
                           ),
                         ],
-                        if (expenses.isEmpty) ...[
-                          Divider(height: 1, color: c.subtleBorder),
+                        if (!hasFuelRow && !hasServiceRow && expenses.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
-                              vertical: 10,
+                              vertical: 12,
                             ),
                             child: Text(
-                              'No itemized expenses added yet.',
+                              'No fuel, service, or itemized expenses on this trip yet.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: c.textMuted,
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ),
@@ -4205,6 +4195,8 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
                               garage,
                               currentTrip,
                               targetMode: _splitMode,
+                              hasFuelRow: hasFuelRow,
+                              hasServiceRow: hasServiceRow,
                             ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: c.accentPrimary,
@@ -4237,6 +4229,8 @@ class _TripSplitModalSheetState extends State<_TripSplitModalSheet> {
                               garage,
                               currentTrip,
                               targetMode: Trip.splitModeNone,
+                              hasFuelRow: hasFuelRow,
+                              hasServiceRow: hasServiceRow,
                             ),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(

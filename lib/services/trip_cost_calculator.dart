@@ -414,15 +414,17 @@ class TripCostCalculator {
       yourUnsplitCost = 0.0;
       yourTotalShare = perPersonShare;
     } else if (safeSplitMode == Trip.splitModeSelected) {
+      final includeFuel = trip.splitIncludeFuel && effectiveUsedFuelCost > 0;
+      final includeService = trip.splitIncludeService && serviceCost > 0;
       splitTotal = _round2(
-        (trip.splitIncludeFuel ? effectiveUsedFuelCost : 0.0) +
-            (trip.splitIncludeService ? serviceCost : 0.0) +
+        (includeFuel ? effectiveUsedFuelCost : 0.0) +
+            (includeService ? serviceCost : 0.0) +
             selectedExpenseCost,
       );
       perPersonShare = _round2(splitTotal / safeSplitCount);
       yourUnsplitCost = _round2(
-        (!trip.splitIncludeFuel ? effectiveUsedFuelCost : 0.0) +
-            (!trip.splitIncludeService ? serviceCost : 0.0) +
+        (!includeFuel ? effectiveUsedFuelCost : 0.0) +
+            (!includeService ? serviceCost : 0.0) +
             unsplitExpenseCost,
       );
       yourTotalShare = _round2(perPersonShare + yourUnsplitCost);
