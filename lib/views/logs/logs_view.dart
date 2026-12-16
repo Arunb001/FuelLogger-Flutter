@@ -941,7 +941,7 @@ class _LogsViewState extends State<LogsView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const VehicleAppBarTitle(title: 'Marks'),
+        title: const VehicleAppBarTitle(title: 'History'),
       ),
       body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),

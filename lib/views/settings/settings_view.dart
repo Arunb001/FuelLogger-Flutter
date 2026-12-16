@@ -71,6 +71,415 @@ class _SettingsViewState extends State<SettingsView> {
         );
   }
 
+  Future<void> _showManageVehiclesSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return Consumer<GarageProvider>(
+          builder: (ctx, garage, _) {
+            final c = ctx.appColors;
+            final active = garage.activeVehicle;
+            final selectedColor = active?.colorKey ?? _selectedColor;
+            final selectedIcon = active?.iconKey ?? _selectedIcon;
+            final isCommercial = active?.isCommercial ?? false;
+            return SafeArea(
+              top: false,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  12,
+                  18,
+                  20 + MediaQuery.viewInsetsOf(ctx).bottom,
+                ),
+                decoration: BoxDecoration(
+                  color: c.surfaceCard,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(20)),
+                  border: Border(
+                    top: BorderSide(color: c.subtleBorder, width: 1),
+                  ),
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: c.subtleBorder,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Vehicles & Garage',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _showAddVehicleDialog,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 44),
+                            ),
+                            icon: Icon(
+                              PhosphorIconsBold.plus,
+                              size: 14,
+                              color: c.accentPrimary,
+                            ),
+                            label: Text(
+                              'Add Vehicle',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: c.accentPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: garage.vehicles.isNotEmpty
+                                ? DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    icon: Icon(
+                                      PhosphorIconsRegular.caretDown,
+                                      size: 15,
+                                      color: c.textSecondary,
+                                    ),
+                                    value: garage.vehicles
+                                            .any((v) => v.id == active?.id)
+                                        ? active!.id
+                                        : garage.vehicles.first.id,
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 12,
+                                      ),
+                                    ),
+                                    items: garage.vehicles.map((v) {
+                                      return DropdownMenuItem<String>(
+                                        value: v.id,
+                                        child: Text(
+                                          v.name,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: v.id == active?.id
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: c.textPrimary,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                    onChanged: (selectedId) async {
+                                      if (selectedId == null ||
+                                          selectedId == active?.id) {
+                                        return;
+                                      }
+                                      final chosen = garage.vehicles
+                                          .firstWhere((v) => v.id == selectedId);
+                                      HapticFeedback.selectionClick();
+                                      await garage.switchVehicle(chosen);
+                                      if (mounted) {
+                                        setState(
+                                            () => _syncVehicleFields(garage));
+                                      }
+                                    },
+                                  )
+                                : Text(
+                                    garage.activeVehicleName,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'Rename Vehicle',
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            onPressed: _showRenameVehicleDialog,
+                            icon: Icon(
+                              PhosphorIconsRegular.pencilSimple,
+                              size: 18,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete Vehicle',
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            onPressed: _showDeleteVehicleDialog,
+                            icon: Icon(
+                              PhosphorIconsRegular.trashSimple,
+                              size: 18,
+                              color: c.accentPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  ...AppTheme.vehiclePrimaryColors.entries
+                                      .map((e) {
+                                    final isSel = e.key == selectedColor;
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () => _autoSaveCustomization(
+                                        iconKey: selectedIcon,
+                                        colorKey: e.key,
+                                      ),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 26,
+                                          minHeight: 48,
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            width: 19,
+                                            height: 19,
+                                            decoration: BoxDecoration(
+                                              color: e.value,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: isSel
+                                                    ? c.textPrimary
+                                                    : Colors.transparent,
+                                                width: 2.0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                  if (!AppTheme.vehiclePrimaryColors
+                                      .containsKey(selectedColor))
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () => showVehicleColorPickerDialog(
+                                        ctx,
+                                        currentColorKey: selectedColor,
+                                        onColorSelected: (newKey) =>
+                                            _autoSaveCustomization(
+                                          iconKey: selectedIcon,
+                                          colorKey: newKey,
+                                        ),
+                                      ),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 26,
+                                          minHeight: 48,
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            width: 19,
+                                            height: 19,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  AppTheme.resolveVehicleColor(
+                                                selectedColor,
+                                                fallback: c.accentPrimary,
+                                              ),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: c.textPrimary,
+                                                width: 2.0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Tooltip(
+                                    message: 'Custom vehicle color',
+                                    child: InkWell(
+                                      key: const Key(
+                                        'settings_custom_vehicle_color_btn',
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () => showVehicleColorPickerDialog(
+                                        ctx,
+                                        currentColorKey: selectedColor,
+                                        onColorSelected: (newKey) =>
+                                            _autoSaveCustomization(
+                                          iconKey: selectedIcon,
+                                          colorKey: newKey,
+                                        ),
+                                      ),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 28,
+                                          minHeight: 48,
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            width: 20,
+                                            height: 20,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              gradient: const SweepGradient(
+                                                colors: [
+                                                  Color(0xFFE63946),
+                                                  Color(0xFFFFB020),
+                                                  Color(0xFF3DDC84),
+                                                  Color(0xFF3B82F6),
+                                                  Color(0xFFC084FC),
+                                                  Color(0xFFE63946),
+                                                ],
+                                              ),
+                                              border: Border.all(
+                                                color: c.subtleBorder,
+                                                width: 1,
+                                              ),
+                                            ),
+                                            child: Center(
+                                              child: Container(
+                                                width: 13,
+                                                height: 13,
+                                                decoration: BoxDecoration(
+                                                  color: c.surfaceElevated,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Icon(
+                                                  PhosphorIconsBold.plus,
+                                                  size: 8.5,
+                                                  color: c.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: AppTheme.vehicleIcons.entries.map((e) {
+                              final isSel = e.key == selectedIcon;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _autoSaveCustomization(
+                                  iconKey: e.key,
+                                  colorKey: selectedColor,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 26,
+                                    minHeight: 48,
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      e.value,
+                                      size: 18,
+                                      color:
+                                          isSel ? c.accentPrimary : c.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surfaceElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: c.subtleBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Commercial Vehicle',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Shows Road Tax & Permits in Documents',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Switch(
+                              key: const Key('vehicle_commercial_switch'),
+                              activeThumbColor: Colors.white,
+                              activeTrackColor: c.accentPrimary,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              value: isCommercial,
+                              onChanged: (val) async {
+                                HapticFeedback.selectionClick();
+                                await garage.setActiveVehicleCommercial(val);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _showAddVehicleDialog() async {
     final c = context.appColors;
     final ctrl = TextEditingController();
@@ -748,7 +1157,7 @@ class _SettingsViewState extends State<SettingsView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
                           child: IntrinsicHeight(
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -798,7 +1207,6 @@ class _SettingsViewState extends State<SettingsView> {
                             ),
                           ),
                         ),
-                        Divider(height: 1, color: c.subtleBorder),
                         _BlackModeRow(
                           canUseBlackMode: themeProv.isEffectivelyDark(context),
                           isBlackMode: themeProv.isBlackMode,
@@ -813,323 +1221,42 @@ class _SettingsViewState extends State<SettingsView> {
                 ),
                 const SizedBox(height: 12),
 
-                // 2. Compact Auto-Saving VEHICLE CUSTOMIZATION Card
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 4),
-                  decoration: BoxDecoration(
-                    color: c.surfaceCard,
+                // 2. Compact Vehicles & Garage Action Row
+                Material(
+                  color: c.surfaceCard,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    border: c.cardBoxBorder,
+                    side: c.cardBorderSide,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: _SettingsActionRow(
+                      key: const Key('settings_row_vehicles'),
+                      title: 'Vehicles & Garage',
+                      subtitle:
+                          '${garage.activeVehicleName} • ${garage.vehicles.length} ${garage.vehicles.length == 1 ? 'vehicle' : 'vehicles'}${garage.activeVehicle?.isCommercial == true ? ' • Commercial' : ''}',
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Expanded(
-                            child: Text(
-                              'VEHICLE CUSTOMIZATION',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.sectionHeader(c),
+                          Icon(
+                            AppTheme.vehicleIcons[garage.activeVehicle?.iconKey] ??
+                                PhosphorIconsRegular.car,
+                            size: 18,
+                            color: AppTheme.resolveVehicleColor(
+                              garage.activeVehicle?.colorKey ?? _selectedColor,
+                              fallback: c.accentPrimary,
                             ),
                           ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: _showAddVehicleDialog,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    '+ Add Vehicle',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.accentPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            PhosphorIconsRegular.caretRight,
+                            size: 16,
+                            color: c.textMuted,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: garage.vehicles.isNotEmpty
-                                ? DropdownButtonFormField<String>(
-                                    isExpanded: true,
-                                    icon: Icon(
-                                      PhosphorIconsRegular.caretDown,
-                                      size: 15,
-                                      color: c.textSecondary,
-                                    ),
-                                    value: garage.vehicles.any((v) =>
-                                            v.id == garage.activeVehicle?.id)
-                                        ? garage.activeVehicle!.id
-                                        : garage.vehicles.first.id,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 12,
-                                      ),
-                                    ),
-                                    items: garage.vehicles.map((v) {
-                                      return DropdownMenuItem<String>(
-                                        value: v.id,
-                                        child: Text(
-                                          v.name,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: v.id ==
-                                                    garage.activeVehicle?.id
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: c.textPrimary,
-                                          ),
-                                        ),
-                                      );
-                                    }).toList(),
-                                    onChanged: (selectedId) async {
-                                      if (selectedId == null ||
-                                          selectedId ==
-                                              garage.activeVehicle?.id) {
-                                        return;
-                                      }
-                                      final chosen =
-                                          garage.vehicles.firstWhere(
-                                        (v) => v.id == selectedId,
-                                      );
-                                      HapticFeedback.selectionClick();
-                                      await garage.switchVehicle(chosen);
-                                      if (mounted) {
-                                        setState(
-                                            () => _syncVehicleFields(garage));
-                                      }
-                                    },
-                                  )
-                                : Text(
-                                    garage.activeVehicleName,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: c.textPrimary,
-                                    ),
-                                  ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            tooltip: 'Rename Vehicle',
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: _showRenameVehicleDialog,
-                            icon: Icon(
-                              PhosphorIconsRegular.pencilSimple,
-                              size: 18,
-                              color: c.textSecondary,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete Vehicle',
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: _showDeleteVehicleDialog,
-                            icon: Icon(
-                              PhosphorIconsRegular.trashSimple,
-                              size: 18,
-                              color: c.accentPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  ...AppTheme.vehiclePrimaryColors.entries
-                                      .map((e) {
-                                    final isSel = e.key == _selectedColor;
-                                    return InkWell(
-                                      borderRadius: BorderRadius.circular(14),
-                                      onTap: () => _autoSaveCustomization(
-                                        iconKey: _selectedIcon,
-                                        colorKey: e.key,
-                                      ),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 22,
-                                          minHeight: 48,
-                                        ),
-                                        child: Center(
-                                          child: Container(
-                                            width: 18,
-                                            height: 18,
-                                            decoration: BoxDecoration(
-                                              color: e.value,
-                                              shape: BoxShape.circle,
-                                              border: Border.all(
-                                                color: isSel
-                                                    ? c.textPrimary
-                                                    : Colors.transparent,
-                                                width: 2.0,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }),
-                                  if (!AppTheme.vehiclePrimaryColors
-                                      .containsKey(_selectedColor))
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(14),
-                                      onTap: () => showVehicleColorPickerDialog(
-                                        context,
-                                        currentColorKey: _selectedColor,
-                                        onColorSelected: (newKey) =>
-                                            _autoSaveCustomization(
-                                          iconKey: _selectedIcon,
-                                          colorKey: newKey,
-                                        ),
-                                      ),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 22,
-                                          minHeight: 48,
-                                        ),
-                                        child: Center(
-                                          child: Container(
-                                            width: 18,
-                                            height: 18,
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  AppTheme.resolveVehicleColor(
-                                                _selectedColor,
-                                                fallback: c.accentPrimary,
-                                              ),
-                                              shape: BoxShape.circle,
-                                              border: Border.all(
-                                                color: c.textPrimary,
-                                                width: 2.0,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  Tooltip(
-                                    message: 'Custom vehicle color',
-                                    child: InkWell(
-                                      key: const Key(
-                                        'settings_custom_vehicle_color_btn',
-                                      ),
-                                      borderRadius: BorderRadius.circular(14),
-                                      onTap: () => showVehicleColorPickerDialog(
-                                        context,
-                                        currentColorKey: _selectedColor,
-                                        onColorSelected: (newKey) =>
-                                            _autoSaveCustomization(
-                                          iconKey: _selectedIcon,
-                                          colorKey: newKey,
-                                        ),
-                                      ),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 24,
-                                          minHeight: 48,
-                                        ),
-                                        child: Center(
-                                          child: Container(
-                                            width: 19,
-                                            height: 19,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              gradient: const SweepGradient(
-                                                colors: [
-                                                  Color(0xFFE63946),
-                                                  Color(0xFFFFB020),
-                                                  Color(0xFF3DDC84),
-                                                  Color(0xFF3B82F6),
-                                                  Color(0xFFC084FC),
-                                                  Color(0xFFE63946),
-                                                ],
-                                              ),
-                                              border: Border.all(
-                                                color: c.subtleBorder,
-                                                width: 1,
-                                              ),
-                                            ),
-                                            child: Center(
-                                              child: Container(
-                                                width: 13,
-                                                height: 13,
-                                                decoration: BoxDecoration(
-                                                  color: c.surfaceElevated,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  PhosphorIconsBold.plus,
-                                                  size: 8.5,
-                                                  color: c.textPrimary,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: AppTheme.vehicleIcons.entries.map((e) {
-                              final isSel = e.key == _selectedIcon;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => _autoSaveCustomization(
-                                  iconKey: e.key,
-                                  colorKey: _selectedColor,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 24,
-                                    minHeight: 48,
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      e.value,
-                                      size: 17.5,
-                                      color:
-                                          isSel ? c.accentPrimary : c.textMuted,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ],
+                      onTap: _showManageVehiclesSheet,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

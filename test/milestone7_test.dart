@@ -165,8 +165,7 @@ void main() {
       await tester.pumpWidget(_wrap(garage: garage, child: const HomeView()));
 
       expect(find.text('NO FILL-UPS YET'), findsOneWidget);
-      expect(find.text('No fill-ups recorded yet'), findsOneWidget);
-      expect(find.text('No service records yet'), findsOneWidget);
+      expect(find.text('No activity recorded yet'), findsOneWidget);
       expect(find.text('Log'), findsWidgets);
 
       final cardIcon = tester.widget<Icon>(find.byIcon(PhosphorIconsRegular.creditCard));
@@ -241,7 +240,6 @@ void main() {
       await tester.pump();
 
       expect(find.byType(AnimatedScale), findsWidgets);
-      expect(find.byType(AnimatedContainer), findsWidgets);
 
       await tester.tap(find.text('Insights'));
       await tester.pumpAndSettle();
@@ -262,14 +260,13 @@ void main() {
 
       await tester.pumpWidget(_wrap(garage: garage, child: const SettingsView()));
 
-      expect(find.text('City'), findsOneWidget);
-      expect(find.text('+ Add Vehicle'), findsOneWidget);
-      expect(find.byTooltip('Delete Vehicle'), findsOneWidget);
+      expect(find.byKey(const Key('settings_row_vehicles')), findsOneWidget);
+      expect(find.text('Vehicles & Garage'), findsOneWidget);
       expect(find.text('Account & Settings'), findsOneWidget);
 
       final yAccountTop = tester.getTopLeft(find.byKey(const Key('settings_top_account_card'))).dy;
       final yTheme = tester.getTopLeft(find.text('THEME MODE')).dy;
-      final yVehicle = tester.getTopLeft(find.text('VEHICLE CUSTOMIZATION')).dy;
+      final yVehicle = tester.getTopLeft(find.text('Vehicles & Garage')).dy;
       final yNotifs = tester.getTopLeft(find.text('Notifications & Reminders')).dy;
       final yAbout = tester.getTopLeft(find.text('About Tadren')).dy;
 
@@ -279,6 +276,14 @@ void main() {
       expect(yTheme < yVehicle, isTrue);
       expect(yVehicle < yNotifs, isTrue);
       expect(yNotifs < yAbout, isTrue);
+
+      await tester.tap(find.byKey(const Key('settings_row_vehicles')));
+      await tester.pumpAndSettle();
+      expect(find.text('City'), findsOneWidget);
+      expect(find.text('Add Vehicle'), findsOneWidget);
+      expect(find.byTooltip('Delete Vehicle'), findsOneWidget);
+      Navigator.pop(tester.element(find.text('Add Vehicle')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('settings_row_about')));
       await tester.pumpAndSettle();

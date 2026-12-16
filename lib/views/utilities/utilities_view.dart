@@ -274,74 +274,104 @@ class UtilitiesView extends StatelessWidget {
 
                   const SizedBox(height: 16),
 
-                  // Group 2: Commercial & Reports
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4, bottom: 8),
-                    child: Text(
-                      'COMMERCIAL & REPORTS',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.sectionHeader(c),
-                    ),
-                  ),
-                  _UtilitiesGroupCard(
-                    rows: [
-                      _GloveboxRow(
-                        icon: PhosphorIconsRegular.receipt,
-                        iconColor: rtStatus == RoadTaxStatus.notSet
-                            ? c.textMuted
-                            : rtColor,
-                        title: 'Road Tax (Commercial)',
-                        subtitle: 'Commercial tax validity & alerts',
-                        badgeText: rtStatusText,
-                        badgeColor: rtColor,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const RoadTaxView(),
+                  // Group 2: Commercial & Reports (or Reports & Backup for personal vehicles)
+                  Builder(
+                    builder: (context) {
+                      final showCommercialDocs = (vehicle?.isCommercial ?? false) ||
+                          (vehicle?.roadTaxValidFrom != null) ||
+                          (vehicle?.roadTaxValidTo != null) ||
+                          permits.isNotEmpty;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4, bottom: 8),
+                            child: Text(
+                              showCommercialDocs
+                                  ? 'COMMERCIAL & REPORTS'
+                                  : 'REPORTS & BACKUP',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.sectionHeader(c),
                             ),
-                          );
-                        },
-                      ),
-                      _GloveboxRow(
-                        icon: PhosphorIconsRegular.stamp,
-                        iconColor:
-                            permits.isEmpty ? c.textMuted : permitColor,
-                        title: 'Permits (Commercial)',
-                        subtitle: 'Route & short-term permits',
-                        badgeText: permitStatusText,
-                        badgeColor: permitColor,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const PermitsView(),
+                          ),
+                          _UtilitiesGroupCard(
+                            rows: [
+                              if (showCommercialDocs) ...[
+                                _GloveboxRow(
+                                  icon: PhosphorIconsRegular.receipt,
+                                  iconColor: rtStatus == RoadTaxStatus.notSet
+                                      ? c.textMuted
+                                      : rtColor,
+                                  title: 'Road Tax (Commercial)',
+                                  subtitle: 'Commercial tax validity & alerts',
+                                  badgeText: rtStatusText,
+                                  badgeColor: rtColor,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const RoadTaxView(),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                _GloveboxRow(
+                                  icon: PhosphorIconsRegular.stamp,
+                                  iconColor: permits.isEmpty
+                                      ? c.textMuted
+                                      : permitColor,
+                                  title: 'Permits (Commercial)',
+                                  subtitle: 'Route & short-term permits',
+                                  badgeText: permitStatusText,
+                                  badgeColor: permitColor,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const PermitsView(),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                              _GloveboxRow(
+                                icon: PhosphorIconsRegular.export,
+                                iconColor: c.accentPrimary,
+                                title: 'Reports & CSV Backup',
+                                subtitle: 'PDF summary & CSV transfer',
+                                badgeText: reportsBadge,
+                                badgeColor: totalLogs == 0
+                                    ? c.textMuted
+                                    : c.textSecondary,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const ReportsView(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                          if (!showCommercialDocs)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                              child: Text(
+                                'Commercial vehicle? Enable Road Tax & Permits in Settings → Vehicles & Garage.',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: c.textMuted,
+                                ),
+                              ),
                             ),
-                          );
-                        },
-                      ),
-                      _GloveboxRow(
-                        icon: PhosphorIconsRegular.export,
-                        iconColor: c.accentPrimary,
-                        title: 'Reports & CSV Backup',
-                        subtitle: 'PDF summary & CSV transfer',
-                        badgeText: reportsBadge,
-                        badgeColor:
-                            totalLogs == 0 ? c.textMuted : c.textSecondary,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const ReportsView(),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

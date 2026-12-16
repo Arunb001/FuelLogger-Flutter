@@ -67,10 +67,10 @@ void main() {
   });
 
   group('Milestone 13.1 — Switch Contrast, Split Cleanup & 1.3x Polish (v3.5.3+38)', () {
-    test('Version bumped to 3.5.3 (38) and TripCostCalculator guards zero fuel/service', () {
-      expect(AppVersion.appVersion, '3.5.3');
-      expect(AppVersion.buildNumber, 38);
-      expect(AppVersion.display, 'Tadren - 3.5.3 (38)');
+    test('Version bumped to 3.6.0 (39) and TripCostCalculator guards zero fuel/service', () {
+      expect(AppVersion.appVersion, '3.6.0');
+      expect(AppVersion.buildNumber, 39);
+      expect(AppVersion.display, 'Tadren - 3.6.0 (39)');
 
       final zeroTrip = Trip(
         id: 't_zero',

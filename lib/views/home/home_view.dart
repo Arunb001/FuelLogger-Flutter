@@ -10,7 +10,7 @@ import '../../models/fuel_card.dart';
 import '../../models/fuel_log.dart';
 import '../../models/service_log.dart';
 import '../../models/telemetry_summary.dart';
-import '../../models/vehicle.dart';
+import '../../models/trip.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/cache_service.dart';
@@ -146,6 +146,7 @@ class HomeView extends StatelessWidget {
     final latestLog = garage.fuelLogs.isNotEmpty ? garage.fuelLogs.first : null;
     final latestService =
         garage.serviceLogs.isNotEmpty ? garage.serviceLogs.first : null;
+    final latestTrip = garage.trips.isNotEmpty ? garage.trips.first : null;
     final primaryCard = garage.primaryFuelCard;
 
     final totalKmStr = Formatters.km(summary.totalDistance);
@@ -246,46 +247,44 @@ class HomeView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 12,
         title: Row(
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(7),
               child: Image.asset(
                 'assets/logo.png',
-                width: 26,
-                height: 26,
+                width: 24,
+                height: 24,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
-                  width: 26,
-                  height: 26,
+                  width: 24,
+                  height: 24,
                   color: c.accentPrimary.withOpacity(0.14),
                   child: Icon(
                     PhosphorIconsRegular.gasPump,
                     color: c.accentPrimary,
-                    size: 16,
+                    size: 15,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'Tadren',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTextStyles.displayFontFamily,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                  color: c.textPrimary,
-                  letterSpacing: -0.3,
-                ),
+            const SizedBox(width: 7),
+            Text(
+              'Tadren',
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: AppTextStyles.displayFontFamily,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: c.textPrimary,
+                letterSpacing: -0.3,
               ),
             ),
             if (AppConfig.isDev) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: 5),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
                   color: c.costAmber.withOpacity(0.14),
                   borderRadius: BorderRadius.circular(5),
@@ -295,12 +294,38 @@ class HomeView extends StatelessWidget {
                   'DEV',
                   style: AppTextStyles.mono(
                     color: c.costAmber,
-                    fontSize: 9.5,
+                    fontSize: 8.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
+            const SizedBox(width: 6),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _AppBarVehiclePill(
+                    key: const Key('home_appbar_vehicle_pill'),
+                    vehicleName: garage.activeVehicleName,
+                    color: activeVehicleColor,
+                    onTap: () {
+                      final active = garage.activeVehicle;
+                      if (active != null) {
+                        VehicleAppBarTitle.showVehiclePickerSheet(
+                          context,
+                          garage: garage,
+                          vehicles: garage.vehicles,
+                          active: active,
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
         actions: [
@@ -310,7 +335,7 @@ class HomeView extends StatelessWidget {
               final unread = NotificationService.getUnreadCount();
               return IconButton(
                 tooltip: 'Notifications',
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
                 icon: Badge(
                   isLabelVisible: unread > 0,
                   label: Text(unread > 9 ? '9+' : '$unread'),
@@ -336,7 +361,7 @@ class HomeView extends StatelessWidget {
             },
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 10, left: 2),
+            padding: const EdgeInsets.only(right: 6, left: 0),
             child: Center(
               child: Tooltip(
                 message: 'Account & Settings',
@@ -388,13 +413,8 @@ class HomeView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _VehiclePillStrip(garage: garage),
-                  ),
-
                   if (serviceSummary.needsBanner) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: _ServiceDueAlertBanner(
@@ -515,24 +535,13 @@ class HomeView extends StatelessWidget {
 
                         const SizedBox(height: 14),
 
-                        _RecentFuelLogCard(
-                          key: const Key('home_recent_fuel_card'),
-                          latestLog: latestLog,
-                          onViewAll:
-                              onOpenFuelLogs ?? () => onSwitchTab?.call(2),
-                          onLogFirst: () =>
-                              _openLogModal(context, initialIsService: false),
-                        ),
-
-                        const SizedBox(height: 14),
-
-                        _LatestServiceCard(
-                          key: const Key('home_latest_service_card'),
+                        _RecentActivityCard(
+                          key: const Key('home_recent_activity_card'),
+                          latestFuel: latestLog,
                           latestService: latestService,
-                          onViewAll:
-                              onOpenServiceLogs ?? () => onSwitchTab?.call(2),
-                          onLogFirst: () =>
-                              _openLogModal(context, initialIsService: true),
+                          latestTrip: latestTrip,
+                          onViewAll: () => onSwitchTab?.call(2),
+                          onLogFirst: () => _openLogModal(context),
                         ),
                       ],
                     ),
@@ -547,140 +556,70 @@ class HomeView extends StatelessWidget {
   }
 }
 
-class _VehiclePillStrip extends StatelessWidget {
-  final GarageProvider garage;
+class _AppBarVehiclePill extends StatelessWidget {
+  final String vehicleName;
+  final Color color;
+  final VoidCallback onTap;
 
-  const _VehiclePillStrip({required this.garage});
+  const _AppBarVehiclePill({
+    super.key,
+    required this.vehicleName,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
-    final active = garage.activeVehicle;
-    final vehicles = garage.vehicles.isNotEmpty
-        ? garage.vehicles
-        : [
-            active ??
-                Vehicle(
-                  id: 'local_primary',
-                  userId: '',
-                  name: garage.activeVehicleName,
-                  isActive: true,
-                  iconKey: 'bike',
-                  colorKey: 'red',
-                ),
-          ];
-
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: vehicles.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, idx) {
-          if (idx == vehicles.length) {
-            return InkWell(
-              borderRadius: BorderRadius.circular(22),
-              onTap: () {
-                if (active != null) {
-                  VehicleAppBarTitle.showVehiclePickerSheet(
-                    context,
-                    garage: garage,
-                    vehicles: garage.vehicles,
-                    active: active,
-                  );
-                }
-              },
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.surfaceCard,
-                  borderRadius: BorderRadius.circular(22),
-                  border: c.cardBoxBorder,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(PhosphorIconsRegular.plus, size: 13.5, color: c.textSecondary),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Garage',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final v = vehicles[idx];
-          final isSelected = active != null
-              ? v.id == active.id
-              : v.name == garage.activeVehicleName;
-          final vColor = AppTheme.resolveVehicleColor(
-            v.colorKey,
-            fallback: c.accentPrimary,
-          );
-          final vIcon =
-              AppTheme.vehicleIcons[v.iconKey] ?? PhosphorIconsRegular.car;
-
-          return InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: () async {
-              if (isSelected) return;
-              HapticFeedback.selectionClick();
-              await garage.switchVehicle(v);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected ? c.surfaceElevated : c.surfaceCard,
-                borderRadius: BorderRadius.circular(22),
-                border: isSelected
-                    ? Border.all(color: vColor, width: 1.2)
-                    : c.cardBoxBorder,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isSelected) ...[
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: vColor,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Icon(
-                    vIcon,
-                    size: 13.5,
-                    color: isSelected ? c.textPrimary : c.textSecondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    v.name,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? c.textPrimary : c.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
         },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36, maxWidth: 145),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: c.surfaceElevated,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: color, width: 1.1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6.5,
+                height: 6.5,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  vehicleName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: c.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                PhosphorIconsRegular.caretDown,
+                size: 12,
+                color: c.textSecondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1090,23 +1029,112 @@ class _BorderlessSparkline extends StatelessWidget {
   }
 }
 
-class _RecentFuelLogCard extends StatelessWidget {
-  final FuelLog? latestLog;
+class _RecentActivityCard extends StatelessWidget {
+  final FuelLog? latestFuel;
+  final ServiceLog? latestService;
+  final Trip? latestTrip;
   final VoidCallback onViewAll;
   final VoidCallback onLogFirst;
 
-  const _RecentFuelLogCard({
+  const _RecentActivityCard({
     super.key,
-    required this.latestLog,
+    required this.latestFuel,
+    required this.latestService,
+    required this.latestTrip,
     required this.onViewAll,
     required this.onLogFirst,
   });
+
+  DateTime _parseDay(String raw) =>
+      DateTime.tryParse(raw.trim()) ?? DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   Widget build(BuildContext context) {
     final c = context.appColors;
 
-    if (latestLog == null) {
+    final candidates = <({
+      DateTime date,
+      String header,
+      IconData icon,
+      Color iconColor,
+      String title,
+      String details,
+      String amount,
+    })>[];
+
+    if (latestFuel != null) {
+      final log = latestFuel!;
+      final fuelColor =
+          AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
+      final title =
+          (log.stationName != null && log.stationName!.trim().isNotEmpty)
+              ? '${log.fuelType} • ${log.stationName!.trim()}'
+              : '${log.fuelType} • ${log.isPartial ? 'Partial' : 'Full'}';
+      final statusTag = log.calculatedMileage > 0
+          ? '${log.calculatedMileage.toStringAsFixed(2)} KM/L'
+          : (log.isPartial ? 'PARTIAL' : 'IN TANK');
+      final details = [
+        Formatters.odometer(log.fromOdometer).toUpperCase(),
+        Formatters.compactDate(log.date).toUpperCase(),
+        statusTag,
+      ].join(' • ');
+      candidates.add((
+        date: _parseDay(log.date),
+        header: 'LATEST FUEL (#${log.runId})',
+        icon: PhosphorIconsRegular.gasPump,
+        iconColor: fuelColor,
+        title: title,
+        details: details,
+        amount: Formatters.currency(log.fuelCost),
+      ));
+    }
+
+    if (latestService != null) {
+      final svc = latestService!;
+      final title = (svc.serviceName != null && svc.serviceName!.isNotEmpty)
+          ? svc.serviceName!
+          : svc.serviceType;
+      final details = <String>[
+        Formatters.odometer(svc.odometer).toUpperCase(),
+        Formatters.compactDate(svc.serviceDate).toUpperCase(),
+        if (svc.nextDueKm != null)
+          'NEXT ${Formatters.odometer(svc.nextDueKm!).toUpperCase()}',
+        if (svc.serviceCenter != null && svc.serviceCenter!.isNotEmpty)
+          svc.serviceCenter!,
+      ].join(' • ');
+      candidates.add((
+        date: _parseDay(svc.serviceDate),
+        header: 'LATEST SERVICE',
+        icon: PhosphorIconsRegular.wrench,
+        iconColor: c.costAmber,
+        title: title,
+        details: details,
+        amount: Formatters.currency(svc.totalCost),
+      ));
+    }
+
+    if (latestTrip != null) {
+      final trip = latestTrip!;
+      final tripDate = DateFormat('yyyy-MM-dd').format(trip.startedAt.toLocal());
+      final distText = trip.distanceKm > 0
+          ? Formatters.km(trip.distanceKm)
+          : (trip.isOpen ? 'OPEN' : '0 km');
+      candidates.add((
+        date: trip.startedAt.toLocal(),
+        header: 'LATEST TRIP',
+        icon: PhosphorIconsRegular.mapTrifold,
+        iconColor: c.distanceBlue,
+        title: trip.tripName,
+        details: [
+          Formatters.compactDate(tripDate).toUpperCase(),
+          distText.toUpperCase(),
+          '${trip.items.length} ${trip.items.length == 1 ? 'ITEM' : 'ITEMS'}',
+        ].join(' • '),
+        amount: Formatters.currency(trip.totalTripCost),
+      ));
+    }
+
+    if (candidates.isEmpty) {
       return Container(
         constraints: const BoxConstraints(minHeight: 82),
         padding: const EdgeInsets.all(14),
@@ -1129,7 +1157,7 @@ class _RecentFuelLogCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'No fill-ups recorded yet',
+                    'No activity recorded yet',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -1138,7 +1166,7 @@ class _RecentFuelLogCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Log fuel entries to track mileage & spend.',
+                    'Log fuel, service, or trips to track telemetry.',
                     style: TextStyle(fontSize: 11.5, color: c.textSecondary),
                   ),
                 ],
@@ -1167,21 +1195,8 @@ class _RecentFuelLogCard extends StatelessWidget {
       );
     }
 
-    final log = latestLog!;
-    final fuelColor =
-        AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
-    final title =
-        (log.stationName != null && log.stationName!.trim().isNotEmpty)
-            ? '${log.fuelType} • ${log.stationName!.trim()}'
-            : '${log.fuelType} • ${log.isPartial ? 'Partial' : 'Full'}';
-    final statusTag = log.calculatedMileage > 0
-        ? '${log.calculatedMileage.toStringAsFixed(2)} KM/L'
-        : (log.isPartial ? 'PARTIAL' : 'IN TANK');
-    final details = [
-      Formatters.odometer(log.fromOdometer).toUpperCase(),
-      Formatters.compactDate(log.date).toUpperCase(),
-      statusTag,
-    ].join(' • ');
+    candidates.sort((a, b) => b.date.compareTo(a.date));
+    final latest = candidates.first;
 
     return Material(
       color: c.surfaceCard,
@@ -1202,9 +1217,9 @@ class _RecentFuelLogCard extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    PhosphorIconsRegular.gasPump,
+                    latest.icon,
                     size: 13,
-                    color: fuelColor,
+                    color: latest.iconColor,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -1214,7 +1229,7 @@ class _RecentFuelLogCard extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'RECENT FUEL LOG (#${log.runId})',
+                          latest.header,
                           maxLines: 1,
                           softWrap: false,
                           style: AppTextStyles.sectionHeader(c),
@@ -1247,7 +1262,7 @@ class _RecentFuelLogCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title,
+                          latest.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1258,7 +1273,7 @@ class _RecentFuelLogCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          details,
+                          latest.details,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.mono(
@@ -1272,195 +1287,7 @@ class _RecentFuelLogCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    Formatters.currency(log.fuelCost),
-                    style: AppTextStyles.mono(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LatestServiceCard extends StatelessWidget {
-  final ServiceLog? latestService;
-  final VoidCallback onViewAll;
-  final VoidCallback onLogFirst;
-
-  const _LatestServiceCard({
-    super.key,
-    required this.latestService,
-    required this.onViewAll,
-    required this.onLogFirst,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.appColors;
-
-    if (latestService == null) {
-      return Container(
-        constraints: const BoxConstraints(minHeight: 82),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: c.surfaceCard,
-          borderRadius: BorderRadius.circular(12),
-          border: c.cardBoxBorder,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              PhosphorIconsRegular.wrench,
-              color: c.textSecondary,
-              size: 20,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'No service records yet',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Track maintenance & next due reminders.',
-                    style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: onLogFirst,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: c.accentPrimary,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(64, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
-                ),
-              ),
-              child: const Text(
-                'Log',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final svc = latestService!;
-    final title = (svc.serviceName != null && svc.serviceName!.isNotEmpty)
-        ? svc.serviceName!
-        : svc.serviceType;
-    final details = <String>[
-      Formatters.odometer(svc.odometer).toUpperCase(),
-      Formatters.compactDate(svc.serviceDate).toUpperCase(),
-      if (svc.nextDueKm != null)
-        'NEXT ${Formatters.odometer(svc.nextDueKm!).toUpperCase()}',
-      if (svc.serviceCenter != null && svc.serviceCenter!.isNotEmpty)
-        svc.serviceCenter!,
-    ].join(' • ');
-
-    return Material(
-      color: c.surfaceCard,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onViewAll,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 82),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: c.cardBoxBorder,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    PhosphorIconsRegular.wrench,
-                    size: 13,
-                    color: c.costAmber,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'LATEST SERVICE',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.sectionHeader(c),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'See all',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: c.accentPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    PhosphorIconsRegular.caretRight,
-                    size: 13,
-                    color: c.accentPrimary,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          details,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.mono(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                            color: c.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    Formatters.currency(svc.totalCost),
+                    latest.amount,
                     style: AppTextStyles.mono(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,

@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Tadren - 3.5.3 (38)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
+- **Current DEV Version**: `Tadren - 3.6.0 (39)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -482,6 +482,12 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 
 ---
 
+    ### Completed in Version 3.6.0 (Build 39 — `feat/v3-dev` DEV ONLY • Milestone 14 Stage 1):
+54. **Milestone 14 (Stage 1 DEV) — Simple UI Redesign & Play PROD Automation Prep (`3.6.0+39`)**:
+- [x] **UI-14.1 & UI-14.2 — Settings `Vehicles & Garage` Sheet & Personal/Commercial Gating (`settings_view.dart`, `vehicle.dart`, `garage_provider.dart`, `supabase_service.dart`, `utilities_view.dart`)**: Removed divider between theme tiles and `Black Mode`; moved vehicle management into compact `Vehicles & Garage` sheet (`_ManageVehiclesModalSheet`) with per-vehicle `Commercial Vehicle` switch (`is_commercial`); gated `Road Tax (Commercial)` and `Permits (Commercial)` in `UtilitiesView` behind `showCommercialDocs`.
+- [x] **UI-14.3, UI-14.4, UI-14.5 & UI-14.6 — Simpler Log, Home, Insights & `History` (`upload_view.dart`, `home_view.dart`, `calculations_view.dart`, `main_shell.dart`, `logs_view.dart`, `user_guide_sheet.dart`)**: Auto-hid single-grade fuel chips in `+ Log → Fuel` and moved `Manage Grades ›` into `More Details`; moved Home vehicle switcher into AppBar (`_AppBarVehiclePill`) and merged Fuel/Service cards into `_RecentActivityCard`; trimmed `OVERALL TELEMETRY` to 6 essential cells and hid single-grade comparison/breakdown in `Insights`; renamed `'Marks'` → `'History'`.
+- [x] **REL-14.1 & DEV SQL `018` (`play_prod_release.yml`, `whatsnew-en-US`, `018_v3_m14_vehicle_commercial_config.sql`, `test/milestone14_test.dart`)**: Added approval-gated GitHub Actions Play PROD release workflow + `whatsnew-en-US` release notes; applied `018` to DEV Supabase (`qjwuajdcyrdlnjplvtsr`) only; passed `dart analyze lib test` + `126/126` `flutter test` cases, and built DEV APK (`3.6.0+39`). *(Stage 2 PROD cutover held for DEV QA approval.)*
+
     ### Completed in Version 3.5.3 (Build 38 — `feat/v3-dev` DEV ONLY • Milestone 13.1):
 53. **Milestone 13.1 — Fuel Switch Contrast, Black Mode Copy, Trip Split Cleanup & `1.3×` Polish (`3.5.3+38` — DEV ONLY)**:
 - [x] **FIX-13.1.1 — Fuel Card `Allow Over-Limit` Switch Contrast (`fuel_cards_view.dart`)**: Replaced `activeColor: c.accentPrimary` with `activeThumbColor: Colors.white`, `activeTrackColor: c.accentPrimary`, and `MaterialTapTargetSize.padded` (`48dp`) across Light, Dark, and Black modes.
@@ -506,12 +512,10 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 - [x] **PROD-01, PROD-02 & MEDIA-01 (`login_view.dart`, `auth_provider.dart`, `env_prod.dart`, `store_assets/`)**: Strictly hid `'Continue as Guest (Offline)'` and blocked `AuthProvider.continueAsGuest()` when `!AppConfig.isDev`; verified isolated PROD keys (`hjprefmnofrqyjocihto`, Web Client `376743404421-kuj7117qutn4svh9lff4o3i97tom44br...`, `tadren-prod` `com.fuellogger.app`); regenerated `01_home.png`–`06_login.png` (guest CTA removed) and Login-themed `feature_graphic_1024x500.png`.
 - [x] **PROD-03 Verification, Backup, Archive & Release Cutover (`3.5.1+36`)**: Exported pre-cutover PROD backup (`FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`), applied `001`–`015` to PROD (`min_supported_build = 24`), passed `dart analyze lib test` (`No issues found!`) + `106/106` `flutter test` cases (`test/milestone12_test.dart` + full suite), built DEV APK + signed obfuscated PROD `.aab` (`FuelLogger-Backups\v3.5.1-build36\`), merged `feat/v3-dev` -> `main`, and tagged `v3.5.1-build36`.
 
-Test review:
-1. Over limit button not completely visible once turned on in fuel cards
-2. Remove Black mode short description under black mode option
-3. Trip split option showing service in select item but my trip didn't have service item in that trip list.
-4. remove split option from trip append item
-5. Check Ui test results.md and plan for next update. let me know then update on plannings.md once I approve.
+Instructions:
+1. Last built dev is good. Need to remove a line between theme mode light-dark-system and black mode.
+2. Can you automate prod release to google play? while once every prod release after approval.
+3. *Discuss with me* Users feel our app looks mess due to lot of options. They need simple UI. Can we do more on UI?
 
 
 

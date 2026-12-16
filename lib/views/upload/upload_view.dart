@@ -1017,114 +1017,116 @@ class _UploadViewState extends State<UploadView> {
                         ),
                       ),
 
-                      SizedBox(height: compactViewport ? 6 : 9),
+                      if (garage.fuelTypes.length > 1) ...[
+                        SizedBox(height: compactViewport ? 6 : 9),
 
-                      // Row 3: 1-Tap Fuel Type Chips + Manage Gear Button
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 44,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: garage.fuelTypes.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 6),
-                                itemBuilder: (_, idx) {
-                                  final ft = garage.fuelTypes[idx];
-                                  final selected = ft == _selectedFuelType;
-                                  final dotColor = AppTheme.hexToColor(
-                                    CacheService.getFuelColorHex(ft),
-                                  );
-                                  return GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _selectedFuelType = ft);
-                                    },
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        minWidth: 44,
-                                        minHeight: 44,
-                                      ),
-                                      child: Center(
-                                        child: Container(
-                                          height: 38,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 11,
-                                          ),
-                                          alignment: Alignment.center,
-                                          decoration: BoxDecoration(
-                                            color: selected
-                                                ? c.surfaceElevated
-                                                : c.surfaceCard,
-                                            borderRadius:
-                                                BorderRadius.circular(19),
-                                            border: selected
-                                                ? Border.all(
+                        // Row 3: 1-Tap Fuel Type Chips + Manage Gear Button
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 44,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: garage.fuelTypes.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 6),
+                                  itemBuilder: (_, idx) {
+                                    final ft = garage.fuelTypes[idx];
+                                    final selected = ft == _selectedFuelType;
+                                    final dotColor = AppTheme.hexToColor(
+                                      CacheService.getFuelColorHex(ft),
+                                    );
+                                    return GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() => _selectedFuelType = ft);
+                                      },
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            height: 38,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 11,
+                                            ),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: selected
+                                                  ? c.surfaceElevated
+                                                  : c.surfaceCard,
+                                              borderRadius:
+                                                  BorderRadius.circular(19),
+                                              border: selected
+                                                  ? Border.all(
+                                                      color: dotColor,
+                                                      width: 1,
+                                                    )
+                                                  : c.cardBoxBorder,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                  width: 6.5,
+                                                  height: 6.5,
+                                                  decoration: BoxDecoration(
                                                     color: dotColor,
-                                                    width: 1,
-                                                  )
-                                                : c.cardBoxBorder,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 6.5,
-                                                height: 6.5,
-                                                decoration: BoxDecoration(
-                                                  color: dotColor,
-                                                  shape: BoxShape.circle,
+                                                    shape: BoxShape.circle,
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 5),
-                                              Text(
-                                                ft,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: selected
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                  color: selected
-                                                      ? c.textPrimary
-                                                      : c.textSecondary,
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  ft,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: selected
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w500,
+                                                    color: selected
+                                                        ? c.textPrimary
+                                                        : c.textSecondary,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Tooltip(
-                            message: 'Manage Fuel Types',
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: _showManageFuelTypesDialog,
-                              child: Container(
-                                height: 44,
-                                width: 44,
-                                decoration: BoxDecoration(
-                                  color: c.surfaceCard,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: c.cardBoxBorder,
-                                ),
-                                child: Icon(
-                                  PhosphorIconsRegular.gear,
-                                  size: 16,
-                                  color: c.textSecondary,
+                                    );
+                                  },
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Manage Fuel Types',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: _showManageFuelTypesDialog,
+                                child: Container(
+                                  height: 44,
+                                  width: 44,
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceCard,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: c.cardBoxBorder,
+                                  ),
+                                  child: Icon(
+                                    PhosphorIconsRegular.gear,
+                                    size: 16,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
 
                       SizedBox(height: compactViewport ? 6 : 10),
 
@@ -1230,17 +1232,11 @@ class _UploadViewState extends State<UploadView> {
 
                       SizedBox(height: compactViewport ? 6 : 8),
 
-                      // Live Telemetry Bar
-                      Container(
-                        constraints: const BoxConstraints(minHeight: 44),
+                      // Lightweight Inline Telemetry Row (borderless)
+                      Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surfaceCard,
-                          borderRadius: BorderRadius.circular(10),
-                          border: c.cardBoxBorder,
+                          horizontal: 4,
+                          vertical: 4,
                         ),
                         child: Row(
                           children: [
@@ -1339,7 +1335,7 @@ class _UploadViewState extends State<UploadView> {
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'Optional: Station, Density, Remark (#${_snoController.text.isEmpty ? garage.summary.nextSno : _snoController.text})',
+                                          'More Details (Station, Notes, #${_snoController.text.isEmpty ? garage.summary.nextSno : _snoController.text})',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -1370,6 +1366,52 @@ class _UploadViewState extends State<UploadView> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    if (garage.fuelTypes.length <= 1) ...[
+                                      InkWell(
+                                        key: const Key('upload_single_grade_manage_row'),
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: _showManageFuelTypesDialog,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(minHeight: 44),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 8,
+                                                height: 8,
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.hexToColor(
+                                                    CacheService.getFuelColorHex(_selectedFuelType),
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  'Fuel Grade: $_selectedFuelType',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: c.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                'Manage Grades ›',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: c.accentPrimary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                    ],
                                     Row(
                                       children: [
                                         SizedBox(

@@ -451,6 +451,36 @@ class SupabaseService {
     return true;
   }
 
+  static Future<bool> updateVehicleCommercial(
+    String vehicleId,
+    bool isCommercial,
+  ) async {
+    if (vehicleId.isEmpty) return false;
+    if (isAuthenticated && !vehicleId.startsWith('local_')) {
+      try {
+        await client
+            .from('vehicles')
+            .update({
+              'is_commercial': isCommercial,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            })
+            .eq('id', vehicleId)
+            .eq('user_id', userId);
+      } catch (e) {
+        debugPrint('SupabaseService.updateVehicleCommercial error: $e');
+        return false;
+      }
+    }
+
+    final cached = CacheService.getCachedVehicles();
+    final idx = cached.indexWhere((v) => v.id == vehicleId);
+    if (idx != -1) {
+      cached[idx] = cached[idx].copyWith(isCommercial: isCommercial);
+      await CacheService.saveCachedVehicles(cached);
+    }
+    return true;
+  }
+
   // ── Fuel Logs CRUD ──
 
   static Future<List<FuelLog>> getFuelLogs(String vehicleId) async {

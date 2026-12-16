@@ -288,7 +288,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         NavigationRailDestination(
                           icon: Icon(PhosphorIconsRegular.listBullets),
                           selectedIcon: Icon(PhosphorIconsBold.listBullets),
-                          label: Text('Marks'),
+                          label: Text('History'),
                         ),
                         NavigationRailDestination(
                           icon: Icon(PhosphorIconsRegular.wrench),
@@ -423,7 +423,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                   child: _NavItem(
                                     icon: PhosphorIconsRegular.listBullets,
                                     activeIcon: PhosphorIconsBold.listBullets,
-                                    label: 'Marks',
+                                    label: 'History',
                                     selected: _currentIndex == 2,
                                     onTap: () => _selectTab(2),
                                   ),

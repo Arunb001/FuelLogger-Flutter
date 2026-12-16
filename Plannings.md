@@ -1,8 +1,8 @@
 # Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `main` Synced • PROD & DEV SQL `001`–`015`) + Milestones 13 & 13.1 Implemented on DEV (`3.5.3+38` • DEV SQL `016`–`017`) — **HOLDING PROD until DEV QA Sign-Off**.  
+> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `main` Synced • PROD & DEV SQL `001`–`015`) + Milestones 13, 13.1 & 14 Stage 1 Implemented on DEV (`3.6.0+39` • DEV SQL `016`–`018`) — **HOLDING Stage 2 PROD Cutover until DEV QA Sign-Off**.  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
-> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until DEV Milestone 13.1 QA passes)  
+> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until Stage 1 DEV Milestone 14 QA passes)  
 > **Historical Changelog:** [`instructions.md`](instructions.md)
 
 ---
@@ -1000,5 +1000,43 @@ All 28 production-ready image & Android XML assets for **Sample 19A** are alread
    - Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.3+38`**; create & apply idempotent `supabase_migrations/017_v3_tadren_app_config_3_5_3.sql` updating DEV `public.app_config` (`3.5.3`, build `38`, `min_supported_build = 24`) on DEV Supabase (`qjwuajdcyrdlnjplvtsr`) ONLY.
    - Sync version assertions (`3.5.3 (38)`) across `milestone8_test.dart`, `milestone9_10_test.dart`, `milestone11_test.dart`, `milestone12_test.dart`, `milestone13_test.dart`, and add **`test/milestone13_1_test.dart`** verifying all 5 items (`FIX-13.1.1`, `UX-13.1.1`, `FIX-13.1.2`, `UX-13.1.2`, `UX-13.1.3`) at `360dp / 1.3×`.
    - Run `dart analyze lib test`, `flutter test`, and synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; update `instructions.md`, check off `8.16`, and push `feat/v3-dev`. *(Do **NOT** touch `main` or PROD until DEV QA passes and user explicitly approves PROD promotion!)*
+
+---
+
+#### 8.17 Simple UI Redesign & Automated Google Play PROD Release (Milestone 14 • `v3.6.0+39` — Stage 1 DEV Complete, Stage 2 PROD Held) `[STAGE 1 DEV DONE — 3.6.0+39]`
+*(Scope & UX decisions confirmed `2026-12-16` from [`instructions.md` (L509–512)](instructions.md#L509-L512). **EXECUTE STAGE 1 ON DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) FIRST.** Hold Stage 2 (`main`, PROD Supabase `hjprefmnofrqyjocihto`, automated Play `.aab` upload & review submission) until DEV QA passes and user explicitly approves PROD cutover.)*
+
+1. **UI-14.1 — Theme Mode Divider Removal, `Vehicles & Garage` Sheet & `isCommercial` Flag ([`settings_view.dart`](lib/views/settings/settings_view.dart), [`vehicle.dart`](lib/models/vehicle.dart), [`garage_provider.dart`](lib/providers/garage_provider.dart), [`supabase_service.dart`](lib/services/supabase_service.dart)):**
+   - **Theme Card Divider:** Remove `Divider(height: 1, color: c.subtleBorder)` between the `Light | Dark | System` selector and `_BlackModeRow` (`settings_view.dart`), tightening vertical padding so both controls sit cleanly inside one unified card.
+   - **Settings Consolidation (`Vehicles & Garage ›`):** Replace the expanded inline `VEHICLE CUSTOMIZATION` block (`dropdown + Rename + Delete + 10 color dots + custom rainbow swatch + 5 vehicle icons`) with a compact `_SettingsActionRow(key: Key('settings_row_vehicles'))` showing active vehicle name, vehicle count, and optional `Commercial` tag. Tapping opens `_ManageVehiclesModalSheet` housing vehicle switching, `+ Add Vehicle`, `Rename`, `Delete`, icon & color customization, and a per-vehicle **`Commercial Vehicle` Switch (`Key('vehicle_commercial_switch')`)**.
+   - **Model & Backend:** Add `bool isCommercial` (`default: false`, JSON `'is_commercial'`, `copyWith`) to `Vehicle`, `SupabaseService.updateVehicleCommercial(...)`, and `GarageProvider.setActiveVehicleCommercial(...)` with `CacheService` offline mirror.
+
+2. **UI-14.2 — Personal vs. Commercial Gating in Utilities ([`utilities_view.dart`](lib/views/utilities/utilities_view.dart)):**
+   - Compute `showCommercialDocs = (vehicle?.isCommercial ?? false) || (vehicle?.roadTaxValidFrom != null) || (vehicle?.roadTaxValidTo != null) || permits.isNotEmpty;` so existing commercial drivers never lose visibility.
+   - When `showCommercialDocs == false` (default for personal bikes/cars), hide `Road Tax (Commercial)` and `Permits (Commercial)` completely, showing Group 2 as **`REPORTS & BACKUP`** (`Reports & CSV Backup`) with a subtle 1-line hint pointing to `Settings → Vehicles & Garage` to enable commercial docs.
+
+3. **UI-14.3 — Simplify `+ Log → Fuel` ([`upload_view.dart`](lib/views/upload/upload_view.dart)):**
+   - **Auto-Hide Single-Grade Fuel Bar:** Render the horizontal Fuel Type chips + Gear row **only when `garage.fuelTypes.length > 1`**; for single-grade users, auto-select `garage.fuelTypes.first` silently and place a compact `Fuel Grade: $_selectedFuelType • Manage Grades ›` row inside the collapsible `More Details` card.
+   - **Calm Chrome:** Convert the boxed `Live Telemetry Bar` (`RATE / TRIP / EST. km/L`) into a lightweight borderless inline text row and rename `'Optional: Station, Density, Remark (#N)'` to plain **`More Details (Station, Notes, #${entryNum})'`**.
+
+4. **UI-14.4 — Simplify `HomeView` & Unify AppBar Switcher ([`home_view.dart`](lib/views/home/home_view.dart)):**
+   - **Unified AppBar Switcher:** Remove the horizontal `_VehiclePillStrip` below Home's AppBar (`home_view.dart:391–394`) and place a compact tappable `[• ActiveVehicle ▾]` pill alongside `'Tadren'` in Home's AppBar (opening `VehicleAppBarTitle.showVehiclePickerSheet`, keeping `'Tadren'` visible).
+   - **Single Unified `_RecentActivityCard`:** Merge `_RecentFuelLogCard` and `_LatestServiceCard` into one calm `_RecentActivityCard(key: Key('home_recent_activity_card'))` showing the latest record across Fuel, Service, and Trips (with `'See all ›'` opening `History`), or a clean empty CTA.
+
+5. **UI-14.5 — Simplify `Insights` ([`calculations_view.dart`](lib/views/calculations/calculations_view.dart)):**
+   - **Hide Single-Grade Duplicates:** Render `FUEL GRADE COMPARISON` and `BREAKDOWN BY FUEL GRADE` strictly when **`summary.byFuelType.length > 1`**.
+   - **Streamline `OVERALL TELEMETRY` to 6 Essential Cells:** Keep `TOTAL DISTANCE`, `AVG MILEAGE`, `TOTAL SPEND`, `RUNNING COST`, `TOTAL FUEL VOLUME`, and `BEST MILEAGE` (dropping redundant `LATEST MILEAGE` & `LOWEST MILEAGE`).
+
+6. **UI-14.6 — Rename `'Marks'` → `'History'` ([`main_shell.dart`](lib/views/shell/main_shell.dart), [`logs_view.dart`](lib/views/logs/logs_view.dart), [`user_guide_sheet.dart`](lib/views/settings/user_guide_sheet.dart), [`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart)):**
+   - Rename bottom nav bar & NavigationRail tab `'Marks'` → **`'History'`**, update `LogsView` AppBar `VehicleAppBarTitle(title: 'History')`, and update user-facing `'Marks'` copy in `UserGuideSheet` & `TripsUploadBody`.
+
+7. **REL-14.1 — Approval-Gated Google Play PROD Release Automation (`.github/workflows/play_prod_release.yml`, `store_assets/release_notes/whatsnew-en-US`):**
+   - Track `store_assets/release_notes/whatsnew-en-US` (`<= 500` chars).
+   - Add `workflow_dispatch` workflow guarded by **`environment: production`** (GitHub Required Reviewers approval gate): decodes `ANDROID_KEYSTORE_BASE64` + ephemeral `android/key.properties`, runs `dart analyze lib test` & `flutter test`, builds obfuscated `--flavor prod -t lib/main_prod.dart --release` `.aab` + symbols, archives `.aab` + `mapping.txt` + debug symbols, and uploads `.aab` + `whatsnew-en-US` via **`r0adkll/upload-google-play@v1`** (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) to `track: production` (`status: completed` or `draft`).
+   - *One-time prerequisite before Stage 2 CI run:* User adds `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEYSTORE_PASSWORD` secrets + `production` Environment reviewer in GitHub.
+
+8. **SQL `018`, Tests & Two-Stage Gate (`v3.6.0+39`):**
+   - **Stage 1 (DEV ONLY First):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.6.0+39`**; create & apply `supabase_migrations/018_v3_m14_vehicle_commercial_config.sql` (`vehicles.is_commercial`, backfill vehicles with existing road tax/permits, DEV `app_config` `3.6.0+39`) on DEV (`qjwuajdcyrdlnjplvtsr`) ONLY; sync impacted milestone tests (`milestone6`–`milestone13_1`) + add `test/milestone14_test.dart`; run `dart analyze lib test`, `flutter test`, and foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; push `feat/v3-dev`.
+   - **Stage 2 (PROD Cutover — ONLY After DEV QA Passes & Approval):** Export PROD backup (`FuelLogger-Backups\pre_v3_6_0_prod\`), apply **`016`** + **`018`** to PROD (`hjprefmnofrqyjocihto`), verify guest login disabled in `!AppConfig.isDev`, merge `feat/v3-dev` → `main` (`v3.6.0-build39`), and trigger `.github/workflows/play_prod_release.yml` (`track: production`, `release_status: completed`) with approval to submit `.aab` + release notes to Google Play review.
 
 

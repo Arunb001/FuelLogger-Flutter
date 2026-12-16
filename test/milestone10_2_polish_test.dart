@@ -203,11 +203,11 @@ void main() {
         expect(lineChart.data.lineBarsData.first.color, const Color(0xFFFF4D00));
 
         // Active vehicle pill border uses active vehicle color (#FF4D00).
-        final activePillContainer = tester.widget<AnimatedContainer>(
-          find.ancestor(
-            of: find.text('Interceptor 350'),
-            matching: find.byType(AnimatedContainer),
-          ),
+        final activePillContainer = tester.widget<Container>(
+          find.descendant(
+            of: find.byKey(const Key('home_appbar_vehicle_pill')),
+            matching: find.byType(Container),
+          ).first,
         );
         final pillDecoration =
             activePillContainer.decoration as BoxDecoration;
@@ -370,8 +370,7 @@ void main() {
           expect(find.text('MONTH SPEND'), findsOneWidget);
           expect(find.text('₹3,463'), findsOneWidget);
           expect(find.text('2 FILLS • $monAbbr'), findsOneWidget);
-          expect(find.text('RECENT FUEL LOG (#11)'), findsOneWidget);
-          expect(find.text('LATEST SERVICE'), findsOneWidget);
+          expect(find.byKey(const Key('home_recent_activity_card')), findsOneWidget);
 
           final tiles = find.byType(MetricTile);
           expect(tiles, findsNWidgets(4));
@@ -384,13 +383,9 @@ void main() {
           expect(h2, equals(h3));
           expect(h0, equals(h2));
 
-          final fuelCardH =
-              tester.getSize(find.byKey(const Key('home_recent_fuel_card'))).height;
-          final svcCardH = tester
-              .getSize(find.byKey(const Key('home_latest_service_card')))
-              .height;
-          expect(fuelCardH, greaterThanOrEqualTo(82.0));
-          expect(fuelCardH, equals(svcCardH));
+          final activityCardH =
+              tester.getSize(find.byKey(const Key('home_recent_activity_card'))).height;
+          expect(activityCardH, greaterThanOrEqualTo(82.0));
         }
       },
     );
@@ -512,7 +507,9 @@ void main() {
         expect(r1, equals(58.0));
         expect(r2, equals(58.0));
 
-        // Open custom vehicle color dialog & apply custom hex color.
+        // Open Vehicles & Garage -> custom vehicle color dialog & apply custom hex color.
+        await tester.tap(find.byKey(const Key('settings_row_vehicles')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings_custom_vehicle_color_btn')));
         await tester.pumpAndSettle();
         expect(find.text('Vehicle Color'), findsOneWidget);

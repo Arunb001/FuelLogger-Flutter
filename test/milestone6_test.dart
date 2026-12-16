@@ -218,14 +218,14 @@ void main() {
       expect(find.descendant(of: bottomNav, matching: find.text('Home')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Insights')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Log')), findsOneWidget);
-      expect(find.descendant(of: bottomNav, matching: find.text('Marks')), findsOneWidget);
+      expect(find.descendant(of: bottomNav, matching: find.text('History')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Utilities')), findsOneWidget);
       expect(find.descendant(of: bottomNav, matching: find.text('Service')), findsNothing);
 
       final homeX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Home'))).dx;
       final insightsX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Insights'))).dx;
       final logX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Log'))).dx;
-      final logsX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Marks'))).dx;
+      final logsX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('History'))).dx;
       final utilitiesX = tester.getCenter(find.descendant(of: bottomNav, matching: find.text('Utilities'))).dx;
 
       expect(homeX < insightsX, isTrue);
@@ -249,15 +249,13 @@ void main() {
         _wrapWithProviders(garage: garage, child: const CalculationsView()),
       );
 
+      final spendY = tester.getTopLeft(find.text('TOTAL SPEND').first).dy;
       final volY = tester.getTopLeft(find.text('TOTAL FUEL VOLUME').first).dy;
-      final latestY = tester.getTopLeft(find.text('LATEST MILEAGE').first).dy;
       final bestY = tester.getTopLeft(find.text('BEST MILEAGE').first).dy;
-      final lowestY = tester.getTopLeft(find.text('LOWEST MILEAGE').first).dy;
 
-      // P6: Row 2B (Total Fuel Volume) appears above Row 3 (Latest Mileage) & Row 4 (Best / Lowest Mileage)
-      expect(volY < latestY, isTrue);
-      expect(latestY < bestY, isTrue);
-      expect((bestY - lowestY).abs() < 2.0, isTrue);
+      // M14: 6-cell OVERALL TELEMETRY puts Total Spend above Total Fuel Volume & Best Mileage
+      expect(spendY < volY, isTrue);
+      expect((volY - bestY).abs() < 2.0, isTrue);
 
       await tester.tap(find.text('Service'));
       await tester.pumpAndSettle();

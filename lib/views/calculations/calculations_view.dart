@@ -111,7 +111,6 @@ class _FuelInsightsSection extends StatelessWidget {
     final avgMStr = Formatters.mileage(summary.avgMileage);
     final costStr = Formatters.currency(summary.totalFuelCost);
     final volStr = Formatters.liters(summary.totalLiters);
-    final latestMStr = Formatters.mileage(summary.latestAvgMileage);
     final costPerKmVal = summary.totalDistance > 0
         ? (summary.totalFuelCost / summary.totalDistance)
         : 0.0;
@@ -119,7 +118,6 @@ class _FuelInsightsSection extends StatelessWidget {
         ? '₹${costPerKmVal.toStringAsFixed(2)} / km'
         : '--';
     final bestMStr = Formatters.mileage(summary.bestMileage);
-    final lowMStr = Formatters.mileage(summary.lowestMileage);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -151,18 +149,6 @@ class _FuelInsightsSection extends StatelessWidget {
                 valueColor: c.textPrimary,
               ),
               _SpecCell(
-                label: 'TOTAL FUEL VOLUME',
-                value: volStr,
-                valueColor: c.textPrimary,
-              ),
-            ],
-            [
-              _SpecCell(
-                label: 'LATEST MILEAGE',
-                value: latestMStr,
-                valueColor: c.textPrimary,
-              ),
-              _SpecCell(
                 label: 'RUNNING COST',
                 value: costPerKmStr,
                 valueColor: c.textPrimary,
@@ -170,20 +156,20 @@ class _FuelInsightsSection extends StatelessWidget {
             ],
             [
               _SpecCell(
-                label: 'BEST MILEAGE',
-                value: bestMStr,
+                label: 'TOTAL FUEL VOLUME',
+                value: volStr,
                 valueColor: c.textPrimary,
               ),
               _SpecCell(
-                label: 'LOWEST MILEAGE',
-                value: lowMStr,
+                label: 'BEST MILEAGE',
+                value: bestMStr,
                 valueColor: c.textPrimary,
               ),
             ],
           ],
         ),
         const SizedBox(height: 16),
-        if (summary.byFuelType.isNotEmpty) ...[
+        if (summary.byFuelType.length > 1) ...[
           Text(
             'FUEL GRADE COMPARISON',
             style: AppTextStyles.sectionHeader(c),
@@ -201,28 +187,13 @@ class _FuelInsightsSection extends StatelessWidget {
           maxPoints: 16,
           chartHeight: 168,
         ),
-        const SizedBox(height: 18),
-        Text(
-          'BREAKDOWN BY FUEL GRADE',
-          style: AppTextStyles.sectionHeader(c),
-        ),
-        const SizedBox(height: 8),
-        if (summary.byFuelType.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-            decoration: BoxDecoration(
-              color: c.surfaceCard,
-              borderRadius: BorderRadius.circular(12),
-              border: c.cardBoxBorder,
-            ),
-            child: Center(
-              child: Text(
-                'No fill-up logs recorded for ${garage.activeVehicleName} yet.',
-                style: TextStyle(color: c.textSecondary, fontSize: 13),
-              ),
-            ),
-          )
-        else ...[
+        if (summary.byFuelType.length > 1) ...[
+          const SizedBox(height: 18),
+          Text(
+            'BREAKDOWN BY FUEL GRADE',
+            style: AppTextStyles.sectionHeader(c),
+          ),
+          const SizedBox(height: 8),
           ...summary.byFuelType.entries.map((entry) {
             final ftName = entry.key;
             final f = entry.value;

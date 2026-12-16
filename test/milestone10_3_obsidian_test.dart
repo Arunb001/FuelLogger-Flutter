@@ -177,7 +177,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Marks'), findsOneWidget);
+        expect(find.text('History'), findsOneWidget);
         expect(find.text('PDF'), findsNothing);
         expect(find.text('#10 • Shell Hebbal'), findsOneWidget);
         expect(find.text('XP95'), findsNWidgets(2));
@@ -299,12 +299,14 @@ void main() {
         expect(find.byKey(const Key('home_profile_avatar_btn')), findsOneWidget);
         expect(find.byType(UserAvatarWidget), findsOneWidget);
         expect(find.byIcon(PhosphorIconsRegular.gear), findsNothing);
-        expect(find.byIcon(PhosphorIconsRegular.caretDown), findsNothing);
+        expect(find.byKey(const Key('home_appbar_vehicle_pill')), findsOneWidget);
 
-        // Tapping selected vehicle does NOT open VehiclePickerSheet.
-        await tester.tap(find.text('Interceptor 350'));
+        // Tapping AppBar vehicle pill opens VehiclePickerSheet.
+        await tester.tap(find.byKey(const Key('home_appbar_vehicle_pill')));
         await tester.pumpAndSettle();
-        expect(find.text('Select Vehicle'), findsNothing);
+        expect(find.text('Select Active Vehicle'), findsOneWidget);
+        Navigator.pop(tester.element(find.text('Select Active Vehicle')));
+        await tester.pumpAndSettle();
 
         // Graph-to-grid gap >= 26dp and all 4 MetricTiles share identical height.
         final chartBottom = tester.getBottomLeft(find.byType(LineChart)).dy;

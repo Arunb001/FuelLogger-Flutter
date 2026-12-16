@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.5.3 (38) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.5.3');
-      expect(AppVersion.buildNumber, 38);
-      expect(AppVersion.display, 'Tadren - 3.5.3 (38)');
+    test('AppVersion exposes Tadren 3.6.0 (39) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.6.0');
+      expect(AppVersion.buildNumber, 39);
+      expect(AppVersion.display, 'Tadren - 3.6.0 (39)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -243,7 +243,6 @@ void main() {
         );
         expect(find.text('Tadren'), findsOneWidget);
         expect(find.text('R15 V4'), findsOneWidget);
-        expect(find.text('Civic'), findsOneWidget);
         expect(find.text('AVG MILEAGE • 2 CYCLES'), findsOneWidget);
         expect(find.text('ODO '), findsOneWidget);
         expect(find.text('42.00'), findsOneWidget);
@@ -252,7 +251,7 @@ void main() {
         expect(find.text('₹3,800'), findsOneWidget);
         expect(find.text('SERVICE DUE'), findsOneWidget);
         expect(find.text('MONTH SPEND'), findsOneWidget);
-        expect(find.text('RECENT FUEL LOG (#3)'), findsOneWidget);
+        expect(find.text('LATEST FUEL (#3)'), findsOneWidget);
       }
     });
 
@@ -312,8 +311,8 @@ void main() {
       expect(find.text('+400 km'), findsOneWidget);
       expect(find.text('40.00'), findsOneWidget);
 
-      // Expand Optional section
-      await tester.tap(find.text('Optional: Station, Density, Remark (#2)'));
+      // Expand More Details section
+      await tester.tap(find.text('More Details (Station, Notes, #2)'));
       await tester.pumpAndSettle();
       expect(find.text('Fuel Station'), findsOneWidget);
 
@@ -367,7 +366,7 @@ void main() {
       );
 
       // All tab shows monthly header + both Fuel and Service entries
-      expect(find.text('Marks'), findsOneWidget);
+      expect(find.text('History'), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
       expect(find.text('Fuel'), findsOneWidget);
       expect(find.text('Service'), findsOneWidget);
@@ -467,7 +466,7 @@ void main() {
       expect(find.text('Black Mode'), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings_row_about')));
       await tester.pumpAndSettle();
-      expect(find.text('Tadren - 3.5.3 (38)'), findsOneWidget);
+      expect(find.text('Tadren - 3.6.0 (39)'), findsOneWidget);
     });
   });
 }

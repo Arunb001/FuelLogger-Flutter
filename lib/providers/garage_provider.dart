@@ -884,6 +884,39 @@ class GarageProvider extends ChangeNotifier {
     return true;
   }
 
+  /// Persists whether a vehicle is commercial (enabling Road Tax & Permits in Utilities).
+  Future<bool> setActiveVehicleCommercial(
+    bool isCommercial, {
+    String? vehicleId,
+  }) async {
+    final targetId = (vehicleId != null && vehicleId.isNotEmpty)
+        ? vehicleId
+        : (_activeVehicle?.id ?? '');
+    if (targetId.isEmpty) return false;
+
+    final ok = await SupabaseService.updateVehicleCommercial(
+      targetId,
+      isCommercial,
+    );
+    if (!ok) return false;
+
+    Vehicle? updatedVehicle;
+    _vehicles = _vehicles.map((v) {
+      if (v.id == targetId) {
+        updatedVehicle = v.copyWith(isCommercial: isCommercial);
+        return updatedVehicle!;
+      }
+      return v;
+    }).toList();
+
+    if (_activeVehicle?.id == targetId && updatedVehicle != null) {
+      _activeVehicle = updatedVehicle;
+    }
+    await CacheService.saveCachedVehicles(_vehicles);
+    notifyListeners();
+    return true;
+  }
+
   // ── Vehicle Insurance Policies CRUD (F11) ──
 
   Future<bool> addVehicleInsurance({

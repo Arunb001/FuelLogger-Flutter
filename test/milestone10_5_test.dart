@@ -261,7 +261,7 @@ void main() {
           expect(find.byKey(const Key('floating_nav_log_btn')), findsOneWidget);
           expect(find.text('Home'), findsOneWidget);
           expect(find.text('Insights'), findsOneWidget);
-          expect(find.text('Marks'), findsOneWidget);
+          expect(find.text('History'), findsOneWidget);
           expect(find.text('Utilities'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
