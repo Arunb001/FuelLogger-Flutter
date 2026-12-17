@@ -72,10 +72,10 @@ void main() {
   });
 
   group('Milestone 13 — UX Polish, Black Mode, Fuel Rename & Trips Split', () {
-    test('Version bumped to 3.6.0+39 and defaultFuelType is Standard / Unleaded', () {
-      expect(AppVersion.appVersion, '3.6.0');
-      expect(AppVersion.buildNumber, 39);
-      expect(AppVersion.display, 'Tadren - 3.6.0 (39)');
+    test('Version bumped to 3.6.1+40 and defaultFuelType is Standard / Unleaded', () {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
       expect(FuelLog.defaultFuelType, 'Standard / Unleaded');
     });
 

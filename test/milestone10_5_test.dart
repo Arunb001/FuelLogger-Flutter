@@ -511,7 +511,7 @@ void main() {
         'driving_licence_added',
       ]);
       expect(events[0].$2, {'is_partial': 0, 'has_fuel_card': 0});
-      expect(events[1].$2, {'service_type': 'Oil Change'});
+      expect(events[1].$2, {'is_custom_type': 1});
       expect(events[2].$2, {'total_licences': 1});
     });
   });

@@ -2646,19 +2646,45 @@ class SupabaseService {
         return {'customName': null, 'customAvatarUrl': null};
       }
       final name = res['custom_name']?.toString().trim();
-      final url = res['custom_avatar_url']?.toString().trim();
+      final rawUrl = res['custom_avatar_url']?.toString().trim();
+      final resolvedUrl = await _resolveAvatarDisplayUrl(rawUrl);
       await CacheService.saveCachedUserProfile(
         customName: name,
-        customAvatarUrl: url,
+        customAvatarUrl: resolvedUrl,
         userId: uid,
       );
       return {
         'customName': (name != null && name.isNotEmpty) ? name : null,
-        'customAvatarUrl': (url != null && url.isNotEmpty) ? url : null,
+        'customAvatarUrl':
+            (resolvedUrl != null && resolvedUrl.isNotEmpty) ? resolvedUrl : null,
       };
     } catch (e) {
       debugPrint('SupabaseService.getUserProfile error: $e');
       return cached;
+    }
+  }
+
+  static Future<String?> _resolveAvatarDisplayUrl(String? rawUrl) async {
+    final clean = rawUrl?.trim();
+    if (clean == null || clean.isEmpty) return null;
+    String? storagePath;
+    if (clean.startsWith('storage://avatars/')) {
+      storagePath = clean.substring('storage://avatars/'.length).split('?').first;
+    } else if (clean.contains('/storage/v1/object/public/avatars/')) {
+      storagePath = clean
+          .split('/storage/v1/object/public/avatars/')
+          .last
+          .split('?')
+          .first;
+    }
+    if (storagePath == null || storagePath.isEmpty) return clean;
+    try {
+      return await client.storage
+          .from('avatars')
+          .createSignedUrl(storagePath, 86400);
+    } catch (e) {
+      debugPrint('SupabaseService._resolveAvatarDisplayUrl error: $e');
+      return null;
     }
   }
 
@@ -2675,8 +2701,7 @@ class SupabaseService {
               upsert: true,
             ),
           );
-      final baseUrl = client.storage.from('avatars').getPublicUrl(path);
-      return '$baseUrl?v=${DateTime.now().millisecondsSinceEpoch}';
+      return 'storage://avatars/$path';
     } catch (e) {
       debugPrint('SupabaseService.uploadAvatarJpeg error: $e');
       return null;

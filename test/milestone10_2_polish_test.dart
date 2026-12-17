@@ -263,7 +263,6 @@ void main() {
       (tester) async {
         final now = DateTime.now();
         final ym = DateFormat('yyyy-MM').format(now);
-        final monAbbr = DateFormat('MMM').format(now).toUpperCase();
 
         await CacheService.saveCachedVehicles([
           Vehicle(id: 'v1', userId: '', name: 'Duke 390', isActive: true),
@@ -367,9 +366,9 @@ void main() {
             _wrapM102(garage: garage, themeMode: mode, child: const HomeView()),
           );
 
-          expect(find.text('MONTH SPEND'), findsOneWidget);
+          expect(find.text('FUEL SPEND'), findsOneWidget);
           expect(find.text('₹3,463'), findsOneWidget);
-          expect(find.text('2 FILLS • $monAbbr'), findsOneWidget);
+          expect(find.text('2 FILLS • ALL TIME'), findsOneWidget);
           expect(find.byKey(const Key('home_recent_activity_card')), findsOneWidget);
 
           final tiles = find.byType(MetricTile);

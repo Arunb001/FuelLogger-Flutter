@@ -12,6 +12,7 @@ import '../../services/trip_cost_calculator.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_dropdown_field.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
@@ -316,25 +317,20 @@ class _LogsViewState extends State<LogsView> {
                     ),
                     const SizedBox(height: 10),
                     if (availableFuelTypes.isNotEmpty) ...[
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
+                      TadrenDropdownField<String>(
+                        labelText: 'Fuel Type',
+                        sheetTitle: 'Select Fuel Grade',
+                        prefixIcon: PhosphorIconsRegular.gasPump,
                         value: availableFuelTypes.contains(editFuelType)
                             ? editFuelType
                             : availableFuelTypes.first,
-                        decoration: const InputDecoration(
-                          labelText: 'Fuel Type',
-                          prefixIcon: Icon(
-                            PhosphorIconsRegular.gasPump,
-                            size: 18,
-                          ),
-                        ),
-                        items: availableFuelTypes
+                        options: availableFuelTypes
                             .map(
-                              (ft) => DropdownMenuItem(
+                              (ft) => TadrenSelectOption<String>(
                                 value: ft,
-                                child: Text(
-                                  ft,
-                                  overflow: TextOverflow.ellipsis,
+                                label: ft,
+                                leadingColor: AppTheme.hexToColor(
+                                  CacheService.getFuelColorHex(ft),
                                 ),
                               ),
                             )
@@ -348,28 +344,22 @@ class _LogsViewState extends State<LogsView> {
                       const SizedBox(height: 10),
                     ],
                     if (garage.fuelCards.isNotEmpty) ...[
-                      DropdownButtonFormField<String?>(
-                        isExpanded: true,
+                      TadrenDropdownField<String?>(
+                        labelText: 'Fuel Card (Optional)',
+                        sheetTitle: 'Select Fuel Card',
+                        prefixIcon: PhosphorIconsRegular.creditCard,
                         value: editCardId,
-                        decoration: const InputDecoration(
-                          labelText: 'Fuel Card (Optional)',
-                          prefixIcon: Icon(
-                            PhosphorIconsRegular.creditCard,
-                            size: 18,
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(
+                        options: [
+                          const TadrenSelectOption<String?>(
                             value: null,
-                            child: Text('None'),
+                            label: 'None',
                           ),
                           ...garage.fuelCards.map(
-                            (fc) => DropdownMenuItem<String?>(
+                            (fc) => TadrenSelectOption<String?>(
                               value: fc.id,
-                              child: Text(
-                                '${fc.cardName} (${Formatters.currency(fc.remaining)})',
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              label: fc.cardName,
+                              subtitle:
+                                  'Remaining: ${Formatters.signedCurrency(fc.remaining, decimals: fc.remaining % 1 != 0)}',
                             ),
                           ),
                         ],

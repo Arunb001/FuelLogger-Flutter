@@ -232,7 +232,7 @@ class NotificationPreferences {
     this.enabled = true,
     this.serviceDueReminders = true,
     this.fillUpNudge = true,
-    this.fillUpNudgeDays = 14,
+    this.fillUpNudgeDays = 25,
     this.wishesAndTips = true,
     this.milestones = true,
   });
@@ -278,7 +278,7 @@ class NotificationPreferences {
       enabled: json['enabled'] != false,
       serviceDueReminders: json['service_due_reminders'] != false,
       fillUpNudge: json['fill_up_nudge'] != false,
-      fillUpNudgeDays: (json['fill_up_nudge_days'] as num?)?.toInt() ?? 14,
+      fillUpNudgeDays: (json['fill_up_nudge_days'] as num?)?.toInt() ?? 25,
       wishesAndTips: json['wishes_and_tips'] != false,
       milestones: json['milestones'] != false,
     );

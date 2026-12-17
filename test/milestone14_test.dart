@@ -63,10 +63,10 @@ void main() {
   });
 
   group('Milestone 14 — Simple UI Redesign & v3.6.0+39', () {
-    test('Version bumped to 3.6.0 (39) and Vehicle.isCommercial serialization', () async {
-      expect(AppVersion.appVersion, '3.6.0');
-      expect(AppVersion.buildNumber, 39);
-      expect(AppVersion.display, 'Tadren - 3.6.0 (39)');
+    test('Version bumped to 3.6.1 (40) and Vehicle.isCommercial serialization', () async {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
 
       final vDefault = Vehicle.fromJson(const {
         'id': 'v1',

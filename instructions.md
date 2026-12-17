@@ -9,7 +9,7 @@
 
 ### Tech Stack & Architecture
 - **Framework**: Flutter (Channel Stable / Dart)
-- **Current DEV Version**: `Tadren - 3.6.0 (39)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
+- **Current DEV Version**: `Tadren - 3.6.1 (40)` (`feat/v3-dev` — DEV ONLY) | **PROD Version**: `Tadren - 3.5.1 (36)` (`main`)
 - **Design System**: Swiss Light (`#F4F4F0`) + Cockpit Dark (`#0B0B0C` / `#151517` / `1px #262629`) with bundled `SpaceGrotesk` & `JetBrainsMono` typography, `phosphoricons_flutter` icons, `ThemeProvider` (`System` / `Light` / `Dark`), and `AppSemanticColors` `ThemeExtension`
 - **State Management**: `Provider` (`GarageProvider`, `AuthProvider`, `ThemeProvider`)
 - **Backend / Database**: Supabase Cloud PostgreSQL (Dual Environment: Dev & Production) + Offline First Local Cache + SQL migrations in `supabase_migrations/`
@@ -482,6 +482,14 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 
 ---
 
+    ### Completed in Version 3.6.1 (Build 40 — `feat/v3-dev` DEV ONLY • Milestone 15):
+    - **UI-15.1 (Modern `TadrenDropdownField` & Bottom Sheets)**: Created `lib/widgets/tadren_dropdown_field.dart` (`TadrenDropdownField<T>` + `showTadrenSelectSheet<T>`) and replaced all 6 classic dropdowns across `settings_view.dart`, `logs_view.dart`, `fuel_cards_view.dart`, `service_editor.dart`, and `upload_view.dart`.
+    - **FEAT-15.1 (25-Day Fill-Up Nudge)**: Raised `NotificationPreferences.fillUpNudgeDays` default from `14` to `25` with a one-time `CacheService` migration and dynamic Settings subtitle.
+    - **FIX-15.1 (Home / Notification -> Fuel Insights Tab Sync)**: Added `CalculationsView.modeNotifier` and `MainShell._openInsightsTab` so Home `Distance`, hero chart, `Fuel Spend`, and `'insights'` notification payloads open `Insights -> Fuel`.
+    - **UI-15.2 / UI-15.3 / UI-15.4**: Restored `22dp` pill capsules on `+ Log -> Fuel`, standardized `CompactDateField(useStandardFieldStyle: true)` in Trip Start/Edit, and replaced `Month Spend` with all-time `Fuel Spend` on Home.
+    - **SEC-15.1 (Full Security Lock-Down & SQL `019`)**: Added `SecureStorageService` (`flutter_secure_storage: ^11.2.0`), `android:allowBackup="false"` + backup XML rules, full `clearUserCache` on sign-out, CSV formula-injection guard, SQL `019` private `avatars` bucket + 24h signed URLs, neutral sign-up errors, `FLAG_SECURE` scoped to `DrivingLicenceView`, `android:host="auth"` deep links + `src/dev/AndroidManifest.xml`, SHA-pinned CI workflows, `prodRelease` `key.properties` Gradle guard, and PII-safe `service_logged` analytics.
+    - **Verification**: `dart analyze lib test` (`No issues found!`) and `flutter test` (`132/132` passed).
+
     ### Completed in Version 3.6.0 (Build 39 — `feat/v3-dev` DEV ONLY • Milestone 14 Stage 1):
 54. **Milestone 14 (Stage 1 DEV) — Simple UI Redesign & Play PROD Automation Prep (`3.6.0+39`)**:
 - [x] **UI-14.1 & UI-14.2 — Settings `Vehicles & Garage` Sheet & Personal/Commercial Gating (`settings_view.dart`, `vehicle.dart`, `garage_provider.dart`, `supabase_service.dart`, `utilities_view.dart`)**: Removed divider between theme tiles and `Black Mode`; moved vehicle management into compact `Vehicles & Garage` sheet (`_ManageVehiclesModalSheet`) with per-vehicle `Commercial Vehicle` switch (`is_commercial`); gated `Road Tax (Commercial)` and `Permits (Commercial)` in `UtilitiesView` behind `showCommercialDocs`.
@@ -512,11 +520,14 @@ Reviews and workflow updates:(refer screenshots, if it attached) *Don't erase th
 - [x] **PROD-01, PROD-02 & MEDIA-01 (`login_view.dart`, `auth_provider.dart`, `env_prod.dart`, `store_assets/`)**: Strictly hid `'Continue as Guest (Offline)'` and blocked `AuthProvider.continueAsGuest()` when `!AppConfig.isDev`; verified isolated PROD keys (`hjprefmnofrqyjocihto`, Web Client `376743404421-kuj7117qutn4svh9lff4o3i97tom44br...`, `tadren-prod` `com.fuellogger.app`); regenerated `01_home.png`–`06_login.png` (guest CTA removed) and Login-themed `feature_graphic_1024x500.png`.
 - [x] **PROD-03 Verification, Backup, Archive & Release Cutover (`3.5.1+36`)**: Exported pre-cutover PROD backup (`FuelLogger-Backups\pre_v3_5_1_prod\prod_backup_hjprefmnofrqyjocihto.json`), applied `001`–`015` to PROD (`min_supported_build = 24`), passed `dart analyze lib test` (`No issues found!`) + `106/106` `flutter test` cases (`test/milestone12_test.dart` + full suite), built DEV APK + signed obfuscated PROD `.aab` (`FuelLogger-Backups\v3.5.1-build36\`), merged `feat/v3-dev` -> `main`, and tagged `v3.5.1-build36`.
 
-Instructions:
-1. Last built dev is good. Need to remove a line between theme mode light-dark-system and black mode.
-2. Can you automate prod release to google play? while once every prod release after approval.
-3. *Discuss with me* Users feel our app looks mess due to lot of options. They need simple UI. Can we do more on UI?
-
+Test results:
+1. Vehicle & garage - change vehicle selection drop style. It's looks classic. Need a modern drop down style. Also change drop down style all over the app. 
+2. Change fuel fill reminder to 25 days instead of 14 days. 
+3. Home page - if I click distance, it's open insights but it's not redirect to fuel. It's stays on where user clicked catagory like trip. 
+4. Log page - Fuel - change shape for full/partial fill, fuel card, date and fuel setting shapes. 
+5. Log page - Trip - Match odo and trip date input field shape. It's look different.
+6. Home page - Change month spend with any other important.
+7. check Ui test results.md and Vulnerability test result.md plan for next dev build.
 
 
 

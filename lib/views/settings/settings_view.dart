@@ -14,6 +14,7 @@ import '../../services/notification_service.dart';
 import '../../services/supabase_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_dropdown_field.dart';
 import '../../widgets/fuel_type_manager_dialog.dart';
 import '../../widgets/user_avatar_widget.dart';
 import '../auth/login_view.dart';
@@ -155,40 +156,26 @@ class _SettingsViewState extends State<SettingsView> {
                         children: [
                           Expanded(
                             child: garage.vehicles.isNotEmpty
-                                ? DropdownButtonFormField<String>(
-                                    isExpanded: true,
-                                    icon: Icon(
-                                      PhosphorIconsRegular.caretDown,
-                                      size: 15,
-                                      color: c.textSecondary,
-                                    ),
+                                ? TadrenDropdownField<String>(
+                                    sheetTitle: 'Switch Vehicle',
+                                    prefixIcon: PhosphorIconsRegular.car,
                                     value: garage.vehicles
                                             .any((v) => v.id == active?.id)
                                         ? active!.id
                                         : garage.vehicles.first.id,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 12,
-                                      ),
-                                    ),
-                                    items: garage.vehicles.map((v) {
-                                      return DropdownMenuItem<String>(
-                                        value: v.id,
-                                        child: Text(
-                                          v.name,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: v.id == active?.id
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: c.textPrimary,
+                                    options: garage.vehicles
+                                        .map(
+                                          (v) => TadrenSelectOption<String>(
+                                            value: v.id,
+                                            label: v.name,
+                                            leadingColor:
+                                                AppTheme.resolveVehicleColor(
+                                              v.colorKey,
+                                              fallback: c.accentPrimary,
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    }).toList(),
+                                        )
+                                        .toList(),
                                     onChanged: (selectedId) async {
                                       if (selectedId == null ||
                                           selectedId == active?.id) {
@@ -718,9 +705,9 @@ class _SettingsViewState extends State<SettingsView> {
                         title: Text(
                           'Fill-Up Nudge (${_notifPrefs.fillUpNudgeDays}d idle)',
                         ),
-                        subtitle: const Text(
-                          'Gentle check-in if no fill-up logged in 2 weeks',
-                          style: TextStyle(fontSize: 12),
+                        subtitle: Text(
+                          'Gentle check-in if no fill-up logged in ${_notifPrefs.fillUpNudgeDays} days',
+                          style: const TextStyle(fontSize: 12),
                         ),
                         value: _notifPrefs.fillUpNudge,
                         onChanged: (val) async {

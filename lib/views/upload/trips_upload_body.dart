@@ -537,6 +537,7 @@ class _TripsUploadBodyState extends State<TripsUploadBody> {
                 key: const Key('trip_start_date_field'),
                 controller: _tripDateCtrl,
                 labelText: 'Trip Date *',
+                useStandardFieldStyle: true,
                 onTap: () => _pickTripDateIntoController(
                   context,
                   _tripDateCtrl,
@@ -3621,6 +3622,7 @@ class _EditTripDetailsModalSheetState
                     key: const Key('edit_trip_date_field'),
                     controller: _dateCtrl,
                     labelText: 'Trip Date *',
+                    useStandardFieldStyle: true,
                     onTap: () => _pickTripDateIntoController(
                       context,
                       _dateCtrl,

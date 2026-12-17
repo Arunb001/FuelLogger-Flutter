@@ -29,6 +29,7 @@ import '../utilities/fuel_cards_view.dart';
 
 class HomeView extends StatelessWidget {
   final void Function(int tabIndex)? onSwitchTab;
+  final VoidCallback? onOpenFuelInsights;
   final VoidCallback? onOpenFuelLogs;
   final VoidCallback? onOpenServiceLogs;
   final VoidCallback? onLogTap;
@@ -37,6 +38,7 @@ class HomeView extends StatelessWidget {
   const HomeView({
     super.key,
     this.onSwitchTab,
+    this.onOpenFuelInsights,
     this.onOpenFuelLogs,
     this.onOpenServiceLogs,
     this.onLogTap,
@@ -220,29 +222,19 @@ class HomeView extends StatelessWidget {
           )
         : c.accentPrimary;
 
-    final now = DateTime.now();
-    final currentMonthAbbr = DateFormat('MMM').format(now).toUpperCase();
-    double monthSpendTotal = 0.0;
-    int monthFillCount = 0;
-    for (final log in garage.fuelLogs) {
-      final dt = DateTime.tryParse(log.date);
-      if (dt != null && dt.year == now.year && dt.month == now.month) {
-        monthSpendTotal += log.fuelCost;
-        monthFillCount++;
-      }
-    }
-    final String monthSpendValue;
-    final String monthSpendSub;
-    final Color monthSpendColor;
+    final String fuelSpendValue;
+    final String fuelSpendSub;
+    final Color fuelSpendColor;
     if (garage.fuelLogs.isEmpty) {
-      monthSpendValue = '--';
-      monthSpendSub = 'NO FILL-UPS YET';
-      monthSpendColor = c.textMuted;
+      fuelSpendValue = '--';
+      fuelSpendSub = 'NO FILL-UPS YET';
+      fuelSpendColor = c.textMuted;
     } else {
-      monthSpendValue = Formatters.currency(monthSpendTotal);
-      monthSpendSub =
-          '$monthFillCount ${monthFillCount == 1 ? 'FILL' : 'FILLS'} • $currentMonthAbbr';
-      monthSpendColor = monthFillCount > 0 ? c.textPrimary : c.textMuted;
+      fuelSpendValue = Formatters.currency(summary.totalFuelCost);
+      final fillCount = garage.fuelLogs.length;
+      fuelSpendSub =
+          '$fillCount ${fillCount == 1 ? 'FILL' : 'FILLS'} • ALL TIME';
+      fuelSpendColor = summary.totalFuelCost > 0 ? c.textPrimary : c.textMuted;
     }
 
     return Scaffold(
@@ -431,7 +423,8 @@ class HomeView extends StatelessWidget {
                     summary: summary,
                     latestLog: latestLog,
                     curveColor: activeVehicleColor,
-                    onTapChart: () => onSwitchTab?.call(1),
+                    onTapChart:
+                        onOpenFuelInsights ?? () => onSwitchTab?.call(1),
                     onLogTap: () => _openLogModal(context),
                   ),
 
@@ -457,7 +450,8 @@ class HomeView extends StatelessWidget {
                                   subtitle: validCycles > 0
                                       ? '$validCycles ${validCycles == 1 ? "FULL CYCLE" : "FULL CYCLES"}'
                                       : '${garage.fuelLogs.length} FILL ENTRIES',
-                                  onTap: () => onSwitchTab?.call(1),
+                                  onTap: onOpenFuelInsights ??
+                                      () => onSwitchTab?.call(1),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -519,14 +513,14 @@ class HomeView extends StatelessWidget {
                               Expanded(
                                 child: MetricTile(
                                   minHeight: 102,
-                                  label: 'Month Spend',
-                                  value: monthSpendValue,
-                                  subtitle: monthSpendSub,
-                                  valueColor: monthSpendColor,
+                                  label: 'Fuel Spend',
+                                  value: fuelSpendValue,
+                                  subtitle: fuelSpendSub,
+                                  valueColor: fuelSpendColor,
                                   icon: PhosphorIconsRegular.currencyInr,
                                   iconColor: c.textMuted,
-                                  onTap: onOpenFuelLogs ??
-                                      () => onSwitchTab?.call(2),
+                                  onTap: onOpenFuelInsights ??
+                                      () => onSwitchTab?.call(1),
                                 ),
                               ),
                             ],

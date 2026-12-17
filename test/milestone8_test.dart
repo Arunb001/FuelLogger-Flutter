@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 8 Unit Tests — Insurance, Vehicle FC, Service Name & Reports', () {
-    test('AppVersion targets 3.6.0 (39)', () {
-      expect(AppVersion.appVersion, '3.6.0');
-      expect(AppVersion.buildNumber, 39);
-      expect(AppVersion.display, 'Tadren - 3.6.0 (39)');
+    test('AppVersion targets 3.6.1 (40)', () {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
     });
 
     test('VehicleInsurance status thresholds (upcoming, active, expiringSoon <=15d, expired) work cleanly', () {

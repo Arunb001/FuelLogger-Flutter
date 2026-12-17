@@ -17,7 +17,12 @@ import 'trips_insights_body.dart';
 enum _InsightsMode { fuel, service, trips }
 
 class CalculationsView extends StatefulWidget {
-  const CalculationsView({super.key});
+  final ValueNotifier<int>? modeNotifier;
+
+  const CalculationsView({
+    super.key,
+    this.modeNotifier,
+  });
 
   @override
   State<CalculationsView> createState() => _CalculationsViewState();
@@ -25,6 +30,47 @@ class CalculationsView extends StatefulWidget {
 
 class _CalculationsViewState extends State<CalculationsView> {
   _InsightsMode _mode = _InsightsMode.fuel;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromNotifier();
+    widget.modeNotifier?.addListener(_onModeNotifierChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant CalculationsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.modeNotifier != widget.modeNotifier) {
+      oldWidget.modeNotifier?.removeListener(_onModeNotifierChanged);
+      _syncFromNotifier();
+      widget.modeNotifier?.addListener(_onModeNotifierChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.modeNotifier?.removeListener(_onModeNotifierChanged);
+    super.dispose();
+  }
+
+  void _syncFromNotifier() {
+    final idx = widget.modeNotifier?.value;
+    if (idx != null && idx >= 0 && idx < _InsightsMode.values.length) {
+      _mode = _InsightsMode.values[idx];
+    }
+  }
+
+  void _onModeNotifierChanged() {
+    final idx = widget.modeNotifier?.value;
+    if (!mounted || idx == null || idx < 0 || idx >= _InsightsMode.values.length) {
+      return;
+    }
+    final next = _InsightsMode.values[idx];
+    if (_mode != next) {
+      setState(() => _mode = next);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +102,10 @@ class _CalculationsViewState extends State<CalculationsView> {
                 children: [
                   CockpitSegmentedBar<_InsightsMode>(
                     value: _mode,
-                    onChanged: (val) => setState(() => _mode = val),
+                    onChanged: (val) {
+                      setState(() => _mode = val);
+                      widget.modeNotifier?.value = val.index;
+                    },
                     segments: [
                       CockpitSegment<_InsightsMode>(
                         value: _InsightsMode.fuel,

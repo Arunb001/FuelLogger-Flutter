@@ -2176,7 +2176,10 @@ class GarageProvider extends ChangeNotifier {
       await _loadLogsForActiveVehicle();
       TelemetryService.logEvent(
         'service_logged',
-        {'service_type': entry.serviceType},
+        {
+          'is_custom_type':
+              !ServiceLog.commonTypes.contains(entry.serviceType),
+        },
       );
       return true;
     }

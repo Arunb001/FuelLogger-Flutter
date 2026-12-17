@@ -9,6 +9,7 @@ import '../../services/cache_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_dropdown_field.dart';
 import '../../widgets/fuel_type_manager_dialog.dart';
 import '../../widgets/keyboard_input_hud.dart';
 import '../../widgets/mode_toggle_bar.dart';
@@ -817,77 +818,59 @@ class _UploadViewState extends State<UploadView> {
                                 if (hasCards) ...[
                                   const SizedBox(width: 5),
                                   Expanded(
-                                    child: PopupMenuButton<String?>(
-                                      initialValue: garage.fuelCards.any(
-                                              (fc) => fc.id == _selectedFuelCardId)
-                                          ? _selectedFuelCardId
-                                          : null,
-                                      color: c.surfaceCard,
-                                      onSelected: (val) =>
-                                          setState(() => _selectedFuelCardId = val),
-                                      itemBuilder: (_) => [
-                                        const PopupMenuItem<String?>(
-                                          value: null,
-                                          child: Text('None'),
-                                        ),
-                                        ...garage.fuelCards.map(
-                                          (fc) {
-                                            final remText =
-                                                Formatters.signedCurrency(
-                                              fc.remaining,
-                                              decimals: fc.remaining % 1 != 0,
-                                            );
-                                            final isNegative = fc.remaining < 0;
-                                            return PopupMenuItem<String?>(
-                                              value: fc.id,
-                                              child: Text.rich(
-                                                TextSpan(
-                                                  text: '${fc.cardName} (',
-                                                  style: TextStyle(
-                                                    color: c.textPrimary,
-                                                  ),
-                                                  children: [
-                                                    TextSpan(
-                                                      text: remText,
-                                                      style: TextStyle(
-                                                        color: (isNegative ||
-                                                                fc.isOverLimit)
-                                                            ? c.accentPrimary
-                                                            : c.textSecondary,
-                                                        fontWeight: isNegative
-                                                            ? FontWeight.w700
-                                                            : FontWeight.w500,
-                                                        fontFeatures: const [
-                                                          FontFeature
-                                                              .tabularFigures(),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    TextSpan(
-                                                      text: ')',
-                                                      style: TextStyle(
-                                                        color: c.textPrimary,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ],
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(22),
+                                      onTap: () async {
+                                        FocusScope.of(context).unfocus();
+                                        await showTadrenSelectSheet<String?>(
+                                          context,
+                                          title: 'Select Fuel Card',
+                                          selectedValue: garage.fuelCards.any(
+                                                  (fc) =>
+                                                      fc.id ==
+                                                      _selectedFuelCardId)
+                                              ? _selectedFuelCardId
+                                              : null,
+                                          onSelected: (val) => setState(
+                                              () => _selectedFuelCardId = val),
+                                          options: [
+                                            const TadrenSelectOption<String?>(
+                                              value: null,
+                                              label: 'None (Cash / UPI)',
+                                            ),
+                                            ...garage.fuelCards.map((fc) {
+                                              final remText =
+                                                  Formatters.signedCurrency(
+                                                fc.remaining,
+                                                decimals: fc.remaining % 1 != 0,
+                                              );
+                                              return TadrenSelectOption<
+                                                  String?>(
+                                                value: fc.id,
+                                                label: fc.cardName,
+                                                subtitle:
+                                                    'Balance: $remText${fc.isOverLimit ? ' • OVER LIMIT' : ''}',
+                                                leadingColor:
+                                                    (fc.remaining < 0 ||
+                                                            fc.isOverLimit)
+                                                        ? c.accentPrimary
+                                                        : c.mileageGreen,
+                                              );
+                                            }),
+                                          ],
+                                        );
+                                      },
                                       child: Container(
                                         height: 44,
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
+                                          horizontal: 10,
                                         ),
                                         decoration: BoxDecoration(
                                           color: selectedCard != null
                                               ? c.surfaceElevated
                                               : c.surfaceCard,
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius:
+                                              BorderRadius.circular(22),
                                           border: selectedCard != null
                                               ? Border.all(
                                                   color: cardChipColor
@@ -985,8 +968,8 @@ class _UploadViewState extends State<UploadView> {
                                             ),
                                             const SizedBox(width: 2),
                                             Icon(
-                                              PhosphorIconsRegular.caretDown,
-                                              size: 10,
+                                              PhosphorIconsRegular.caretUpDown,
+                                              size: 11,
                                               color: c.textMuted,
                                             ),
                                           ],
@@ -1106,14 +1089,14 @@ class _UploadViewState extends State<UploadView> {
                             Tooltip(
                               message: 'Manage Fuel Types',
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(22),
                                 onTap: _showManageFuelTypesDialog,
                                 child: Container(
                                   height: 44,
                                   width: 44,
                                   decoration: BoxDecoration(
                                     color: c.surfaceCard,
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(22),
                                     border: c.cardBoxBorder,
                                   ),
                                   child: Icon(
@@ -1787,10 +1770,10 @@ class _FillFlagChips extends StatelessWidget {
     final c = context.appColors;
     return Container(
       height: 44,
-      padding: const EdgeInsets.all(2.5),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: c.surfaceCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(22),
         border: c.cardBoxBorder,
       ),
       child: Row(
@@ -1802,11 +1785,11 @@ class _FillFlagChips extends StatelessWidget {
             child: Container(
               height: double.infinity,
               constraints: const BoxConstraints(minWidth: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: isFull ? c.surfaceElevated : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(19),
                 border: Border.all(
                   color: isFull ? c.accentPrimary : Colors.transparent,
                   width: 1,
@@ -1828,11 +1811,11 @@ class _FillFlagChips extends StatelessWidget {
             child: Container(
               height: double.infinity,
               constraints: const BoxConstraints(minWidth: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: !isFull ? c.surfaceElevated : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(19),
                 border: Border.all(
                   color: !isFull ? c.costAmber : Colors.transparent,
                   width: 1,
@@ -1869,15 +1852,15 @@ class _CompactChipButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(22),
       onTap: onTap,
       child: Container(
         height: 44,
         constraints: const BoxConstraints(minWidth: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: c.surfaceCard,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(22),
           border: c.cardBoxBorder,
         ),
         child: Row(

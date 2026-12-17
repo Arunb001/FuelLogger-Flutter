@@ -76,6 +76,12 @@ android {
     buildTypes {
         release {
             val hasReleaseKey = keystorePropertiesFile.exists() && keystoreProperties.getProperty("storeFile") != null
+            val isProdReleaseTask = gradle.startParameter.taskNames.any {
+                it.contains("ProdRelease", ignoreCase = true)
+            }
+            if (isProdReleaseTask && !hasReleaseKey) {
+                throw GradleException("Missing android/key.properties for prodRelease build.")
+            }
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true

@@ -172,7 +172,7 @@ void main() {
           expect(find.text('3,868 KM'), findsOneWidget);
           expect(find.text('LAST '), findsOneWidget);
           expect(find.text('COST/KM '), findsOneWidget);
-          expect(find.text('MONTH SPEND'), findsOneWidget);
+          expect(find.text('FUEL SPEND'), findsOneWidget);
           expect(find.byKey(const Key('home_recent_activity_card')), findsOneWidget);
           expect(find.text('LATEST FUEL (#12)'), findsOneWidget);
           expect(find.textContaining('Workshop not specified'), findsNothing);

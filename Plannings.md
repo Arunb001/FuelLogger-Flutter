@@ -1,8 +1,8 @@
 # Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `main` Synced • PROD & DEV SQL `001`–`015`) + Milestones 13, 13.1 & 14 Stage 1 Implemented on DEV (`3.6.0+39` • DEV SQL `016`–`018`) — **HOLDING Stage 2 PROD Cutover until DEV QA Sign-Off**.  
+> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `main` Synced • PROD & DEV SQL `001`–`015`) + Milestones 13–15 Implemented on DEV (`3.6.1+40` • `feat/v3-dev` • DEV SQL `016`–`019`).  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
-> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until Stage 1 DEV Milestone 14 QA passes)  
+> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until DEV Milestone 15 UI & Security QA passes)  
 > **Historical Changelog:** [`instructions.md`](instructions.md)
 
 ---
@@ -1038,5 +1038,49 @@ All 28 production-ready image & Android XML assets for **Sample 19A** are alread
 8. **SQL `018`, Tests & Two-Stage Gate (`v3.6.0+39`):**
    - **Stage 1 (DEV ONLY First):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.6.0+39`**; create & apply `supabase_migrations/018_v3_m14_vehicle_commercial_config.sql` (`vehicles.is_commercial`, backfill vehicles with existing road tax/permits, DEV `app_config` `3.6.0+39`) on DEV (`qjwuajdcyrdlnjplvtsr`) ONLY; sync impacted milestone tests (`milestone6`–`milestone13_1`) + add `test/milestone14_test.dart`; run `dart analyze lib test`, `flutter test`, and foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; push `feat/v3-dev`.
    - **Stage 2 (PROD Cutover — ONLY After DEV QA Passes & Approval):** Export PROD backup (`FuelLogger-Backups\pre_v3_6_0_prod\`), apply **`016`** + **`018`** to PROD (`hjprefmnofrqyjocihto`), verify guest login disabled in `!AppConfig.isDev`, merge `feat/v3-dev` → `main` (`v3.6.0-build39`), and trigger `.github/workflows/play_prod_release.yml` (`track: production`, `release_status: completed`) with approval to submit `.aab` + release notes to Google Play review.
+
+---
+
+#### 8.18 DEV UX Polish, Modern Dropdowns, 25-Day Fill Nudge & Full Security Lock-Down (Milestone 15 • Target `v3.6.1+40` — DEV ONLY First) `[DONE — DEV v3.6.1+40]`
+*(Scope & decisions confirmed `2026-12-17` from [`instructions.md` (L515–522)](instructions.md#L515-L522), [`UI test result.md`](UI%20test%20result.md), & [`Vulnerability test result.md`](Vulnerability%20test%20result.md). **TARGET STRICTLY DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) ONLY** — hold `main`, PROD Supabase `hjprefmnofrqyjocihto`, and Stage 2 `.aab` cutover until DEV UI + Security QA passes.)*
+
+1. **UI-15.1 — Modern App-Wide Dropdown Component (`lib/widgets/tadren_dropdown_field.dart`):**
+   - Create reusable `TadrenSelectOption<T>`, `TadrenDropdownField<T>` (`FormField<T>` wrapper, `borderRadius: 12`, `minHeight: 50`, `PhosphorIconsRegular.caretUpDown`), and `showTadrenSelectSheet<T>` (`20dp` top-rounded modal picker sheet, `48dp+` rows, optional color dot/icon, subtitle, Signal-Red active indicator + checkmark).
+   - Replace all 6 classic dropdowns (`DropdownButtonFormField` / `PopupMenuButton`): [`settings_view.dart`](lib/views/settings/settings_view.dart) (`Vehicles & Garage`), [`logs_view.dart`](lib/views/logs/logs_view.dart) (`Edit Entry` Fuel Type & Fuel Card), [`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart) (`Exact Reset Day 1–31`), [`service_editor.dart`](lib/widgets/service_editor.dart) (`Service Type`), and [`upload_view.dart`](lib/views/upload/upload_view.dart) (`+ Log → Fuel` Fuel Card selector).
+
+2. **FEAT-15.1 — Change Fill-Up Reminder from 14 Days to 25 Days ([`app_notification.dart`](lib/models/app_notification.dart), [`cache_service.dart`](lib/services/cache_service.dart), [`settings_view.dart`](lib/views/settings/settings_view.dart)):**
+   - Update `NotificationPreferences.fillUpNudgeDays` default and `fromJson` fallback from `14` → **`25`**.
+   - Add one-time idempotent migration in `CacheService.init()` upgrading legacy untouched `14`-day saved prefs to `25`.
+   - Update `SettingsView` Notifications sheet subtitle from `'in 2 weeks'` to dynamic `'Gentle check-in if no fill-up logged in ${_notifPrefs.fillUpNudgeDays} days'`.
+
+3. **FIX-15.1 — Home `Distance` & Hero Chart Always Open `Insights → Fuel` ([`calculations_view.dart`](lib/views/calculations/calculations_view.dart), [`main_shell.dart`](lib/views/shell/main_shell.dart), [`home_view.dart`](lib/views/home/home_view.dart)):**
+   - Add `ValueNotifier<int>? modeNotifier` (`0: fuel`, `1: service`, `2: trips`) to `CalculationsView` (synced via `initState`/`didUpdateWidget`/`dispose`, mirroring `LogsView.filterNotifier`).
+   - Add `_insightsModeNotifier` + `_openInsightsTab(int modeIndex)` in `MainShell`, wiring Home `Distance` tile, `Hero` chart, `Fuel Spend` tile, and `'insights'` notification payload to force `_InsightsMode.fuel` even when `Insights` was previously on `Trips` or `Service`.
+
+4. **UI-15.2 — Cohesive Pill Capsule Shapes on `+ Log → Fuel` ([`upload_view.dart`](lib/views/upload/upload_view.dart)):**
+   - Unify `_FillFlagChips` (`Full Tank | Partial`), `Fuel Card` selector chip, `_CompactChipButton` (`Date`), `Fuel Grade` chips, and `Manage Fuel Types` (`gear`) into modern pill capsules (`BorderRadius.circular(22)`, height `44dp`) matching the floating bottom nav and `Mark Fill-Up` CTA.
+
+5. **UI-15.3 — Match Trip `Start Odometer` & `Trip Date` Field Geometry ([`compact_date_field.dart`](lib/widgets/compact_date_field.dart), [`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart)):**
+   - Add optional `useStandardFieldStyle` / `prefixIcon` on `CompactDateField`: in `Start New Trip` and `Edit Trip Info`, match `Start Odometer` cleanly (`isDense: false`, standard `AppTheme.inputDecorationTheme` padding `horizontal: 14, vertical: 13`, `prefixIcon: PhosphorIconsRegular.calendar`, matching `14.5–15sp` font metrics and `10dp` border radius) while keeping `ServiceEditor` / `InsuranceView` / `DrivingLicenceView` safe at `1.3×`.
+
+6. **UI-15.4 — Replace Home `Month Spend` with `All-Time Fuel Spend` ([`home_view.dart`](lib/views/home/home_view.dart)):**
+   - Replace `Month Spend` KPI tile #4 with **`Fuel Spend`** (`Formatters.currency(summary.totalFuelCost)` or `'--'`, subtitle `'${garage.fuelLogs.length} FILLS • ALL TIME'`), tapping straight into `Insights → Fuel` via `onOpenFuelInsights`.
+
+7. **SEC-15.1 — Full Lock-Down Security Hardening (`Vulnerability test result.md` Full Scope):**
+   - **`M-01` Encrypted Session & Sensitive Cache:** Add `flutter_secure_storage`; implement `SecureLocalStorage extends LocalStorage` (`lib/services/secure_storage_service.dart`) passed to `Supabase.initialize(authOptions: FlutterAuthClientOptions(localStorage: SecureLocalStorage()))` in `main_dev.dart` & `main_prod.dart` (with seamless 1-time migration from plaintext `SharedPreferences` session); encrypt `driving_licences`, `fuel_cards`, `insurances`, `permits`, `custom_user_profile` via `SecureStorageService` with `CacheService.init()` synchronous warm-up mirror & unit-test fallback.
+   - **`M-02` Disable Android Auto Backup:** Set `android:allowBackup="false"`, `android:fullBackupContent="@xml/backup_rules"`, `android:dataExtractionRules="@xml/data_extraction_rules"` in [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml) + XML exclusion rules.
+   - **`M-03` Full Logout Cache Wipe:** Expand `CacheService.clearUserCache(userId: ..., vehicleIds: ...)` + `AuthProvider.signOut()` to erase all signed-out user & vehicle-scoped cached/secure keys.
+   - **`M-04` CSV Formula Injection Guard:** Update `CsvService._escapeCsvCell()` ([`csv_service.dart`](lib/services/csv_service.dart)) to prefix leading `=`, `+`, `-`, `@`, `\t`, `\r` with `'` before CSV quoting.
+   - **`L-01` Private `avatars` Bucket + Signed URLs:** SQL `019` sets `public = false` on `avatars` bucket and replaces `avatars_public_read` with owner-only `SELECT` (`(SELECT auth.uid())::text || '.jpg'`); `SupabaseService.uploadAvatarJpeg()` & `getUserProfile()` store `'storage://avatars/$uid.jpg'` and refresh 24h `createSignedUrl`.
+   - **`L-02` Neutral Sign-Up Messaging:** Update `AuthProvider.signUpWithPassword` & `_cleanError` ([`auth_provider.dart`](lib/providers/auth_provider.dart)) to avoid confirming whether an email already exists.
+   - **`L-03` Scoped `FLAG_SECURE` (`DrivingLicenceView` Only):** Add `'com.fuellogger.app/security'` MethodChannel in [`MainActivity.kt`](android/app/src/main/kotlin/com/fuellogger/app/MainActivity.kt) toggling `WindowManager.LayoutParams.FLAG_SECURE` only inside [`DrivingLicenceView`](lib/views/utilities/driving_licence_view.dart) `initState()` / `dispose()`, keeping screenshots enabled on all other screens.
+   - **`L-04` Tighten Deep Links:** Add `android:host="auth"` to deep-link filters in `AndroidManifest.xml`, isolate `com.fuellogger.app.dev` into `android/app/src/dev/AndroidManifest.xml`, and restrict `resetPasswordWithPastedLink` schemes.
+   - **`L-05` & `I-04` CI Pinning, Keystore Guard & PII-Safe Analytics:** Pin all actions in `.github/workflows/build_apk.yml` & `.github/workflows/play_prod_release.yml` to verified commit SHAs with `permissions: contents: read`; fail `prodRelease` Gradle builds in [`build.gradle.kts`](android/app/build.gradle.kts) if `key.properties` is missing; replace raw `service_type` in `GarageProvider.addServiceLog` analytics with `{'is_custom_type': ...}`.
+   - *(Stage 2 PROD reminder `I-01`: verify legacy `vehicles`/`fuel_logs`/`fuel_types` RLS policies in Supabase Dashboard and apply `016` + `018` + `019` before PROD cutover.)*
+
+8. **SQL `019`, Version `3.6.1+40`, Tests & DEV APK Gate:**
+   - Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.6.1+40`**; create & apply `supabase_migrations/019_v3_m15_private_avatars_config.sql` (`avatars` private bucket/RLS + DEV `app_config` `3.6.1+40`) on DEV (`qjwuajdcyrdlnjplvtsr`) ONLY.
+   - Sync impacted milestone tests + add **`test/milestone15_test.dart`** covering modern dropdowns, 25-day fill nudge + migration, `Distance`/`Fuel Spend` → `Insights Fuel` redirect, pill capsule shapes, matched Trip Odo/Date heights, `Fuel Spend` Home tile, CSV injection escaping (`M-04`), full logout wipe (`M-03`), neutral signup message (`L-02`), and `360dp / 1.3×` layout pass.
+   - Run `dart analyze lib test`, `flutter test`, and foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; update `instructions.md`, check off `8.18`, and push `feat/v3-dev`. *(Hold Stage 2 PROD until DEV UI + Security re-test passes!)*
 
 

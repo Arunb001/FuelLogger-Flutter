@@ -12,8 +12,37 @@ import '../../widgets/custom_snackbar.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
 
 /// User-scoped Driving Licence manager (personal & driver fleet licences).
-class DrivingLicenceView extends StatelessWidget {
+class DrivingLicenceView extends StatefulWidget {
   const DrivingLicenceView({super.key});
+
+  @override
+  State<DrivingLicenceView> createState() => _DrivingLicenceViewState();
+}
+
+class _DrivingLicenceViewState extends State<DrivingLicenceView> {
+  static const MethodChannel _securityChannel =
+      MethodChannel('com.fuellogger.app/security');
+
+  @override
+  void initState() {
+    super.initState();
+    _setSecureFlag(true);
+  }
+
+  @override
+  void dispose() {
+    _setSecureFlag(false);
+    super.dispose();
+  }
+
+  Future<void> _setSecureFlag(bool enabled) async {
+    try {
+      await _securityChannel.invokeMethod<void>(
+        'setSecureFlag',
+        {'enabled': enabled},
+      );
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {

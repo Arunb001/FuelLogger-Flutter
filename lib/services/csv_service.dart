@@ -210,8 +210,13 @@ class CsvService {
   }
 
   static String _escapeCsvCell(String? raw) {
-    final val = (raw ?? '').trim();
+    var val = (raw ?? '').trim();
     if (val.isEmpty) return '';
+    // M-04: Guard against CSV spreadsheet formula injection.
+    const formulaPrefixes = ['=', '+', '-', '@', '\t', '\r'];
+    if (formulaPrefixes.any(val.startsWith)) {
+      val = "'$val";
+    }
     if (val.contains(',') ||
         val.contains('"') ||
         val.contains('\n') ||

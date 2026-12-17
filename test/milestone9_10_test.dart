@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.6.0 (39) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.6.0');
-      expect(AppVersion.buildNumber, 39);
-      expect(AppVersion.display, 'Tadren - 3.6.0 (39)');
+    test('AppVersion exposes Tadren 3.6.1 (40) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -250,7 +250,7 @@ void main() {
         expect(find.text('CARD BALANCE'), findsOneWidget);
         expect(find.text('₹3,800'), findsOneWidget);
         expect(find.text('SERVICE DUE'), findsOneWidget);
-        expect(find.text('MONTH SPEND'), findsOneWidget);
+        expect(find.text('FUEL SPEND'), findsOneWidget);
         expect(find.text('LATEST FUEL (#3)'), findsOneWidget);
       }
     });
@@ -466,7 +466,7 @@ void main() {
       expect(find.text('Black Mode'), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings_row_about')));
       await tester.pumpAndSettle();
-      expect(find.text('Tadren - 3.6.0 (39)'), findsOneWidget);
+      expect(find.text('Tadren - 3.6.1 (40)'), findsOneWidget);
     });
   });
 }
