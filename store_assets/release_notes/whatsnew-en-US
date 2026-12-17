@@ -1,5 +1,5 @@
-Tadren 3.6.0:
-• Simpler Home with unified AppBar vehicle switcher & single Recent Activity card.
-• Cleaner History timeline, Trip Date picker, Round-Trip return stops & Equal Trip Cost Split.
-• Light, Dark & OLED Black Mode plus Vehicles & Garage manager (rename, custom colors, Commercial Vehicle toggle).
-• Personal vs. Commercial document gating in Utilities, streamlined + Log & Insights, and Fuel Grade rename.
+Tadren 3.6.1:
+• Simpler Home with AppBar vehicle switcher, all-time Fuel Spend & Recent Activity card.
+• Light, Dark & OLED Black Mode, Vehicles & Garage manager & commercial doc gating.
+• Trip Date picker, Round-Trip return stops, Equal Cost Split & Fuel Grade rename.
+• Modern sheet pickers, 25-day fill nudge & encrypted local storage.
