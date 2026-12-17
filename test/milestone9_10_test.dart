@@ -59,10 +59,10 @@ void main() {
   });
 
   group('Milestone 9 — Tadren Rebrand & Versioning', () {
-    test('AppVersion exposes Tadren 3.5.1 (36) and flavors map cleanly', () {
-      expect(AppVersion.appVersion, '3.5.1');
-      expect(AppVersion.buildNumber, 36);
-      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
+    test('AppVersion exposes Tadren 3.6.1 (40) and flavors map cleanly', () {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
 
       EnvProd.init();
       expect(AppConfig.appName, 'Tadren');
@@ -85,7 +85,7 @@ void main() {
             vehicleId: 'v1',
             runId: 1,
             date: '2026-11-12',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1200,
             litersToFill: 11.4,
             fromOdometer: 10000,
@@ -110,13 +110,19 @@ void main() {
 
   group('Milestone 10 — Cockpit & Swiss Light Palette + Icons', () {
     test('AppSemanticColors exact hex tokens & Phosphor vehicle icons match spec', () {
-      expect(AppSemanticColors.dark.canvasBg, const Color(0xFF000000));
-      expect(AppSemanticColors.dark.surfaceCard, const Color(0xFF0E0E12));
-      expect(AppSemanticColors.dark.subtleBorder, const Color(0xFF1B1B22));
+      expect(AppSemanticColors.dark.canvasBg, const Color(0xFF121318));
+      expect(AppSemanticColors.dark.surfaceCard, const Color(0xFF1B1C24));
+      expect(AppSemanticColors.dark.subtleBorder, const Color(0xFF2A2D39));
       expect(AppSemanticColors.dark.accentPrimary, const Color(0xFFE63946));
       expect(AppSemanticColors.dark.mileageGreen, const Color(0xFF3DDC84));
       expect(AppSemanticColors.dark.costAmber, const Color(0xFFFFB020));
-      expect(AppSemanticColors.dark.cardBorder, Colors.transparent);
+      expect(AppSemanticColors.dark.cardBorder, const Color(0xFF2A2D39));
+
+      expect(AppSemanticColors.black.canvasBg, const Color(0xFF000000));
+      expect(AppSemanticColors.black.surfaceCard, const Color(0xFF0E0E12));
+      expect(AppSemanticColors.black.subtleBorder, const Color(0xFF1B1B22));
+      expect(AppSemanticColors.black.accentPrimary, const Color(0xFFE63946));
+      expect(AppSemanticColors.black.cardBorder, Colors.transparent);
 
       expect(AppSemanticColors.light.canvasBg, const Color(0xFFF4F4F0));
       expect(AppSemanticColors.light.surfaceCard, const Color(0xFFFFFFFF));
@@ -237,16 +243,15 @@ void main() {
         );
         expect(find.text('Tadren'), findsOneWidget);
         expect(find.text('R15 V4'), findsOneWidget);
-        expect(find.text('Civic'), findsOneWidget);
         expect(find.text('AVG MILEAGE • 2 CYCLES'), findsOneWidget);
         expect(find.text('ODO '), findsOneWidget);
         expect(find.text('42.00'), findsOneWidget);
-        expect(find.text('DISTANCE DRIVEN'), findsOneWidget);
-        expect(find.text('FUEL CARD LIMIT'), findsOneWidget);
+        expect(find.text('DISTANCE'), findsOneWidget);
+        expect(find.text('CARD BALANCE'), findsOneWidget);
         expect(find.text('₹3,800'), findsOneWidget);
         expect(find.text('SERVICE DUE'), findsOneWidget);
-        expect(find.text('MONTH SPEND'), findsOneWidget);
-        expect(find.text('RECENT FUEL LOG (#3)'), findsOneWidget);
+        expect(find.text('FUEL SPEND'), findsOneWidget);
+        expect(find.text('LATEST FUEL (#3)'), findsOneWidget);
       }
     });
 
@@ -306,8 +311,8 @@ void main() {
       expect(find.text('+400 km'), findsOneWidget);
       expect(find.text('40.00'), findsOneWidget);
 
-      // Expand Optional section
-      await tester.tap(find.text('Optional: Station, Density, Remark (#2)'));
+      // Expand More Details section
+      await tester.tap(find.text('More Details (Station, Notes, #2)'));
       await tester.pumpAndSettle();
       expect(find.text('Fuel Station'), findsOneWidget);
 
@@ -361,14 +366,14 @@ void main() {
       );
 
       // All tab shows monthly header + both Fuel and Service entries
-      expect(find.text('Marks'), findsOneWidget);
+      expect(find.text('History'), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
       expect(find.text('Fuel'), findsOneWidget);
       expect(find.text('Service'), findsOneWidget);
       expect(find.textContaining('NOVEMBER 2026'), findsOneWidget);
-      expect(find.text('#2 '), findsOneWidget);
+      expect(find.text('#2 • Standard petrol'), findsOneWidget);
       expect(find.text('Standard petrol'), findsOneWidget);
-      expect(find.text('20 Nov'), findsOneWidget);
+      expect(find.textContaining('20 Nov'), findsOneWidget);
       expect(find.textContaining('Chain Lube'), findsOneWidget);
       expect(find.textContaining('99.9'), findsNothing);
       expect(find.textContaining('9.87'), findsNothing);
@@ -377,11 +382,11 @@ void main() {
       await tester.tap(find.text('Service'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Chain Lube'), findsOneWidget);
-      expect(find.text('#2 '), findsNothing);
+      expect(find.text('#2 • Standard petrol'), findsNothing);
 
       await tester.tap(find.text('Fuel'));
       await tester.pumpAndSettle();
-      expect(find.text('#2 '), findsOneWidget);
+      expect(find.text('#2 • Standard petrol'), findsOneWidget);
       expect(find.text('Standard petrol'), findsOneWidget);
       expect(find.textContaining('Chain Lube'), findsNothing);
       expect(find.text('PDF'), findsNothing);
@@ -429,7 +434,7 @@ void main() {
       await tester.pumpWidget(
         _wrapCockpit(garage: garage, child: const UtilitiesView()),
       );
-      expect(find.text('GLOVEBOX BAY'), findsOneWidget);
+      expect(find.text('Documents'), findsOneWidget);
       expect(find.text('BPCL Card'), findsOneWidget);
       expect(find.text('₹3,000'), findsOneWidget);
 
@@ -455,12 +460,13 @@ void main() {
         _wrapCockpit(garage: garage, child: const SettingsView()),
       );
 
-      expect(find.text('Cockpit'), findsOneWidget);
-      expect(find.text('Swiss Light'), findsOneWidget);
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('Light'), findsOneWidget);
       expect(find.text('System'), findsOneWidget);
+      expect(find.text('Black Mode'), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings_row_about')));
       await tester.pumpAndSettle();
-      expect(find.text('Tadren - 3.5.1 (36)'), findsOneWidget);
+      expect(find.text('Tadren - 3.6.1 (40)'), findsOneWidget);
     });
   });
 }

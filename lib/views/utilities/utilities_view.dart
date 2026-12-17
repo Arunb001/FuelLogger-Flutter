@@ -20,9 +20,9 @@ import 'reports_view.dart';
 import 'road_tax_view.dart';
 import 'vehicle_fc_view.dart';
 
-/// Utilities Cockpit Glovebox Bay hub linking to [FuelCardsView],
+/// Utilities Documents hub linking to [FuelCardsView],
 /// [PollutionCertificateView], [InsuranceView], [VehicleFcView],
-/// [RoadTaxView], [PermitsView], [DrivingLicenceView], and [ReportsView].
+/// [DrivingLicenceView], [RoadTaxView], [PermitsView], and [ReportsView].
 class UtilitiesView extends StatelessWidget {
   const UtilitiesView({super.key});
 
@@ -119,13 +119,13 @@ class UtilitiesView extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Text(
-                  'GLOVEBOX BAY',
+                  'Documents',
                   maxLines: 1,
                   softWrap: false,
-                  style: AppTextStyles.mono(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.2,
+                  style: TextStyle(
+                    fontFamily: AppTextStyles.displayFontFamily,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     color: c.textMuted,
                   ),
                 ),
@@ -165,178 +165,213 @@ class UtilitiesView extends StatelessWidget {
                         );
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                   ],
 
-                  // 8-Row Hairline Divided Glovebox List
-                  Container(
-                    decoration: BoxDecoration(
-                      color: c.surfaceCard,
-                      borderRadius: BorderRadius.circular(12),
-                      border: c.cardBoxBorder,
+                  // Group 1: Vehicle & Fuel
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 8),
+                    child: Text(
+                      'VEHICLE & FUEL',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.sectionHeader(c),
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Column(
-                        children: [
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.creditCard,
-                            iconColor: cardsIconColor,
-                            title: 'Fuel Cards',
-                            subtitle: 'Monthly limits & card resets',
-                            badgeText: cardsStatus,
-                            badgeColor: cardsBadgeColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const FuelCardsView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.certificate,
-                            iconColor: pucStatus == PucStatus.notSet
-                                ? c.textMuted
-                                : pucColor,
-                            title: 'Pollution Certificate',
-                            subtitle: 'PUC expiry & 6m renewal',
-                            badgeText: pucStatusText,
-                            badgeColor: pucColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      const PollutionCertificateView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.shieldCheck,
-                            iconColor:
-                                policies.isEmpty ? c.textMuted : insColor,
-                            title: 'Insurance Policies',
-                            subtitle: 'Multi-policy tracker',
-                            badgeText: insStatusText,
-                            badgeColor: insColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const InsuranceView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.fileText,
-                            iconColor: fcStatus == FcStatus.notSet
-                                ? c.textMuted
-                                : fcColor,
-                            title: 'Vehicle FC',
-                            subtitle: 'Fitness validity & alerts',
-                            badgeText: fcStatusText,
-                            badgeColor: fcColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const VehicleFcView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.receipt,
-                            iconColor: rtStatus == RoadTaxStatus.notSet
-                                ? c.textMuted
-                                : rtColor,
-                            title: 'Road Tax (Commercial)',
-                            subtitle: 'Commercial tax validity & alerts',
-                            badgeText: rtStatusText,
-                            badgeColor: rtColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const RoadTaxView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.stamp,
-                            iconColor:
-                                permits.isEmpty ? c.textMuted : permitColor,
-                            title: 'Permits (Commercial)',
-                            subtitle: 'Route & short-term permits',
-                            badgeText: permitStatusText,
-                            badgeColor: permitColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const PermitsView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.identificationCard,
-                            iconColor:
-                                licences.isEmpty ? c.textMuted : dlColor,
-                            title: 'Driving Licence',
-                            subtitle: 'Personal & driver licences',
-                            badgeText: dlStatusText,
-                            badgeColor: dlColor,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const DrivingLicenceView(),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: c.subtleBorder),
-                          _GloveboxRow(
-                            icon: PhosphorIconsRegular.export,
-                            iconColor: c.accentPrimary,
-                            title: 'Reports & Data Backup',
-                            subtitle: 'PDF summary & CSV transfer',
-                            badgeText: reportsBadge,
-                            badgeColor: totalLogs == 0
-                                ? c.textMuted
-                                : c.textSecondary,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const ReportsView(),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
+                  ),
+                  _UtilitiesGroupCard(
+                    rows: [
+                      _GloveboxRow(
+                        icon: PhosphorIconsRegular.creditCard,
+                        iconColor: cardsIconColor,
+                        title: 'Fuel Cards',
+                        subtitle: 'Monthly limits & card resets',
+                        badgeText: cardsStatus,
+                        badgeColor: cardsBadgeColor,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const FuelCardsView(),
+                            ),
+                          );
+                        },
                       ),
-                    ),
+                      _GloveboxRow(
+                        icon: PhosphorIconsRegular.certificate,
+                        iconColor: pucStatus == PucStatus.notSet
+                            ? c.textMuted
+                            : pucColor,
+                        title: 'Pollution Certificate',
+                        subtitle: 'PUC expiry & 6m renewal',
+                        badgeText: pucStatusText,
+                        badgeColor: pucColor,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const PollutionCertificateView(),
+                            ),
+                          );
+                        },
+                      ),
+                      _GloveboxRow(
+                        icon: PhosphorIconsRegular.shieldCheck,
+                        iconColor: policies.isEmpty ? c.textMuted : insColor,
+                        title: 'Insurance Policies',
+                        subtitle: 'Multi-policy tracker',
+                        badgeText: insStatusText,
+                        badgeColor: insColor,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const InsuranceView(),
+                            ),
+                          );
+                        },
+                      ),
+                      _GloveboxRow(
+                        icon: PhosphorIconsRegular.fileText,
+                        iconColor:
+                            fcStatus == FcStatus.notSet ? c.textMuted : fcColor,
+                        title: 'Vehicle FC',
+                        subtitle: 'Fitness validity & alerts',
+                        badgeText: fcStatusText,
+                        badgeColor: fcColor,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const VehicleFcView(),
+                            ),
+                          );
+                        },
+                      ),
+                      _GloveboxRow(
+                        icon: PhosphorIconsRegular.identificationCard,
+                        iconColor: licences.isEmpty ? c.textMuted : dlColor,
+                        title: 'Driving Licence',
+                        subtitle: 'Personal & driver licences',
+                        badgeText: dlStatusText,
+                        badgeColor: dlColor,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const DrivingLicenceView(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Group 2: Commercial & Reports (or Reports & Backup for personal vehicles)
+                  Builder(
+                    builder: (context) {
+                      final showCommercialDocs = (vehicle?.isCommercial ?? false) ||
+                          (vehicle?.roadTaxValidFrom != null) ||
+                          (vehicle?.roadTaxValidTo != null) ||
+                          permits.isNotEmpty;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4, bottom: 8),
+                            child: Text(
+                              showCommercialDocs
+                                  ? 'COMMERCIAL & REPORTS'
+                                  : 'REPORTS & BACKUP',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.sectionHeader(c),
+                            ),
+                          ),
+                          _UtilitiesGroupCard(
+                            rows: [
+                              if (showCommercialDocs) ...[
+                                _GloveboxRow(
+                                  icon: PhosphorIconsRegular.receipt,
+                                  iconColor: rtStatus == RoadTaxStatus.notSet
+                                      ? c.textMuted
+                                      : rtColor,
+                                  title: 'Road Tax (Commercial)',
+                                  subtitle: 'Commercial tax validity & alerts',
+                                  badgeText: rtStatusText,
+                                  badgeColor: rtColor,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const RoadTaxView(),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                _GloveboxRow(
+                                  icon: PhosphorIconsRegular.stamp,
+                                  iconColor: permits.isEmpty
+                                      ? c.textMuted
+                                      : permitColor,
+                                  title: 'Permits (Commercial)',
+                                  subtitle: 'Route & short-term permits',
+                                  badgeText: permitStatusText,
+                                  badgeColor: permitColor,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const PermitsView(),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                              _GloveboxRow(
+                                icon: PhosphorIconsRegular.export,
+                                iconColor: c.accentPrimary,
+                                title: 'Reports & CSV Backup',
+                                subtitle: 'PDF summary & CSV transfer',
+                                badgeText: reportsBadge,
+                                badgeColor: totalLogs == 0
+                                    ? c.textMuted
+                                    : c.textSecondary,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const ReportsView(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                          if (!showCommercialDocs)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                              child: Text(
+                                'Commercial vehicle? Enable Road Tax & Permits in Settings → Vehicles & Garage.',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: c.textMuted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
@@ -519,21 +554,27 @@ class _MatteFuelCardGauge extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'PRIMARY FUEL CARD',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.mono(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.1,
-                        color: c.textMuted,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'PRIMARY FUEL CARD',
+                          maxLines: 1,
+                          style: AppTextStyles.mono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: c.textMuted,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 185),
+                    constraints: const BoxConstraints(maxWidth: 175),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,
@@ -658,6 +699,38 @@ class _MatteFuelCardGauge extends StatelessWidget {
   }
 }
 
+class _UtilitiesGroupCard extends StatelessWidget {
+  final List<Widget> rows;
+
+  const _UtilitiesGroupCard({required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: c.cardBoxBorder,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            children: [
+              for (int i = 0; i < rows.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: c.subtleBorder),
+                rows[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GloveboxRow extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
@@ -700,7 +773,7 @@ class _GloveboxRow extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14.5,
@@ -711,7 +784,7 @@ class _GloveboxRow extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           subtitle,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11.5, color: c.textSecondary),
                         ),

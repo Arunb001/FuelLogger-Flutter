@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../models/fuel_log.dart';
 import '../../providers/garage_provider.dart';
 import '../../services/cache_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_dropdown_field.dart';
 import '../../widgets/fuel_type_manager_dialog.dart';
 import '../../widgets/keyboard_input_hud.dart';
 import '../../widgets/mode_toggle_bar.dart';
@@ -61,7 +63,7 @@ class _UploadViewState extends State<UploadView> {
   final _remarkFocus = FocusNode();
 
   late _UploadMode _mode;
-  String _selectedFuelType = 'Standard petrol';
+  String _selectedFuelType = FuelLog.defaultFuelType;
   String? _selectedFuelCardId;
   String _fillFlag = 'F';
   bool _isUploading = false;
@@ -496,7 +498,7 @@ class _UploadViewState extends State<UploadView> {
     final viewportHeight = MediaQuery.sizeOf(context).height;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final bool compactViewport = viewportHeight <= 810;
-    final double keyHeight = compactViewport ? 38.0 : 42.0;
+    final double keyHeight = compactViewport ? 36.0 : 42.0;
 
     final activeVehicle = garage.activeVehicle;
     final activeVehicleColor = activeVehicle != null
@@ -524,7 +526,6 @@ class _UploadViewState extends State<UploadView> {
           context.isDarkTheme ? const Color(0xFF0B0B0C) : Colors.white;
       return CockpitSegmentedBar<_UploadMode>(
         value: _mode,
-        height: 36,
         onChanged: (val) {
           if (_mode == val) return;
           FocusScope.of(context).unfocus();
@@ -567,50 +568,54 @@ class _UploadViewState extends State<UploadView> {
                   onSwitched: (_) => _syncForActiveVehicle(),
                 ),
         child: Container(
-          height: pillHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          decoration: BoxDecoration(
-            color: c.surfaceCard,
-            borderRadius: BorderRadius.circular(18),
-            border: c.cardBoxBorder,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: activeVehicleColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Icon(
-                activeVehicleIcon,
-                size: 13.5,
-                color: c.textSecondary,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  garage.activeVehicleName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: c.textPrimary,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          alignment: Alignment.centerLeft,
+          child: Container(
+            height: pillHeight,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              color: c.surfaceCard,
+              borderRadius: BorderRadius.circular(18),
+              border: c.cardBoxBorder,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: activeVehicleColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
-              ),
-              const SizedBox(width: 3),
-              Icon(
-                PhosphorIconsRegular.caretDown,
-                size: 12,
-                color: c.textSecondary,
-              ),
-            ],
+                const SizedBox(width: 5),
+                Icon(
+                  activeVehicleIcon,
+                  size: 13.5,
+                  color: c.textSecondary,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    garage.activeVehicleName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Icon(
+                  PhosphorIconsRegular.caretDown,
+                  size: 12,
+                  color: c.textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -618,7 +623,7 @@ class _UploadViewState extends State<UploadView> {
 
     final headerWidget = widget.isModalSheet
         ? Container(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
+            padding: const EdgeInsets.fromLTRB(12, 5, 12, 6),
             decoration: BoxDecoration(
               color: c.canvasBg,
               border: Border(
@@ -636,7 +641,7 @@ class _UploadViewState extends State<UploadView> {
                       child: Container(
                         width: 34,
                         height: 3.5,
-                        margin: const EdgeInsets.only(bottom: 6),
+                        margin: const EdgeInsets.only(bottom: 4),
                         decoration: BoxDecoration(
                           color: c.subtleBorder,
                           borderRadius: BorderRadius.circular(2),
@@ -657,34 +662,42 @@ class _UploadViewState extends State<UploadView> {
                     else ...[
                       Row(
                         children: [
-                          Flexible(child: buildVehiclePill(pillHeight: 32)),
+                          Flexible(child: buildVehiclePill(pillHeight: 34)),
                           if (hasOpenTrip) ...[
                             const Spacer(),
                             const SizedBox(width: 8),
                             InkWell(
                               borderRadius: BorderRadius.circular(8),
                               onTap: () => setState(() => _mode = _UploadMode.trips),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: c.mileageGreen.withOpacity(0.14),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: c.mileageGreen.withOpacity(0.45),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Text(
-                                  'OPEN TRIP',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  style: AppTextStyles.mono(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: c.mileageGreen,
+                                child: Center(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: c.mileageGreen.withOpacity(0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: c.mileageGreen.withOpacity(0.45),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'OPEN TRIP',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: AppTextStyles.mono(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: c.mileageGreen,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -692,7 +705,7 @@ class _UploadViewState extends State<UploadView> {
                           ],
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       buildModeSegmentedBar(c),
                     ],
                   ],
@@ -704,7 +717,7 @@ class _UploadViewState extends State<UploadView> {
 
     final bodyContent = SingleChildScrollView(
       controller: _scrollController,
-      padding: EdgeInsets.fromLTRB(12, compactViewport ? 8 : 10, 12, 10),
+      padding: EdgeInsets.fromLTRB(12, compactViewport ? 7 : 10, 12, compactViewport ? 8 : 10),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -782,7 +795,7 @@ class _UploadViewState extends State<UploadView> {
 
                       // Row 2: Balanced full-width [Full Tank | Partial] + [Fuel Card ▾] + [Date]
                       SizedBox(
-                        height: 36,
+                        height: 44,
                         child: LayoutBuilder(
                           builder: (context, rowConstraints) {
                             final hasCards = garage.fuelCards.isNotEmpty;
@@ -805,77 +818,59 @@ class _UploadViewState extends State<UploadView> {
                                 if (hasCards) ...[
                                   const SizedBox(width: 5),
                                   Expanded(
-                                    child: PopupMenuButton<String?>(
-                                      initialValue: garage.fuelCards.any(
-                                              (fc) => fc.id == _selectedFuelCardId)
-                                          ? _selectedFuelCardId
-                                          : null,
-                                      color: c.surfaceCard,
-                                      onSelected: (val) =>
-                                          setState(() => _selectedFuelCardId = val),
-                                      itemBuilder: (_) => [
-                                        const PopupMenuItem<String?>(
-                                          value: null,
-                                          child: Text('None'),
-                                        ),
-                                        ...garage.fuelCards.map(
-                                          (fc) {
-                                            final remText =
-                                                Formatters.signedCurrency(
-                                              fc.remaining,
-                                              decimals: fc.remaining % 1 != 0,
-                                            );
-                                            final isNegative = fc.remaining < 0;
-                                            return PopupMenuItem<String?>(
-                                              value: fc.id,
-                                              child: Text.rich(
-                                                TextSpan(
-                                                  text: '${fc.cardName} (',
-                                                  style: TextStyle(
-                                                    color: c.textPrimary,
-                                                  ),
-                                                  children: [
-                                                    TextSpan(
-                                                      text: remText,
-                                                      style: TextStyle(
-                                                        color: (isNegative ||
-                                                                fc.isOverLimit)
-                                                            ? c.accentPrimary
-                                                            : c.textSecondary,
-                                                        fontWeight: isNegative
-                                                            ? FontWeight.w700
-                                                            : FontWeight.w500,
-                                                        fontFeatures: const [
-                                                          FontFeature
-                                                              .tabularFigures(),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    TextSpan(
-                                                      text: ')',
-                                                      style: TextStyle(
-                                                        color: c.textPrimary,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ],
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(22),
+                                      onTap: () async {
+                                        FocusScope.of(context).unfocus();
+                                        await showTadrenSelectSheet<String?>(
+                                          context,
+                                          title: 'Select Fuel Card',
+                                          selectedValue: garage.fuelCards.any(
+                                                  (fc) =>
+                                                      fc.id ==
+                                                      _selectedFuelCardId)
+                                              ? _selectedFuelCardId
+                                              : null,
+                                          onSelected: (val) => setState(
+                                              () => _selectedFuelCardId = val),
+                                          options: [
+                                            const TadrenSelectOption<String?>(
+                                              value: null,
+                                              label: 'None (Cash / UPI)',
+                                            ),
+                                            ...garage.fuelCards.map((fc) {
+                                              final remText =
+                                                  Formatters.signedCurrency(
+                                                fc.remaining,
+                                                decimals: fc.remaining % 1 != 0,
+                                              );
+                                              return TadrenSelectOption<
+                                                  String?>(
+                                                value: fc.id,
+                                                label: fc.cardName,
+                                                subtitle:
+                                                    'Balance: $remText${fc.isOverLimit ? ' • OVER LIMIT' : ''}',
+                                                leadingColor:
+                                                    (fc.remaining < 0 ||
+                                                            fc.isOverLimit)
+                                                        ? c.accentPrimary
+                                                        : c.mileageGreen,
+                                              );
+                                            }),
+                                          ],
+                                        );
+                                      },
                                       child: Container(
-                                        height: 36,
+                                        height: 44,
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
+                                          horizontal: 10,
                                         ),
                                         decoration: BoxDecoration(
                                           color: selectedCard != null
                                               ? c.surfaceElevated
                                               : c.surfaceCard,
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius:
+                                              BorderRadius.circular(22),
                                           border: selectedCard != null
                                               ? Border.all(
                                                   color: cardChipColor
@@ -973,8 +968,8 @@ class _UploadViewState extends State<UploadView> {
                                             ),
                                             const SizedBox(width: 2),
                                             Icon(
-                                              PhosphorIconsRegular.caretDown,
-                                              size: 10,
+                                              PhosphorIconsRegular.caretUpDown,
+                                              size: 11,
                                               color: c.textMuted,
                                             ),
                                           ],
@@ -1005,105 +1000,118 @@ class _UploadViewState extends State<UploadView> {
                         ),
                       ),
 
-                      SizedBox(height: compactViewport ? 7 : 9),
+                      if (garage.fuelTypes.length > 1) ...[
+                        SizedBox(height: compactViewport ? 6 : 9),
 
-                      // Row 3: 1-Tap Fuel Type Chips + Manage Gear Button
-                      Row(
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 32,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: garage.fuelTypes.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 6),
-                                itemBuilder: (_, idx) {
-                                  final ft = garage.fuelTypes[idx];
-                                  final selected = ft == _selectedFuelType;
-                                  final dotColor = AppTheme.hexToColor(
-                                    CacheService.getFuelColorHex(ft),
-                                  );
-                                  return GestureDetector(
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _selectedFuelType = ft);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                      ),
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? c.surfaceElevated
-                                            : c.surfaceCard,
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: selected
-                                            ? Border.all(
-                                                color: dotColor,
-                                                width: 1,
-                                              )
-                                            : c.cardBoxBorder,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 6.5,
-                                            height: 6.5,
+                        // Row 3: 1-Tap Fuel Type Chips + Manage Gear Button
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 44,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: garage.fuelTypes.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 6),
+                                  itemBuilder: (_, idx) {
+                                    final ft = garage.fuelTypes[idx];
+                                    final selected = ft == _selectedFuelType;
+                                    final dotColor = AppTheme.hexToColor(
+                                      CacheService.getFuelColorHex(ft),
+                                    );
+                                    return GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() => _selectedFuelType = ft);
+                                      },
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        child: Center(
+                                          child: Container(
+                                            height: 38,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 11,
+                                            ),
+                                            alignment: Alignment.center,
                                             decoration: BoxDecoration(
-                                              color: dotColor,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            ft,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: selected
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
                                               color: selected
-                                                  ? c.textPrimary
-                                                  : c.textSecondary,
+                                                  ? c.surfaceElevated
+                                                  : c.surfaceCard,
+                                              borderRadius:
+                                                  BorderRadius.circular(19),
+                                              border: selected
+                                                  ? Border.all(
+                                                      color: dotColor,
+                                                      width: 1,
+                                                    )
+                                                  : c.cardBoxBorder,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                  width: 6.5,
+                                                  height: 6.5,
+                                                  decoration: BoxDecoration(
+                                                    color: dotColor,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  ft,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: selected
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w500,
+                                                    color: selected
+                                                        ? c.textPrimary
+                                                        : c.textSecondary,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Tooltip(
-                            message: 'Manage Fuel Types',
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: _showManageFuelTypesDialog,
-                              child: Container(
-                                height: 32,
-                                width: 32,
-                                decoration: BoxDecoration(
-                                  color: c.surfaceCard,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: c.cardBoxBorder,
-                                ),
-                                child: Icon(
-                                  PhosphorIconsRegular.gear,
-                                  size: 15,
-                                  color: c.textSecondary,
+                                    );
+                                  },
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: 'Manage Fuel Types',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(22),
+                                onTap: _showManageFuelTypesDialog,
+                                child: Container(
+                                  height: 44,
+                                  width: 44,
+                                  decoration: BoxDecoration(
+                                    color: c.surfaceCard,
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: c.cardBoxBorder,
+                                  ),
+                                  child: Icon(
+                                    PhosphorIconsRegular.gear,
+                                    size: 16,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
 
-                      SizedBox(height: compactViewport ? 8 : 10),
+                      SizedBox(height: compactViewport ? 6 : 10),
 
                       // Primary 3 Digital Telemetry Inputs (equal height Cost + Litres)
                       IntrinsicHeight(
@@ -1156,7 +1164,7 @@ class _UploadViewState extends State<UploadView> {
                         ),
                       ),
 
-                      SizedBox(height: compactViewport ? 7 : 8),
+                      SizedBox(height: compactViewport ? 6 : 8),
 
                       _DigitalInputTile(
                         label: isFull
@@ -1205,19 +1213,13 @@ class _UploadViewState extends State<UploadView> {
                         },
                       ),
 
-                      SizedBox(height: compactViewport ? 7 : 8),
+                      SizedBox(height: compactViewport ? 6 : 8),
 
-                      // Live Telemetry Bar
-                      Container(
-                        constraints: const BoxConstraints(minHeight: 46),
+                      // Lightweight Inline Telemetry Row (borderless)
+                      Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surfaceCard,
-                          borderRadius: BorderRadius.circular(10),
-                          border: c.cardBoxBorder,
+                          horizontal: 4,
+                          vertical: 4,
                         ),
                         child: Row(
                           children: [
@@ -1306,17 +1308,17 @@ class _UploadViewState extends State<UploadView> {
                                 }
                               },
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(minHeight: 46),
+                                constraints: const BoxConstraints(minHeight: 44),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 11,
-                                    vertical: 10,
+                                    vertical: 9,
                                   ),
                                   child: Row(
                                     children: [
                                       Expanded(
                                         child: Text(
-                                          'Optional: Station, Density, Remark (#${_snoController.text.isEmpty ? garage.summary.nextSno : _snoController.text})',
+                                          'More Details (Station, Notes, #${_snoController.text.isEmpty ? garage.summary.nextSno : _snoController.text})',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -1347,6 +1349,52 @@ class _UploadViewState extends State<UploadView> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
+                                    if (garage.fuelTypes.length <= 1) ...[
+                                      InkWell(
+                                        key: const Key('upload_single_grade_manage_row'),
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: _showManageFuelTypesDialog,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(minHeight: 44),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 8,
+                                                height: 8,
+                                                decoration: BoxDecoration(
+                                                  color: AppTheme.hexToColor(
+                                                    CacheService.getFuelColorHex(_selectedFuelType),
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  'Fuel Grade: $_selectedFuelType',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: c.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                              Text(
+                                                'Manage Grades ›',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: c.accentPrimary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                    ],
                                     Row(
                                       children: [
                                         SizedBox(
@@ -1562,9 +1610,9 @@ class _UploadViewState extends State<UploadView> {
                       child: Padding(
                         padding: EdgeInsets.fromLTRB(
                           12,
-                          compactViewport ? 7 : 9,
+                          compactViewport ? 6 : 9,
                           12,
-                          compactViewport ? 8 : 10,
+                          compactViewport ? 7 : 10,
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -1575,7 +1623,7 @@ class _UploadViewState extends State<UploadView> {
                                 onKey: _onKeypadTap,
                                 keyHeight: keyHeight,
                               ),
-                              SizedBox(height: compactViewport ? 7 : 9),
+                              SizedBox(height: compactViewport ? 6 : 9),
                             ],
                             Row(
                               children: [
@@ -1721,25 +1769,27 @@ class _FillFlagChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     return Container(
-      height: 36,
-      padding: const EdgeInsets.all(2.5),
+      height: 44,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: c.surfaceCard,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(22),
         border: c.cardBoxBorder,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => onChanged('F'),
             child: Container(
               height: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 7),
+              constraints: const BoxConstraints(minWidth: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: isFull ? c.surfaceElevated : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(19),
                 border: Border.all(
                   color: isFull ? c.accentPrimary : Colors.transparent,
                   width: 1,
@@ -1756,14 +1806,16 @@ class _FillFlagChips extends StatelessWidget {
             ),
           ),
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => onChanged('P'),
             child: Container(
               height: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 7),
+              constraints: const BoxConstraints(minWidth: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: !isFull ? c.surfaceElevated : Colors.transparent,
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(19),
                 border: Border.all(
                   color: !isFull ? c.costAmber : Colors.transparent,
                   width: 1,
@@ -1800,14 +1852,15 @@ class _CompactChipButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.appColors;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(22),
       onTap: onTap,
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 7.5),
+        height: 44,
+        constraints: const BoxConstraints(minWidth: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: c.surfaceCard,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(22),
           border: c.cardBoxBorder,
         ),
         child: Row(

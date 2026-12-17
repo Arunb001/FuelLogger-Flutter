@@ -17,7 +17,12 @@ import 'trips_insights_body.dart';
 enum _InsightsMode { fuel, service, trips }
 
 class CalculationsView extends StatefulWidget {
-  const CalculationsView({super.key});
+  final ValueNotifier<int>? modeNotifier;
+
+  const CalculationsView({
+    super.key,
+    this.modeNotifier,
+  });
 
   @override
   State<CalculationsView> createState() => _CalculationsViewState();
@@ -25,6 +30,47 @@ class CalculationsView extends StatefulWidget {
 
 class _CalculationsViewState extends State<CalculationsView> {
   _InsightsMode _mode = _InsightsMode.fuel;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromNotifier();
+    widget.modeNotifier?.addListener(_onModeNotifierChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant CalculationsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.modeNotifier != widget.modeNotifier) {
+      oldWidget.modeNotifier?.removeListener(_onModeNotifierChanged);
+      _syncFromNotifier();
+      widget.modeNotifier?.addListener(_onModeNotifierChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.modeNotifier?.removeListener(_onModeNotifierChanged);
+    super.dispose();
+  }
+
+  void _syncFromNotifier() {
+    final idx = widget.modeNotifier?.value;
+    if (idx != null && idx >= 0 && idx < _InsightsMode.values.length) {
+      _mode = _InsightsMode.values[idx];
+    }
+  }
+
+  void _onModeNotifierChanged() {
+    final idx = widget.modeNotifier?.value;
+    if (!mounted || idx == null || idx < 0 || idx >= _InsightsMode.values.length) {
+      return;
+    }
+    final next = _InsightsMode.values[idx];
+    if (_mode != next) {
+      setState(() => _mode = next);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,9 +101,11 @@ class _CalculationsViewState extends State<CalculationsView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   CockpitSegmentedBar<_InsightsMode>(
-                    height: 38,
                     value: _mode,
-                    onChanged: (val) => setState(() => _mode = val),
+                    onChanged: (val) {
+                      setState(() => _mode = val);
+                      widget.modeNotifier?.value = val.index;
+                    },
                     segments: [
                       CockpitSegment<_InsightsMode>(
                         value: _InsightsMode.fuel,
@@ -112,7 +160,6 @@ class _FuelInsightsSection extends StatelessWidget {
     final avgMStr = Formatters.mileage(summary.avgMileage);
     final costStr = Formatters.currency(summary.totalFuelCost);
     final volStr = Formatters.liters(summary.totalLiters);
-    final latestMStr = Formatters.mileage(summary.latestAvgMileage);
     final costPerKmVal = summary.totalDistance > 0
         ? (summary.totalFuelCost / summary.totalDistance)
         : 0.0;
@@ -120,7 +167,6 @@ class _FuelInsightsSection extends StatelessWidget {
         ? '₹${costPerKmVal.toStringAsFixed(2)} / km'
         : '--';
     final bestMStr = Formatters.mileage(summary.bestMileage);
-    final lowMStr = Formatters.mileage(summary.lowestMileage);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -131,6 +177,7 @@ class _FuelInsightsSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _SpecHairlineGrid(
+          borderColor: c.accentPrimary,
           rows: [
             [
               _SpecCell(
@@ -151,18 +198,6 @@ class _FuelInsightsSection extends StatelessWidget {
                 valueColor: c.textPrimary,
               ),
               _SpecCell(
-                label: 'TOTAL FUEL VOLUME',
-                value: volStr,
-                valueColor: c.textPrimary,
-              ),
-            ],
-            [
-              _SpecCell(
-                label: 'LATEST MILEAGE',
-                value: latestMStr,
-                valueColor: c.textPrimary,
-              ),
-              _SpecCell(
                 label: 'RUNNING COST',
                 value: costPerKmStr,
                 valueColor: c.textPrimary,
@@ -170,20 +205,20 @@ class _FuelInsightsSection extends StatelessWidget {
             ],
             [
               _SpecCell(
-                label: 'BEST MILEAGE',
-                value: bestMStr,
+                label: 'TOTAL FUEL VOLUME',
+                value: volStr,
                 valueColor: c.textPrimary,
               ),
               _SpecCell(
-                label: 'LOWEST MILEAGE',
-                value: lowMStr,
+                label: 'BEST MILEAGE',
+                value: bestMStr,
                 valueColor: c.textPrimary,
               ),
             ],
           ],
         ),
         const SizedBox(height: 16),
-        if (summary.byFuelType.isNotEmpty) ...[
+        if (summary.byFuelType.length > 1) ...[
           Text(
             'FUEL GRADE COMPARISON',
             style: AppTextStyles.sectionHeader(c),
@@ -201,28 +236,13 @@ class _FuelInsightsSection extends StatelessWidget {
           maxPoints: 16,
           chartHeight: 168,
         ),
-        const SizedBox(height: 18),
-        Text(
-          'BREAKDOWN BY FUEL GRADE',
-          style: AppTextStyles.sectionHeader(c),
-        ),
-        const SizedBox(height: 8),
-        if (summary.byFuelType.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-            decoration: BoxDecoration(
-              color: c.surfaceCard,
-              borderRadius: BorderRadius.circular(12),
-              border: c.cardBoxBorder,
-            ),
-            child: Center(
-              child: Text(
-                'No fill-up logs recorded for ${garage.activeVehicleName} yet.',
-                style: TextStyle(color: c.textSecondary, fontSize: 13),
-              ),
-            ),
-          )
-        else ...[
+        if (summary.byFuelType.length > 1) ...[
+          const SizedBox(height: 18),
+          Text(
+            'BREAKDOWN BY FUEL GRADE',
+            style: AppTextStyles.sectionHeader(c),
+          ),
+          const SizedBox(height: 8),
           ...summary.byFuelType.entries.map((entry) {
             final ftName = entry.key;
             final f = entry.value;
@@ -255,19 +275,19 @@ class _FuelInsightsSection extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () => showFuelColorPickerDialog(
-                                context,
-                                fuelType: ftName,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: Container(
-                                  width: 9,
-                                  height: 9,
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => showFuelColorPickerDialog(
+                            context,
+                            fuelType: ftName,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
                                   decoration: BoxDecoration(
                                     color: fuelColor,
                                     shape: BoxShape.circle,
@@ -277,28 +297,31 @@ class _FuelInsightsSection extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                ftName,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: c.textPrimary,
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    ftName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${(sharePct * 100).round()}% SPEND',
+                                  style: AppTextStyles.mono(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textMuted,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              '${(sharePct * 100).round()}% SPEND',
-                              style: AppTextStyles.mono(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: c.textMuted,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 8),
                         ClipRRect(
@@ -407,70 +430,77 @@ class _FuelGradeComparisonBarCard extends StatelessWidget {
               final fuelColor =
                   AppTheme.hexToColor(CacheService.getFuelColorHex(name));
               return Padding(
-                padding: EdgeInsets.only(bottom: i == entries.length - 1 ? 0 : 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Tooltip(
-                          message: 'Customize $name color',
-                          child: InkWell(
-                            key: Key('fuel_grade_dot_$name'),
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => showFuelColorPickerDialog(
-                              context,
-                              fuelType: name,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(0, 2, 7, 2),
-                              child: Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: fuelColor,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: c.subtleBorder,
-                                    width: 0.75,
+                padding: EdgeInsets.only(bottom: i == entries.length - 1 ? 0 : 8),
+                child: Tooltip(
+                  message: 'Customize $name color',
+                  child: InkWell(
+                    key: Key('fuel_grade_dot_$name'),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => showFuelColorPickerDialog(
+                      context,
+                      fuelType: name,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: fuelColor,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.subtleBorder,
+                                      width: 0.75,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: c.textPrimary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  Formatters.mileage(avg),
+                                  style: AppTextStyles.mono(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                value: ratio,
+                                minHeight: 4.5,
+                                backgroundColor: c.surfaceElevated,
+                                valueColor:
+                                    AlwaysStoppedAnimation<Color>(fuelColor),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                        Expanded(
-                          child: Text(
-                            name,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Text(
-                          Formatters.mileage(avg),
-                          style: AppTextStyles.mono(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 4.5,
-                        backgroundColor: c.surfaceElevated,
-                        valueColor: AlwaysStoppedAnimation<Color>(fuelColor),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               );
             }),
@@ -539,6 +569,7 @@ class _ServiceInsightsSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         _SpecHairlineGrid(
+          borderColor: c.accentPrimary,
           rows: [
             [
               _SpecCell(
@@ -640,6 +671,8 @@ class _ServiceInsightsSection extends StatelessWidget {
                       Expanded(
                         child: Text(
                           typeName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w700,
@@ -647,12 +680,20 @@ class _ServiceInsightsSection extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
-                        '${data.count} ${data.count == 1 ? 'visit' : 'visits'} • ${(sharePct * 100).round()}%',
-                        style: AppTextStyles.mono(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: c.textSecondary,
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 130),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '${data.count} ${data.count == 1 ? 'visit' : 'visits'} • ${(sharePct * 100).round()}%',
+                            style: AppTextStyles.mono(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.textSecondary,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -671,21 +712,36 @@ class _ServiceInsightsSection extends StatelessWidget {
                   const SizedBox(height: 9),
                   Row(
                     children: [
-                      Text(
-                        'Total: ${Formatters.currency(data.cost)}',
-                        style: AppTextStyles.mono(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: c.textPrimary,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Total: ${Formatters.currency(data.cost)}',
+                            style: AppTextStyles.mono(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: c.textPrimary,
+                            ),
+                          ),
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        'Avg: ${Formatters.currency(perVisit)}',
-                        style: AppTextStyles.mono(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: c.textSecondary,
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              'Avg: ${Formatters.currency(perVisit)}',
+                              style: AppTextStyles.mono(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -716,10 +772,12 @@ class _SpecCell {
 class _SpecHairlineGrid extends StatelessWidget {
   final List<List<_SpecCell>> rows;
   final bool embedded;
+  final Color? borderColor;
 
   const _SpecHairlineGrid({
     required this.rows,
     this.embedded = false,
+    this.borderColor,
   });
 
   @override
@@ -747,15 +805,18 @@ class _SpecHairlineGrid extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            rows[r][col].label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: c.textSecondary,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              rows[r][col].label,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: c.textSecondary,
+                              ),
+                              maxLines: 1,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 5),
                           FittedBox(
@@ -801,7 +862,9 @@ class _SpecHairlineGrid extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.surfaceCard,
         borderRadius: BorderRadius.circular(12),
-        border: c.cardBoxBorder,
+        border: borderColor != null
+            ? Border.all(color: borderColor!, width: 1.2)
+            : c.cardBoxBorder,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -920,13 +983,17 @@ class _ServiceCostTrendCard extends StatelessWidget {
                         if (val <= 0 || val == meta.max) {
                           return const SizedBox.shrink();
                         }
-                        return Text(
-                          val >= 1000
-                              ? '₹${(val / 1000).toStringAsFixed(1)}k'
-                              : '₹${val.toInt()}',
-                          style: AppTextStyles.mono(
-                            color: c.textMuted,
-                            fontSize: 10,
+                        return FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            val >= 1000
+                                ? '₹${(val / 1000).toStringAsFixed(1)}k'
+                                : '₹${val.toInt()}',
+                            style: AppTextStyles.mono(
+                              color: c.textMuted,
+                              fontSize: 10,
+                            ),
                           ),
                         );
                       },
@@ -942,11 +1009,14 @@ class _ServiceCostTrendCard extends StatelessWidget {
                         }
                         return Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            Formatters.compactDate(recent[idx].serviceDate),
-                            style: AppTextStyles.mono(
-                              color: c.textMuted,
-                              fontSize: 9.5,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              Formatters.compactDate(recent[idx].serviceDate),
+                              style: AppTextStyles.mono(
+                                color: c.textMuted,
+                                fontSize: 9.5,
+                              ),
                             ),
                           ),
                         );

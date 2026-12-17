@@ -141,10 +141,10 @@ void main() {
   });
 
   group('Milestone 12 Unit Tests — Formatters, Over-Limit, Trips Reports & PROD Isolation', () {
-    test('AppVersion is bumped cleanly to 3.5.1 (36)', () {
-      expect(AppVersion.appVersion, '3.5.1');
-      expect(AppVersion.buildNumber, 36);
-      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
+    test('AppVersion is bumped cleanly to 3.6.1 (40)', () {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
     });
 
     test('UX-12.2: Formatters.signedCurrency handles negative, zero, positive & NaN cleanly', () {
@@ -953,11 +953,11 @@ void main() {
       // Open Fuel Card selector & verify -₹250 negative balance on Flex Card
       await tester.tap(find.text('Fuel Card'));
       await tester.pumpAndSettle();
-      final flexItemFinder = find.textContaining('Flex Card (-₹250)', findRichText: true);
-      expect(flexItemFinder, findsOneWidget);
+      expect(find.text('Flex Card'), findsOneWidget);
+      expect(find.text('Balance: -₹250 • OVER LIMIT'), findsOneWidget);
 
       // Pick Strict Card (₹300 remaining)
-      await tester.tap(find.textContaining('Strict Card (₹300)', findRichText: true));
+      await tester.tap(find.text('Strict Card'));
       await tester.pumpAndSettle();
 
       // Enter Cost = 500, Litres = 5, Odometer = 1200 via custom cockpit keypad
@@ -994,7 +994,7 @@ void main() {
       // Now switch to Flex Card (allowOverlimit: true, currently -₹250) and submit same ₹500 fill-up
       await tester.tap(find.textContaining('Strict Card', findRichText: true).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Flex Card (-₹250)', findRichText: true));
+      await tester.tap(find.text('Flex Card'));
       await tester.pumpAndSettle();
 
       // Selected chip displays -₹250 in Signal Red

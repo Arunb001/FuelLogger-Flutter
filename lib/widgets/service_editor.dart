@@ -11,6 +11,7 @@ import '../utils/formatters.dart';
 import 'compact_date_field.dart';
 import 'custom_snackbar.dart';
 import 'keyboard_input_hud.dart';
+import 'tadren_dropdown_field.dart';
 
 /// Shared service log form body used inline inside [UploadView] (P5)
 /// and inside the modal editor sheet from [LogsView] (P7).
@@ -525,21 +526,19 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
+                child: TadrenDropdownField<String>(
+                  labelText: 'Service Type *',
+                  sheetTitle: 'Select Service Type',
+                  prefixIcon: PhosphorIconsRegular.wrench,
                   value: _selectedServiceType,
-                  decoration: const InputDecoration(
-                    labelText: 'Service Type *',
-                    prefixIcon: Icon(PhosphorIconsRegular.wrench, size: 18),
-                  ),
-                  items: availableTypes
+                  options: availableTypes
                       .map(
-                        (type) => DropdownMenuItem<String>(
+                        (type) => TadrenSelectOption<String>(
                           value: type,
-                          child: Text(type, overflow: TextOverflow.ellipsis),
+                          label: type,
                         ),
                       )
                       .toList(),
@@ -554,7 +553,7 @@ class _ServiceFormBodyState extends State<ServiceFormBody> {
               Tooltip(
                 message: 'Manage service types',
                 child: SizedBox(
-                  height: 52,
+                  height: 50,
                   child: OutlinedButton(
                     onPressed: _showManageServiceTypesDialog,
                     style: OutlinedButton.styleFrom(

@@ -129,10 +129,10 @@ void main() {
   });
 
   group('Milestone 11 — Models & Business Rules (FEAT-02 & FEAT-03)', () {
-    test('AppVersion is bumped cleanly to 3.5.1 (36)', () {
-      expect(AppVersion.appVersion, '3.5.1');
-      expect(AppVersion.buildNumber, 36);
-      expect(AppVersion.display, 'Tadren - 3.5.1 (36)');
+    test('AppVersion is bumped cleanly to 3.6.1 (40)', () {
+      expect(AppVersion.appVersion, '3.6.1');
+      expect(AppVersion.buildNumber, 40);
+      expect(AppVersion.display, 'Tadren - 3.6.1 (40)');
     });
 
     test('Vehicle RoadTaxStatus thresholds (notSet, valid, expiringSoon <=30d, expired) & JSON roundtrip', () {
@@ -947,12 +947,12 @@ void main() {
         expect(find.text('4 days Left'), findsOneWidget);
 
         final fcY = tester.getTopLeft(find.text('Vehicle FC')).dy;
+        final dlY = tester.getTopLeft(find.text('Driving Licence')).dy;
         final rtY = tester.getTopLeft(find.text('Road Tax (Commercial)')).dy;
         final permY = tester.getTopLeft(find.text('Permits (Commercial)')).dy;
-        final dlY = tester.getTopLeft(find.text('Driving Licence')).dy;
-        expect(fcY < rtY, isTrue);
+        expect(fcY < dlY, isTrue);
+        expect(dlY < rtY, isTrue);
         expect(rtY < permY, isTrue);
-        expect(permY < dlY, isTrue);
         expect(tester.takeException(), isNull);
       }
 
@@ -1596,15 +1596,14 @@ void main() {
         expect(find.text('Service'), findsOneWidget);
         expect(find.text('Trips'), findsOneWidget);
 
-        // Both Trips appear in All tab
+        // Both Trips appear in All tab as calm 2-focal-point + 1-subtitle cards
         expect(find.text('Bengaluru - Mysuru Round'), findsOneWidget);
         expect(find.text('Hosur Dispatch'), findsOneWidget);
-        expect(find.text('OPEN'), findsNWidgets(2)); // badge + OPEN distance
+        expect(find.text('OPEN'), findsOneWidget);
         expect(find.text('CLOSED'), findsOneWidget);
-        expect(find.text('Bengaluru → Mysuru → Bengaluru'), findsOneWidget);
-        expect(find.text('Fuel 1'), findsOneWidget);
-        expect(find.text('Svc 1'), findsOneWidget);
-        expect(find.text('Exp 1'), findsWidgets);
+        expect(find.text('ROUND'), findsOneWidget);
+        expect(find.textContaining('300 km • 5 items'), findsOneWidget);
+        expect(find.textContaining('Open • 1 item'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         // Switch to Trips filter
@@ -1612,7 +1611,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Bengaluru - Mysuru Round'), findsOneWidget);
         expect(find.text('Hosur Dispatch'), findsOneWidget);
-        expect(find.text('#2 '), findsNothing);
+        expect(find.textContaining('#2 •'), findsNothing);
         expect(tester.takeException(), isNull);
       }
 

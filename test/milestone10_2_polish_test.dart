@@ -84,7 +84,7 @@ void main() {
             vehicleId: 'v1',
             runId: 1,
             date: '$ym-01',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1000,
             litersToFill: 10.0,
             fromOdometer: 1000,
@@ -96,7 +96,7 @@ void main() {
             vehicleId: 'v1',
             runId: 2,
             date: '$ym-02',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1050,
             litersToFill: 10.0,
             fromOdometer: 1320,
@@ -108,7 +108,7 @@ void main() {
             vehicleId: 'v1',
             runId: 3,
             date: '$ym-03',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1413,
             litersToFill: 10.0,
             fromOdometer: 1650,
@@ -122,7 +122,7 @@ void main() {
             vehicleId: 'v2',
             runId: 1,
             date: '$ym-01',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1500,
             litersToFill: 15.0,
             fromOdometer: 10000,
@@ -134,7 +134,7 @@ void main() {
             vehicleId: 'v2',
             runId: 2,
             date: '$ym-02',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1500,
             litersToFill: 15.0,
             fromOdometer: 10220,
@@ -146,7 +146,7 @@ void main() {
             vehicleId: 'v2',
             runId: 3,
             date: '$ym-03',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1500,
             litersToFill: 15.0,
             fromOdometer: 10450,
@@ -203,11 +203,11 @@ void main() {
         expect(lineChart.data.lineBarsData.first.color, const Color(0xFFFF4D00));
 
         // Active vehicle pill border uses active vehicle color (#FF4D00).
-        final activePillContainer = tester.widget<AnimatedContainer>(
-          find.ancestor(
-            of: find.text('Interceptor 350'),
-            matching: find.byType(AnimatedContainer),
-          ),
+        final activePillContainer = tester.widget<Container>(
+          find.descendant(
+            of: find.byKey(const Key('home_appbar_vehicle_pill')),
+            matching: find.byType(Container),
+          ).first,
         );
         final pillDecoration =
             activePillContainer.decoration as BoxDecoration;
@@ -263,7 +263,6 @@ void main() {
       (tester) async {
         final now = DateTime.now();
         final ym = DateFormat('yyyy-MM').format(now);
-        final monAbbr = DateFormat('MMM').format(now).toUpperCase();
 
         await CacheService.saveCachedVehicles([
           Vehicle(id: 'v1', userId: '', name: 'Duke 390', isActive: true),
@@ -301,7 +300,7 @@ void main() {
             vehicleId: 'v2',
             runId: 1,
             date: '$ym-01',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1500,
             litersToFill: 15.0,
             fromOdometer: 10000,
@@ -313,7 +312,7 @@ void main() {
             vehicleId: 'v2',
             runId: 2,
             date: '$ym-02',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1500,
             litersToFill: 15.0,
             fromOdometer: 10220,
@@ -325,7 +324,7 @@ void main() {
             vehicleId: 'v2',
             runId: 3,
             date: '$ym-03',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1500,
             litersToFill: 15.0,
             fromOdometer: 10450,
@@ -367,11 +366,10 @@ void main() {
             _wrapM102(garage: garage, themeMode: mode, child: const HomeView()),
           );
 
-          expect(find.text('MONTH SPEND'), findsOneWidget);
+          expect(find.text('FUEL SPEND'), findsOneWidget);
           expect(find.text('₹3,463'), findsOneWidget);
-          expect(find.text('2 FILLS • $monAbbr'), findsOneWidget);
-          expect(find.text('RECENT FUEL LOG (#11)'), findsOneWidget);
-          expect(find.text('LATEST SERVICE'), findsOneWidget);
+          expect(find.text('2 FILLS • ALL TIME'), findsOneWidget);
+          expect(find.byKey(const Key('home_recent_activity_card')), findsOneWidget);
 
           final tiles = find.byType(MetricTile);
           expect(tiles, findsNWidgets(4));
@@ -384,13 +382,9 @@ void main() {
           expect(h2, equals(h3));
           expect(h0, equals(h2));
 
-          final fuelCardH =
-              tester.getSize(find.byKey(const Key('home_recent_fuel_card'))).height;
-          final svcCardH = tester
-              .getSize(find.byKey(const Key('home_latest_service_card')))
-              .height;
-          expect(fuelCardH, greaterThanOrEqualTo(82.0));
-          expect(fuelCardH, equals(svcCardH));
+          final activityCardH =
+              tester.getSize(find.byKey(const Key('home_recent_activity_card'))).height;
+          expect(activityCardH, greaterThanOrEqualTo(82.0));
         }
       },
     );
@@ -402,7 +396,7 @@ void main() {
           Vehicle(id: 'v1', userId: '', name: 'Bike', isActive: true),
         ]);
         await CacheService.setFuelColorHex('XP95', '#00D084');
-        await CacheService.setFuelColorHex('Standard petrol', '#3B82F6');
+        await CacheService.setFuelColorHex('Standard / Unleaded', '#3B82F6');
 
         await CacheService.saveCachedLogs('v1', [
           FuelLog(
@@ -435,7 +429,7 @@ void main() {
             vehicleId: 'v1',
             runId: 3,
             date: '2026-11-20',
-            fuelType: 'Standard petrol',
+            fuelType: 'Standard / Unleaded',
             fuelCost: 1000,
             litersToFill: 10.0,
             fromOdometer: 1650,
@@ -512,7 +506,9 @@ void main() {
         expect(r1, equals(58.0));
         expect(r2, equals(58.0));
 
-        // Open custom vehicle color dialog & apply custom hex color.
+        // Open Vehicles & Garage -> custom vehicle color dialog & apply custom hex color.
+        await tester.tap(find.byKey(const Key('settings_row_vehicles')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('settings_custom_vehicle_color_btn')));
         await tester.pumpAndSettle();
         expect(find.text('Vehicle Color'), findsOneWidget);

@@ -1,8 +1,8 @@
 # Fuel Logger (Rebranding Post-Publish → Tadren) — Master Product & Engineering Plannings
 
-> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `feat/v3-dev` & `main` Synced • PROD & DEV SQL `001`–`015` Verified • `106/106` Tests Passed).  
+> **Status:** Milestones 1–12 Built & Signed Bundle Archived (`Tadren 3.5.1+36` • `main` Synced • PROD & DEV SQL `001`–`015`) + Milestones 13–15 Implemented on DEV (`3.6.1+40` • `feat/v3-dev` • DEV SQL `016`–`019`).  
 > **Active Repository:** `C:\Users\arunb\PycharmProjects\FuelLogger-Flutter` (`https://github.com/Arunb001/FuelLogger-Flutter.git`)  
-> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • supersedes `v2.17.3+24` on Google Play)  
+> **Current Production Release Candidate:** `Version - 3.5.1 (Build 36)` (`main` tagged `v3.5.1-build36` • PROD holds until DEV Milestone 15 UI & Security QA passes)  
 > **Historical Changelog:** [`instructions.md`](instructions.md)
 
 ---
@@ -913,5 +913,174 @@ All 28 production-ready image & Android XML assets for **Sample 19A** are alread
    - [x] **Step A (DEV First — SQL `015` + Tests + DEV APK):** Create `supabase_migrations/015_v3_fuel_cards_overlimit.sql` (`fuel_cards.allow_overlimit` + DEV `app_config` `3.5.1+36`), run `015` on **DEV Supabase (`qjwuajdcyrdlnjplvtsr`) ONLY**, add `test/milestone12_test.dart` (covering `UX-12.1`..`12.4`, `PROD-01/02`, and `360dp / 1.3×` checks), run `dart analyze lib test` + `flutter test` + build/verify DEV APK (`flutter build apk --flavor dev -t lib/main_dev.dart --release`).
    - [x] **Step B (Fresh PROD Backup + Full PROD Migrations `001`–`015`):** Export backup snapshot of **PROD Supabase (`hjprefmnofrqyjocihto`)** to `FuelLogger-Backups\pre_v3_5_1_prod\`, then apply `001` through `015` sequentially onto PROD (verify `min_supported_build = 24` initially on PROD `app_config` so existing `v2.17.3+24` users aren't force-locked out mid-rollout; verify `avatars` bucket, RLS, and tables).
    - [x] **Step C (Bump Version, Build Signed `.aab`, Archive & Merge):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.1+36`**, run synchronous foreground `flutter build appbundle --flavor prod -t lib/main_prod.dart --release`, archive `.aab` + `mapping.txt` + `symbols/` to `FuelLogger-Backups\v3.5.1-build36\`, update `instructions.md`, check off Milestone 12 here, merge `feat/v3-dev` $\rightarrow$ `main` (tag `v3.5.1-build36`), push to `origin`, and output Play Store listing text, `store_assets/` paths, and `.aab` path for upload.
+
+---
+
+#### 8.15 UX Simplification, Theme Modes, Trips Split & Notification Fixes (Milestone 13 • `v3.5.2+37` — DEV ONLY) `[DONE — DEV v3.5.2+37]`
+*(Scope & UX decisions confirmed `2026-12-15` from [`instructions.md` (L493–502)](instructions.md#L493-L502) & [`UI test result.md`](UI%20test%20result.md). **TARGET STRICTLY DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) ONLY** — do **NOT** touch `main`, PROD Supabase `hjprefmnofrqyjocihto`, or build `.aab` until DEV passes full QA and user explicitly approves PROD rollout.)*
+
+1. **FIX-13.1 — Stop Notification Repeats When Switching Vehicles ([`notification_service.dart`](lib/services/notification_service.dart), [`garage_provider.dart`](lib/providers/garage_provider.dart)):**
+   - **Root Cause:** `GarageProvider.switchVehicle()` invokes `_loadLogsForActiveVehicle()` $\rightarrow$ `NotificationService.evaluateTelemetryNotifications()` (`allowImmediateOsAlerts` always enabled), and overlapping calls (`loadGarage()` vs rapid `switchVehicle()`) lack an async lock so stale `triggered` key sets let `_showNow` chime repeatedly while switching vehicles.
+   - **Fix Targets:**
+     - Add an async mutex / coalescer in `NotificationService.evaluateTelemetryNotifications(...)` plus a synchronous in-memory `_sessionShownKeys` set alongside persistent `CacheService.addTriggeredAlertKey` (add key to `triggered` & `_sessionShownKeys` synchronously BEFORE `await _showNow`).
+     - Add `bool allowImmediateOsAlerts = true` parameter to `evaluateTelemetryNotifications(...)`: pass **`allowImmediateOsAlerts: false`** from `GarageProvider.switchVehicle(...)` so manual vehicle switching quietly updates `zonedSchedule` future reminders & unread Bell Inbox (at most once per key) without triggering repeated immediate OS tray banners/sounds.
+
+2. **FEAT-13.1 — Restore `'Standard / Unleaded'` & Rename Added Fuel Types ([`garage_provider.dart`](lib/providers/garage_provider.dart), [`fuel_type_manager_dialog.dart`](lib/widgets/fuel_type_manager_dialog.dart), [`supabase_service.dart`](lib/services/supabase_service.dart), [`cache_service.dart`](lib/services/cache_service.dart), [`csv_service.dart`](lib/services/csv_service.dart), [`fuel_log.dart`](lib/models/fuel_log.dart)):**
+   - **Canonical Default Fuel Name:** Flip `'Standard petrol'` back to **`'Standard / Unleaded'`** (title case) across `FuelLog.fromJson`, `CacheService.getCachedFuelTypes` (migrating `'Standard petrol'` $\rightarrow$ `'Standard / Unleaded'`), `GarageProvider.syncFuelTypesWithCloudAndLogs`, `CsvService`, and SQL migration `016` (`handle_new_user()` trigger + existing rows).
+   - **Rename Any Added Fuel Type:**
+     - Add an **Edit / Rename** icon button (`PhosphorIconsRegular.pencilSimple`) to every fuel grade row inside [`ManageFuelTypesDialog`](lib/widgets/fuel_type_manager_dialog.dart) opening a compact rename prompt (non-empty + duplicate case-insensitive guard).
+     - Add `GarageProvider.renameFuelType(String oldName, String newName)` + `SupabaseService.renameCloudFuelType(oldName, newName)`: atomically updates `fuel_types`, updates **all historical `fuel_logs`** (`eq('user_id', uid).ilike('fuel_type', oldName)` + local cached logs across all user vehicles so `Marks` & `Insights` never fragment), and preserves custom fuel color hex (`CacheService`).
+
+3. **UX-13.1 — Simplified Theme Names (`Light`, `Dark`, `System`) + `Black Mode` ([`theme_provider.dart`](lib/providers/theme_provider.dart), [`app_theme.dart`](lib/theme/app_theme.dart), [`app.dart`](lib/app.dart), [`settings_view.dart`](lib/views/settings/settings_view.dart), [`cache_service.dart`](lib/services/cache_service.dart)):**
+   - **Theme Mode Labels:** Rename [`SettingsView`](lib/views/settings/settings_view.dart#L750-L785) tiles from `'Cockpit' | 'Swiss Light' | 'System'` to clean **`'Light' | 'Dark' | 'System'`**.
+   - **Dark vs. Black Mode (Option 4A Confirmed):**
+     - **`Dark` (`AppTheme.darkTheme`):** Soft Dark Slate palette (`canvasBg: #121318`, `surfaceCard: #1B1C24`, `surfaceElevated: #232530`, `subtleBorder: #2A2D39`) for comfortable low-glare reading indoors and outdoors.
+     - **`Black Mode` (`AppTheme.blackTheme`):** Persistent `bool isBlackMode` in `ThemeProvider` / `CacheService`, surfaced via a **`Black Mode`** switch directly beneath the Theme selector (active whenever `Dark` or dark-resolved `System` is in use), switching dark surfaces to **Pure `#000000` OLED Black** (`canvasBg: #000000`, `surfaceCard: #0E0E12`, `surfaceElevated: #17171D`, borderless cards).
+
+4. **FEAT-13.2 — Trip Cost Split Options (`Whole Trip` vs. `Selected Items`) ([`trip.dart`](lib/models/trip.dart), [`trip_item.dart`](lib/models/trip_item.dart), [`trip_cost_calculator.dart`](lib/services/trip_cost_calculator.dart), [`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_detail_sheet.dart`](lib/views/logs/trip_detail_sheet.dart)):**
+   - **Equal Split Only (`÷ N` people — no unequal custom per-person amounts):**
+     - Persist split configuration on `Trip` (`splitMode: 'none' | 'whole' | 'selected'`, `splitCount >= 2`, `splitIncludeFuel`, `splitIncludeService`) + per-item `isSplit` boolean on `TripItem`.
+     - Inside **`TripsUploadBody`** & **`TripDetailSheet`**, add a clean **`Split Trip Cost`** control/sheet letting user pick:
+       1. **`People Count (N)`** (`2`, `3`, `4`, or custom `2–99`).
+       2. **`What to Split`:** **Whole Trip Cost** (`totalTripCost ÷ N`) OR **Select Items** (checkboxes on `Used Fuel`, `Service`, and each `Expense` item so user splits only chosen items while keeping personal expenses unsplit).
+     - Display live **`Split Total`**, **`Per Person Share`**, and **`Your Unsplit Cost`**, plus a **Copy Split Summary** button and compact split pill on `TripTimelineCard` when enabled.
+
+5. **FIX-13.2 — Round-Trip End Point in Trip Items, Trip Date Picker & Edit Round-Trip Switch Visibility ([`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_detail_sheet.dart`](lib/views/logs/trip_detail_sheet.dart), [`garage_provider.dart`](lib/providers/garage_provider.dart)):**
+   - **Round-Trip Auto End Location (`END • <Point A>`):** When `isRoundTrip == true` and destination stop(s) exist, closing the trip (or saving updated header/stops) automatically ensures a closing `<Start Location>` location item (`END • RETURN TO <Point A>`) appears at the end of `trip_items` if the last location stop differs from `startLocation`, AND renders an explicit **`END • POINT A`** return stop inside `TripTimelineSection` & `TRIP ITEMS` list.
+   - **Trip Date Picker (Start & Edit):** Add a **`Trip Date`** picker ([`CompactDateField`](lib/widgets/compact_date_field.dart) / calendar picker defaulting to Today) inside **Start New Trip** (`TripsUploadBody`) and **Edit Trip Info** (`_EditTripDetailsModalSheet`), persisting chosen `startedAt` date so back-dated trips sort accurately in `Marks` & filter accurately in `Reports`.
+   - **Edit Trip Round-Trip Switch Visibility:** In [`_EditTripDetailsModalSheet`](lib/views/upload/trips_upload_body.dart#L3113-L3143) (and Start Trip), replace low-contrast dark `Switch.adaptive` styling with explicit high-contrast inactive/active thumb & track colors (`inactiveThumbColor`, `inactiveTrackColor`, `trackOutlineColor`), `minHeight: 48dp` full-row tap target, and bottom sheet scroll clearance so the control stays unmistakably visible in Dark, Black, and Light modes at `360dp / 1.3×`.
+
+6. **UX-13.2 — `UI test result.md` Bonus Fix & Simple UI Upgrades (`UI-S1`..`S5` Confirmed):**
+   - **Home Fuel Card Over-Limit Parity ([`home_view.dart` L163](lib/views/home/home_view.dart#L163)):** Replace `primaryCard.remaining <= 0 ? '₹0' : ...` with `Formatters.signedCurrency` + Signal Red / `'OVER LIMIT'` styling when `allowOverlimit == true` so Home matches `UtilitiesView` & `FuelCardsView` (`UI test result.md` L51 catch).
+   - **UI-S1 (Plain Copy, Zero `1.3×` Ellipsis):** Replace dense uppercase jargon (`GLOVEBOX BAY`, `DISTANCE DRIVEN`, `FUEL CARD LIMIT`, `EXPIRING SOON`) with crisp everyday labels (`Documents`, `Distance`, `Card Balance`, `# days Left`) so `1.3×` Home/Utilities cards read cleanly without `'DISTANCE DRI…'` clipping (`UI test result.md` L84).
+   - **UI-S2 (2-Group Utilities):** Split the 8-row Utilities card into **Card 1: Vehicle & Fuel** (`Fuel Cards`, `Insurance`, `PUC`, `Vehicle FC`, `Driving Licence`) and **Card 2: Commercial & Reports** (`Road Tax (Commercial)`, `Permits (Commercial)`, `Reports & CSV Backup`).
+   - **UI-S3 (44–48dp Tap Targets & Calm Spacing):** Increase `CockpitSegmentedBar`, chip controls, and compact icon buttons from `34–38dp` to **`44–48dp`** hit height (`UI test result.md` L83 baseline fix) with `14–16dp` spacing.
+   - **UI-S4 & UI-S5 (Calm Cards & Simplified Trips Chrome):** Limit `Marks` Trip/Fuel/Service cards to at most 2 primary focal points + 1 quiet subtitle line (`date • distance • items`); streamline `+ Log -> Trips` active header to a compact expandable Total bar + clean 1-strip `+ Add` action dock (`Stop`, `Fuel`, `Service`, `Expense`, `Split`).
+
+7. **DEV SQL Migration `016`, Tests & DEV APK Gate (`v3.5.2+37` — DEV ONLY):**
+   - **Create & Execute `supabase_migrations/016_v3_m13_trips_split_fuel_rename.sql` on DEV Supabase (`qjwuajdcyrdlnjplvtsr`) ONLY:**
+     - Load `supabase-postgres-best-practices` first.
+     - Rename `'Standard petrol'` $\rightarrow$ `'Standard / Unleaded'` in `public.fuel_types` & `public.fuel_logs` + update `handle_new_user()` trigger.
+     - Add `split_mode`, `split_count`, `split_include_fuel`, `split_include_service` on `public.trips` and `is_split` on `public.trip_items` (plus updated `app_config` `3.5.2+37` on DEV).
+     - **NEVER run `016` on PROD (`hjprefmnofrqyjocihto`), edit `main`, or build a PROD `.aab` until DEV QA is approved by User.**
+   - **Bump Version & Verify:** Update [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.2+37`**; add `test/milestone13_test.dart` covering notification dedupe across vehicle switches, `'Standard / Unleaded'` + fuel type rename cascade, `ThemeProvider` (`Light/Dark/System` + `Black Mode`), `Trip` split calculations + auto round-trip end stop + trip date picker, `HomeView` negative card balance, and `360×800` at `1.3×` overflow/tap-target checks.
+   - Run `dart analyze lib test` + `flutter test` + synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`, update `instructions.md`, check off M13 here, and push `feat/v3-dev`. *(Wait for explicit user confirmation before moving to PROD!)*
+
+---
+
+#### 8.16 Fuel Switch Contrast, Black Mode Copy, Trip Split Dock Cleanup & `1.3×` UI Polish (Milestone 13.1 • `v3.5.3+38` — DEV ONLY) `[DONE — DEV v3.5.3+38]`
+*(Scope & UX decisions confirmed `2026-12-16` from [`instructions.md` (L501–506)](instructions.md#L501-L506) & [`UI test result.md`](UI%20test%20result.md). **TARGET STRICTLY DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) ONLY** — hold `main`, PROD Supabase `hjprefmnofrqyjocihto`, and signed `.aab` until DEV QA passes and user explicitly approves PROD promotion.)*
+
+1. **FIX-13.1.1 — Fuel Card `Allow Over-Limit` Switch Visibility When Turned ON ([`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart)):**
+   - **Root Cause:** `_FuelCardItem` passes deprecated `activeColor: c.accentPrimary` to `Switch(...)`; under Flutter 3.50 Material 3, `activeColor` sets `activeThumbColor` (`c.accentPrimary`) while `AppTheme.switchTheme.trackColor` ALSO renders `c.accentPrimary`, making thumb and track identical Signal Red when ON.
+   - **Fix Targets:** Remove `activeColor: c.accentPrimary`, pass **`activeThumbColor: Colors.white`** and **`activeTrackColor: c.accentPrimary`** explicitly, and switch `materialTapTargetSize: MaterialTapTargetSize.padded` for clean `48dp` accessibility across Light, Dark, and Black modes.
+
+2. **UX-13.1.1 — Remove `Black Mode` Subtitle Under Black Mode Option ([`settings_view.dart`](lib/views/settings/settings_view.dart)):**
+   - Inside `_BlackModeRow`, remove `'Pure #000000 OLED black surfaces'` (`SizedBox(height: 2)` + subtitle `Text`) so the row renders cleanly as `'Black Mode'` + trailing `Switch` (`minHeight: 50`), keeping the disabled Light-mode `Tooltip`.
+
+3. **FIX-13.1.2 — Hide Empty `Service` / `Used Fuel` Checkboxes in Trip Split `Select Items` ([`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_cost_calculator.dart`](lib/services/trip_cost_calculator.dart)):**
+   - **Root Cause:** `_TripSplitModalSheet` renders `_SplitCheckboxRow(title: 'Service')` and `'Used Fuel'` unconditionally under `Select Items` even when the trip has no service items (`preview.serviceCost <= 0`) or fuel cost, and `_includeService` initializes from `Trip.splitIncludeService = true`.
+   - **Fix Targets:**
+     - Compute `hasFuelRow = currentTrip.fuelItems.isNotEmpty || preview.effectiveUsedFuelCost > 0` and `hasServiceRow = currentTrip.serviceItems.isNotEmpty || preview.serviceCost > 0`.
+     - Conditionally render `'Used Fuel'` (`Key('split_include_fuel_checkbox')`) only when `hasFuelRow`, and `'Service'` (`Key('split_include_service_checkbox')`) only when `hasServiceRow` (render clean empty hint if fuel, service, and itemized expenses are all absent).
+     - Default `_includeService` to `false` when `t.serviceItems.isEmpty`, persist `false` for hidden fuel/service toggles inside `_saveSplit`, and explicitly guard `effectiveUsedFuelCost > 0` / `serviceCost > 0` in `TripCostCalculator.calculate` (`splitModeSelected`).
+
+4. **UX-13.1.2 — Remove `Split` from Trip `APPEND ITEM` / `ADD TO TRIP` Dock ([`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart), [`trip_detail_sheet.dart`](lib/views/logs/trip_detail_sheet.dart)):**
+   - **Target:** Remove `'Split'` (`Key('trip_add_split_btn')`) from `TripAddActionsGrid` (`Stop | Fuel | Service | Expense` only) so it no longer appears next to `Expense` under `APPEND ITEM` (`Marks → Trip`) or `ADD TO TRIP` (`+ Log → Trips`).
+   - **Placement Preserved:** Keep `_TripSplitSection` inside [`TripDetailSheet`](lib/views/logs/trip_detail_sheet.dart) positioned right above `Reopen Trip` & `Edit Odo / Fuel` (and `End & Close Trip` while open) as the single Split configuration & summary entry point.
+
+5. **UX-13.1.3 — `UI test result.md` Cosmetic & `1.3×` Ellipsis Polish ([`user_guide_sheet.dart`](lib/views/settings/user_guide_sheet.dart), [`metric_tile.dart`](lib/widgets/metric_tile.dart), [`utilities_view.dart`](lib/views/utilities/utilities_view.dart), [`reports_view.dart`](lib/views/utilities/reports_view.dart)):**
+   - **User Guide Updates (`§3`, `§7` & header):** Replace legacy `'Cockpit Dark, Swiss Light & Tachometer PTR'` / `'Cockpit (borderless OLED Obsidian Dark), Swiss Light, or System'` copy with **`Light, Dark, Black Mode & Tachometer PTR`**, add `Trip Date` + `Equal Cost Split` summary under `§3`, and update the sheet subtitle to `'Fuel, service, trips, documents & reports guide'`.
+   - **Eliminate `1.3×` Ellipsis (`360×800` at `1.3×` font scale):**
+     - [`MetricTile`](lib/widgets/metric_tile.dart): Wrap single-line `subtitle` inside `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft)` so Home `'OVER LIMIT • <Card>'` never truncates to `'OVER LIMIT • H…'`.
+     - [`UtilitiesView`](lib/views/utilities/utilities_view.dart): Wrap `'PRIMARY FUEL CARD'` header inside `FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft)` (balancing adjacent status pill `maxWidth: 175`) so it never clips to `'PRIMARY FU…'`.
+     - [`ReportsView`](lib/views/utilities/reports_view.dart): Set `minHeight: 48` on `_FormatChipCard` and wrap `'PDF Report (.pdf)'` / `'CSV Sheet (.csv)'` inside `FittedBox(fit: BoxFit.scaleDown)` (preserving existing test keys/strings in `milestone10_3_obsidian_test.dart`) so neither clips at `1.3×`.
+
+6. **DEV Version Bump, DEV `app_config` `017`, Tests & DEV APK Gate (`v3.5.3+38` — DEV ONLY First):**
+   - Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.5.3+38`**; create & apply idempotent `supabase_migrations/017_v3_tadren_app_config_3_5_3.sql` updating DEV `public.app_config` (`3.5.3`, build `38`, `min_supported_build = 24`) on DEV Supabase (`qjwuajdcyrdlnjplvtsr`) ONLY.
+   - Sync version assertions (`3.5.3 (38)`) across `milestone8_test.dart`, `milestone9_10_test.dart`, `milestone11_test.dart`, `milestone12_test.dart`, `milestone13_test.dart`, and add **`test/milestone13_1_test.dart`** verifying all 5 items (`FIX-13.1.1`, `UX-13.1.1`, `FIX-13.1.2`, `UX-13.1.2`, `UX-13.1.3`) at `360dp / 1.3×`.
+   - Run `dart analyze lib test`, `flutter test`, and synchronous foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; update `instructions.md`, check off `8.16`, and push `feat/v3-dev`. *(Do **NOT** touch `main` or PROD until DEV QA passes and user explicitly approves PROD promotion!)*
+
+---
+
+#### 8.17 Simple UI Redesign & Automated Google Play PROD Release (Milestone 14 • `v3.6.0+39` — Stage 1 DEV Complete, Stage 2 PROD Held) `[STAGE 1 DEV DONE — 3.6.0+39]`
+*(Scope & UX decisions confirmed `2026-12-16` from [`instructions.md` (L509–512)](instructions.md#L509-L512). **EXECUTE STAGE 1 ON DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) FIRST.** Hold Stage 2 (`main`, PROD Supabase `hjprefmnofrqyjocihto`, automated Play `.aab` upload & review submission) until DEV QA passes and user explicitly approves PROD cutover.)*
+
+1. **UI-14.1 — Theme Mode Divider Removal, `Vehicles & Garage` Sheet & `isCommercial` Flag ([`settings_view.dart`](lib/views/settings/settings_view.dart), [`vehicle.dart`](lib/models/vehicle.dart), [`garage_provider.dart`](lib/providers/garage_provider.dart), [`supabase_service.dart`](lib/services/supabase_service.dart)):**
+   - **Theme Card Divider:** Remove `Divider(height: 1, color: c.subtleBorder)` between the `Light | Dark | System` selector and `_BlackModeRow` (`settings_view.dart`), tightening vertical padding so both controls sit cleanly inside one unified card.
+   - **Settings Consolidation (`Vehicles & Garage ›`):** Replace the expanded inline `VEHICLE CUSTOMIZATION` block (`dropdown + Rename + Delete + 10 color dots + custom rainbow swatch + 5 vehicle icons`) with a compact `_SettingsActionRow(key: Key('settings_row_vehicles'))` showing active vehicle name, vehicle count, and optional `Commercial` tag. Tapping opens `_ManageVehiclesModalSheet` housing vehicle switching, `+ Add Vehicle`, `Rename`, `Delete`, icon & color customization, and a per-vehicle **`Commercial Vehicle` Switch (`Key('vehicle_commercial_switch')`)**.
+   - **Model & Backend:** Add `bool isCommercial` (`default: false`, JSON `'is_commercial'`, `copyWith`) to `Vehicle`, `SupabaseService.updateVehicleCommercial(...)`, and `GarageProvider.setActiveVehicleCommercial(...)` with `CacheService` offline mirror.
+
+2. **UI-14.2 — Personal vs. Commercial Gating in Utilities ([`utilities_view.dart`](lib/views/utilities/utilities_view.dart)):**
+   - Compute `showCommercialDocs = (vehicle?.isCommercial ?? false) || (vehicle?.roadTaxValidFrom != null) || (vehicle?.roadTaxValidTo != null) || permits.isNotEmpty;` so existing commercial drivers never lose visibility.
+   - When `showCommercialDocs == false` (default for personal bikes/cars), hide `Road Tax (Commercial)` and `Permits (Commercial)` completely, showing Group 2 as **`REPORTS & BACKUP`** (`Reports & CSV Backup`) with a subtle 1-line hint pointing to `Settings → Vehicles & Garage` to enable commercial docs.
+
+3. **UI-14.3 — Simplify `+ Log → Fuel` ([`upload_view.dart`](lib/views/upload/upload_view.dart)):**
+   - **Auto-Hide Single-Grade Fuel Bar:** Render the horizontal Fuel Type chips + Gear row **only when `garage.fuelTypes.length > 1`**; for single-grade users, auto-select `garage.fuelTypes.first` silently and place a compact `Fuel Grade: $_selectedFuelType • Manage Grades ›` row inside the collapsible `More Details` card.
+   - **Calm Chrome:** Convert the boxed `Live Telemetry Bar` (`RATE / TRIP / EST. km/L`) into a lightweight borderless inline text row and rename `'Optional: Station, Density, Remark (#N)'` to plain **`More Details (Station, Notes, #${entryNum})'`**.
+
+4. **UI-14.4 — Simplify `HomeView` & Unify AppBar Switcher ([`home_view.dart`](lib/views/home/home_view.dart)):**
+   - **Unified AppBar Switcher:** Remove the horizontal `_VehiclePillStrip` below Home's AppBar (`home_view.dart:391–394`) and place a compact tappable `[• ActiveVehicle ▾]` pill alongside `'Tadren'` in Home's AppBar (opening `VehicleAppBarTitle.showVehiclePickerSheet`, keeping `'Tadren'` visible).
+   - **Single Unified `_RecentActivityCard`:** Merge `_RecentFuelLogCard` and `_LatestServiceCard` into one calm `_RecentActivityCard(key: Key('home_recent_activity_card'))` showing the latest record across Fuel, Service, and Trips (with `'See all ›'` opening `History`), or a clean empty CTA.
+
+5. **UI-14.5 — Simplify `Insights` ([`calculations_view.dart`](lib/views/calculations/calculations_view.dart)):**
+   - **Hide Single-Grade Duplicates:** Render `FUEL GRADE COMPARISON` and `BREAKDOWN BY FUEL GRADE` strictly when **`summary.byFuelType.length > 1`**.
+   - **Streamline `OVERALL TELEMETRY` to 6 Essential Cells:** Keep `TOTAL DISTANCE`, `AVG MILEAGE`, `TOTAL SPEND`, `RUNNING COST`, `TOTAL FUEL VOLUME`, and `BEST MILEAGE` (dropping redundant `LATEST MILEAGE` & `LOWEST MILEAGE`).
+
+6. **UI-14.6 — Rename `'Marks'` → `'History'` ([`main_shell.dart`](lib/views/shell/main_shell.dart), [`logs_view.dart`](lib/views/logs/logs_view.dart), [`user_guide_sheet.dart`](lib/views/settings/user_guide_sheet.dart), [`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart)):**
+   - Rename bottom nav bar & NavigationRail tab `'Marks'` → **`'History'`**, update `LogsView` AppBar `VehicleAppBarTitle(title: 'History')`, and update user-facing `'Marks'` copy in `UserGuideSheet` & `TripsUploadBody`.
+
+7. **REL-14.1 — Approval-Gated Google Play PROD Release Automation (`.github/workflows/play_prod_release.yml`, `store_assets/release_notes/whatsnew-en-US`):**
+   - Track `store_assets/release_notes/whatsnew-en-US` (`<= 500` chars).
+   - Add `workflow_dispatch` workflow guarded by **`environment: production`** (GitHub Required Reviewers approval gate): decodes `ANDROID_KEYSTORE_BASE64` + ephemeral `android/key.properties`, runs `dart analyze lib test` & `flutter test`, builds obfuscated `--flavor prod -t lib/main_prod.dart --release` `.aab` + symbols, archives `.aab` + `mapping.txt` + debug symbols, and uploads `.aab` + `whatsnew-en-US` via **`r0adkll/upload-google-play@v1`** (`GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`) to `track: production` (`status: completed` or `draft`).
+   - *One-time prerequisite before Stage 2 CI run:* User adds `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEYSTORE_PASSWORD` secrets + `production` Environment reviewer in GitHub.
+
+8. **SQL `018`, Tests & Two-Stage Gate (`v3.6.0+39`):**
+   - **Stage 1 (DEV ONLY First):** Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.6.0+39`**; create & apply `supabase_migrations/018_v3_m14_vehicle_commercial_config.sql` (`vehicles.is_commercial`, backfill vehicles with existing road tax/permits, DEV `app_config` `3.6.0+39`) on DEV (`qjwuajdcyrdlnjplvtsr`) ONLY; sync impacted milestone tests (`milestone6`–`milestone13_1`) + add `test/milestone14_test.dart`; run `dart analyze lib test`, `flutter test`, and foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; push `feat/v3-dev`.
+   - **Stage 2 (PROD Cutover — ONLY After DEV QA Passes & Approval):** Export PROD backup (`FuelLogger-Backups\pre_v3_6_0_prod\`), apply **`016`** + **`018`** to PROD (`hjprefmnofrqyjocihto`), verify guest login disabled in `!AppConfig.isDev`, merge `feat/v3-dev` → `main` (`v3.6.0-build39`), and trigger `.github/workflows/play_prod_release.yml` (`track: production`, `release_status: completed`) with approval to submit `.aab` + release notes to Google Play review.
+
+---
+
+#### 8.18 DEV UX Polish, Modern Dropdowns, 25-Day Fill Nudge & Full Security Lock-Down (Milestone 15 • Target `v3.6.1+40` — DEV ONLY First) `[DONE — DEV v3.6.1+40]`
+*(Scope & decisions confirmed `2026-12-17` from [`instructions.md` (L515–522)](instructions.md#L515-L522), [`UI test result.md`](UI%20test%20result.md), & [`Vulnerability test result.md`](Vulnerability%20test%20result.md). **TARGET STRICTLY DEV (`feat/v3-dev`, DEV Supabase `qjwuajdcyrdlnjplvtsr`, DEV APK `--flavor dev`) ONLY** — hold `main`, PROD Supabase `hjprefmnofrqyjocihto`, and Stage 2 `.aab` cutover until DEV UI + Security QA passes.)*
+
+1. **UI-15.1 — Modern App-Wide Dropdown Component (`lib/widgets/tadren_dropdown_field.dart`):**
+   - Create reusable `TadrenSelectOption<T>`, `TadrenDropdownField<T>` (`FormField<T>` wrapper, `borderRadius: 12`, `minHeight: 50`, `PhosphorIconsRegular.caretUpDown`), and `showTadrenSelectSheet<T>` (`20dp` top-rounded modal picker sheet, `48dp+` rows, optional color dot/icon, subtitle, Signal-Red active indicator + checkmark).
+   - Replace all 6 classic dropdowns (`DropdownButtonFormField` / `PopupMenuButton`): [`settings_view.dart`](lib/views/settings/settings_view.dart) (`Vehicles & Garage`), [`logs_view.dart`](lib/views/logs/logs_view.dart) (`Edit Entry` Fuel Type & Fuel Card), [`fuel_cards_view.dart`](lib/views/utilities/fuel_cards_view.dart) (`Exact Reset Day 1–31`), [`service_editor.dart`](lib/widgets/service_editor.dart) (`Service Type`), and [`upload_view.dart`](lib/views/upload/upload_view.dart) (`+ Log → Fuel` Fuel Card selector).
+
+2. **FEAT-15.1 — Change Fill-Up Reminder from 14 Days to 25 Days ([`app_notification.dart`](lib/models/app_notification.dart), [`cache_service.dart`](lib/services/cache_service.dart), [`settings_view.dart`](lib/views/settings/settings_view.dart)):**
+   - Update `NotificationPreferences.fillUpNudgeDays` default and `fromJson` fallback from `14` → **`25`**.
+   - Add one-time idempotent migration in `CacheService.init()` upgrading legacy untouched `14`-day saved prefs to `25`.
+   - Update `SettingsView` Notifications sheet subtitle from `'in 2 weeks'` to dynamic `'Gentle check-in if no fill-up logged in ${_notifPrefs.fillUpNudgeDays} days'`.
+
+3. **FIX-15.1 — Home `Distance` & Hero Chart Always Open `Insights → Fuel` ([`calculations_view.dart`](lib/views/calculations/calculations_view.dart), [`main_shell.dart`](lib/views/shell/main_shell.dart), [`home_view.dart`](lib/views/home/home_view.dart)):**
+   - Add `ValueNotifier<int>? modeNotifier` (`0: fuel`, `1: service`, `2: trips`) to `CalculationsView` (synced via `initState`/`didUpdateWidget`/`dispose`, mirroring `LogsView.filterNotifier`).
+   - Add `_insightsModeNotifier` + `_openInsightsTab(int modeIndex)` in `MainShell`, wiring Home `Distance` tile, `Hero` chart, `Fuel Spend` tile, and `'insights'` notification payload to force `_InsightsMode.fuel` even when `Insights` was previously on `Trips` or `Service`.
+
+4. **UI-15.2 — Cohesive Pill Capsule Shapes on `+ Log → Fuel` ([`upload_view.dart`](lib/views/upload/upload_view.dart)):**
+   - Unify `_FillFlagChips` (`Full Tank | Partial`), `Fuel Card` selector chip, `_CompactChipButton` (`Date`), `Fuel Grade` chips, and `Manage Fuel Types` (`gear`) into modern pill capsules (`BorderRadius.circular(22)`, height `44dp`) matching the floating bottom nav and `Mark Fill-Up` CTA.
+
+5. **UI-15.3 — Match Trip `Start Odometer` & `Trip Date` Field Geometry ([`compact_date_field.dart`](lib/widgets/compact_date_field.dart), [`trips_upload_body.dart`](lib/views/upload/trips_upload_body.dart)):**
+   - Add optional `useStandardFieldStyle` / `prefixIcon` on `CompactDateField`: in `Start New Trip` and `Edit Trip Info`, match `Start Odometer` cleanly (`isDense: false`, standard `AppTheme.inputDecorationTheme` padding `horizontal: 14, vertical: 13`, `prefixIcon: PhosphorIconsRegular.calendar`, matching `14.5–15sp` font metrics and `10dp` border radius) while keeping `ServiceEditor` / `InsuranceView` / `DrivingLicenceView` safe at `1.3×`.
+
+6. **UI-15.4 — Replace Home `Month Spend` with `All-Time Fuel Spend` ([`home_view.dart`](lib/views/home/home_view.dart)):**
+   - Replace `Month Spend` KPI tile #4 with **`Fuel Spend`** (`Formatters.currency(summary.totalFuelCost)` or `'--'`, subtitle `'${garage.fuelLogs.length} FILLS • ALL TIME'`), tapping straight into `Insights → Fuel` via `onOpenFuelInsights`.
+
+7. **SEC-15.1 — Full Lock-Down Security Hardening (`Vulnerability test result.md` Full Scope):**
+   - **`M-01` Encrypted Session & Sensitive Cache:** Add `flutter_secure_storage`; implement `SecureLocalStorage extends LocalStorage` (`lib/services/secure_storage_service.dart`) passed to `Supabase.initialize(authOptions: FlutterAuthClientOptions(localStorage: SecureLocalStorage()))` in `main_dev.dart` & `main_prod.dart` (with seamless 1-time migration from plaintext `SharedPreferences` session); encrypt `driving_licences`, `fuel_cards`, `insurances`, `permits`, `custom_user_profile` via `SecureStorageService` with `CacheService.init()` synchronous warm-up mirror & unit-test fallback.
+   - **`M-02` Disable Android Auto Backup:** Set `android:allowBackup="false"`, `android:fullBackupContent="@xml/backup_rules"`, `android:dataExtractionRules="@xml/data_extraction_rules"` in [`AndroidManifest.xml`](android/app/src/main/AndroidManifest.xml) + XML exclusion rules.
+   - **`M-03` Full Logout Cache Wipe:** Expand `CacheService.clearUserCache(userId: ..., vehicleIds: ...)` + `AuthProvider.signOut()` to erase all signed-out user & vehicle-scoped cached/secure keys.
+   - **`M-04` CSV Formula Injection Guard:** Update `CsvService._escapeCsvCell()` ([`csv_service.dart`](lib/services/csv_service.dart)) to prefix leading `=`, `+`, `-`, `@`, `\t`, `\r` with `'` before CSV quoting.
+   - **`L-01` Private `avatars` Bucket + Signed URLs:** SQL `019` sets `public = false` on `avatars` bucket and replaces `avatars_public_read` with owner-only `SELECT` (`(SELECT auth.uid())::text || '.jpg'`); `SupabaseService.uploadAvatarJpeg()` & `getUserProfile()` store `'storage://avatars/$uid.jpg'` and refresh 24h `createSignedUrl`.
+   - **`L-02` Neutral Sign-Up Messaging:** Update `AuthProvider.signUpWithPassword` & `_cleanError` ([`auth_provider.dart`](lib/providers/auth_provider.dart)) to avoid confirming whether an email already exists.
+   - **`L-03` Scoped `FLAG_SECURE` (`DrivingLicenceView` Only):** Add `'com.fuellogger.app/security'` MethodChannel in [`MainActivity.kt`](android/app/src/main/kotlin/com/fuellogger/app/MainActivity.kt) toggling `WindowManager.LayoutParams.FLAG_SECURE` only inside [`DrivingLicenceView`](lib/views/utilities/driving_licence_view.dart) `initState()` / `dispose()`, keeping screenshots enabled on all other screens.
+   - **`L-04` Tighten Deep Links:** Add `android:host="auth"` to deep-link filters in `AndroidManifest.xml`, isolate `com.fuellogger.app.dev` into `android/app/src/dev/AndroidManifest.xml`, and restrict `resetPasswordWithPastedLink` schemes.
+   - **`L-05` & `I-04` CI Pinning, Keystore Guard & PII-Safe Analytics:** Pin all actions in `.github/workflows/build_apk.yml` & `.github/workflows/play_prod_release.yml` to verified commit SHAs with `permissions: contents: read`; fail `prodRelease` Gradle builds in [`build.gradle.kts`](android/app/build.gradle.kts) if `key.properties` is missing; replace raw `service_type` in `GarageProvider.addServiceLog` analytics with `{'is_custom_type': ...}`.
+   - *(Stage 2 PROD reminder `I-01`: verify legacy `vehicles`/`fuel_logs`/`fuel_types` RLS policies in Supabase Dashboard and apply `016` + `018` + `019` before PROD cutover.)*
+
+8. **SQL `019`, Version `3.6.1+40`, Tests & DEV APK Gate:**
+   - Bump [`version.dart`](lib/config/version.dart) + [`pubspec.yaml`](pubspec.yaml) to **`3.6.1+40`**; create & apply `supabase_migrations/019_v3_m15_private_avatars_config.sql` (`avatars` private bucket/RLS + DEV `app_config` `3.6.1+40`) on DEV (`qjwuajdcyrdlnjplvtsr`) ONLY.
+   - Sync impacted milestone tests + add **`test/milestone15_test.dart`** covering modern dropdowns, 25-day fill nudge + migration, `Distance`/`Fuel Spend` → `Insights Fuel` redirect, pill capsule shapes, matched Trip Odo/Date heights, `Fuel Spend` Home tile, CSV injection escaping (`M-04`), full logout wipe (`M-03`), neutral signup message (`L-02`), and `360dp / 1.3×` layout pass.
+   - Run `dart analyze lib test`, `flutter test`, and foreground `flutter build apk --flavor dev -t lib/main_dev.dart --release`; update `instructions.md`, check off `8.18`, and push `feat/v3-dev`. *(Hold Stage 2 PROD until DEV UI + Security re-test passes!)*
 
 

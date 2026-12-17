@@ -10,6 +10,7 @@ class CompactDateField extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onClear;
   final FormFieldValidator<String>? validator;
+  final bool useStandardFieldStyle;
 
   const CompactDateField({
     super.key,
@@ -19,6 +20,7 @@ class CompactDateField extends StatelessWidget {
     this.hintText,
     this.onClear,
     this.validator,
+    this.useStandardFieldStyle = false,
   });
 
   @override
@@ -30,21 +32,39 @@ class CompactDateField extends StatelessWidget {
       controller: controller,
       readOnly: true,
       onTap: onTap,
-      style: AppTextStyles.mono(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: c.textPrimary,
-      ),
+      style: useStandardFieldStyle
+          ? TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w500,
+              color: c.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            )
+          : AppTextStyles.mono(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
+            ),
       validator: validator,
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
-        isDense: true,
-        contentPadding: const EdgeInsets.fromLTRB(10, 14, 4, 14),
-        suffixIconConstraints: const BoxConstraints(
-          minWidth: 30,
-          minHeight: 34,
-        ),
+        isDense: !useStandardFieldStyle,
+        contentPadding: useStandardFieldStyle
+            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 13)
+            : const EdgeInsets.fromLTRB(10, 14, 4, 14),
+        prefixIcon: useStandardFieldStyle
+            ? Icon(
+                PhosphorIconsRegular.calendar,
+                size: 18,
+                color: c.textSecondary,
+              )
+            : null,
+        suffixIconConstraints: useStandardFieldStyle
+            ? null
+            : const BoxConstraints(
+                minWidth: 30,
+                minHeight: 34,
+              ),
         suffixIcon: (onClear != null && hasValue)
             ? GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -58,14 +78,16 @@ class CompactDateField extends StatelessWidget {
                   ),
                 ),
               )
-            : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Icon(
-                  PhosphorIconsRegular.calendar,
-                  size: 15,
-                  color: c.textSecondary,
-                ),
-              ),
+            : (useStandardFieldStyle
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(
+                      PhosphorIconsRegular.calendar,
+                      size: 15,
+                      color: c.textSecondary,
+                    ),
+                  )),
       ),
     );
   }

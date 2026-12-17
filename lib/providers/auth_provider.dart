@@ -218,12 +218,8 @@ class AuthProvider extends ChangeNotifier {
         notifyListeners();
         return true;
       } else {
-        // When session is null, check if user was already registered
-        if (res.user != null && (res.user!.identities == null || res.user!.identities!.isEmpty)) {
-          _errorMessage = 'Account already exists. Please sign in with your password or use Google Sign-In.';
-        } else {
-          _errorMessage = 'Account created! Please check your email to confirm before signing in.';
-        }
+        _errorMessage =
+            'If this email is eligible, please check your inbox for next steps or sign in.';
         notifyListeners();
         return false;
       }
@@ -278,9 +274,15 @@ class AuthProvider extends ChangeNotifier {
     _setLoading(true);
     try {
       String clean = rawUrl.trim();
-      // Ensure scheme exists for Uri.parse if user pasted localhost:3000/#access_token=...
-      if (!clean.startsWith('http://') && !clean.startsWith('https://') && !clean.startsWith('fuellogger://') && !clean.startsWith('com.fuellogger')) {
-        clean = 'http://$clean';
+      final lower = clean.toLowerCase();
+      if (!lower.startsWith('https://') &&
+          !lower.startsWith('fuellogger://auth') &&
+          !lower.startsWith('com.fuellogger.app://auth') &&
+          !lower.startsWith('com.fuellogger.app.dev://auth')) {
+        _errorMessage =
+            'Please paste a valid HTTPS or Tadren auth recovery link.';
+        notifyListeners();
+        return false;
       }
       final uri = Uri.parse(clean);
 
@@ -397,7 +399,10 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     UpdateDialog.resetSessionFlag();
-    await CacheService.clearUserCache();
+    final uid = _user?.id ?? SupabaseService.userId;
+    final vehicleIds =
+        CacheService.getCachedVehicles().map((v) => v.id).toList();
+    await CacheService.clearUserCache(userId: uid, vehicleIds: vehicleIds);
     await SupabaseService.signOut();
     _user = null;
     _isGuest = false;
@@ -430,7 +435,7 @@ class AuthProvider extends ChangeNotifier {
       return 'Rate limit reached. Please sign in with Google or try again later.';
     }
     if (raw.contains('User already registered') || raw.contains('already exists')) {
-      return 'Account already exists. Please sign in with your password.';
+      return 'Unable to complete registration. Please try signing in or resetting your password.';
     }
     if (raw.contains('network_error') || raw.contains('SocketException')) {
       return AppConfig.isDev

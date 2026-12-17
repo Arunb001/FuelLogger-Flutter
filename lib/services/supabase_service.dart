@@ -451,6 +451,36 @@ class SupabaseService {
     return true;
   }
 
+  static Future<bool> updateVehicleCommercial(
+    String vehicleId,
+    bool isCommercial,
+  ) async {
+    if (vehicleId.isEmpty) return false;
+    if (isAuthenticated && !vehicleId.startsWith('local_')) {
+      try {
+        await client
+            .from('vehicles')
+            .update({
+              'is_commercial': isCommercial,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            })
+            .eq('id', vehicleId)
+            .eq('user_id', userId);
+      } catch (e) {
+        debugPrint('SupabaseService.updateVehicleCommercial error: $e');
+        return false;
+      }
+    }
+
+    final cached = CacheService.getCachedVehicles();
+    final idx = cached.indexWhere((v) => v.id == vehicleId);
+    if (idx != -1) {
+      cached[idx] = cached[idx].copyWith(isCommercial: isCommercial);
+      await CacheService.saveCachedVehicles(cached);
+    }
+    return true;
+  }
+
   // ── Fuel Logs CRUD ──
 
   static Future<List<FuelLog>> getFuelLogs(String vehicleId) async {
@@ -761,6 +791,70 @@ class SupabaseService {
           .ilike('name', clean);
       return true;
     } catch (_) {
+      return false;
+    }
+  }
+
+  /// Atomically renames [oldName] -> [newName] in `public.fuel_types` and
+  /// cascades across all historical `public.fuel_logs` for the signed-in user.
+  static Future<bool> renameCloudFuelType(
+    String oldName,
+    String newName,
+  ) async {
+    final oldClean = oldName.trim();
+    final newClean = newName.trim();
+    if (oldClean.isEmpty || newClean.isEmpty) return false;
+    if (!isAuthenticated || userId.isEmpty) return true;
+
+    try {
+      if (oldClean.toLowerCase() != newClean.toLowerCase()) {
+        final conflict = await client
+            .from('fuel_types')
+            .select('id')
+            .eq('user_id', userId)
+            .ilike('name', newClean);
+        if ((conflict as List).isNotEmpty) {
+          return false;
+        }
+      }
+
+      final existing = await client
+          .from('fuel_types')
+          .select('id')
+          .eq('user_id', userId)
+          .ilike('name', oldClean);
+
+      if ((existing as List).isNotEmpty) {
+        await client
+            .from('fuel_types')
+            .update({'name': newClean})
+            .eq('user_id', userId)
+            .ilike('name', oldClean);
+      } else {
+        final hasNew = await client
+            .from('fuel_types')
+            .select('id')
+            .eq('user_id', userId)
+            .ilike('name', newClean);
+        if ((hasNew as List).isEmpty) {
+          final colorHex = CacheService.getFuelColorHex(oldClean, userId);
+          await client.from('fuel_types').insert({
+            'user_id': userId,
+            'name': newClean,
+            'color': colorHex,
+          });
+        }
+      }
+
+      await client
+          .from('fuel_logs')
+          .update({'fuel_type': newClean})
+          .eq('user_id', userId)
+          .ilike('fuel_type', oldClean);
+
+      return true;
+    } catch (e) {
+      debugPrint('SupabaseService.renameCloudFuelType error: $e');
       return false;
     }
   }
@@ -2223,6 +2317,132 @@ class SupabaseService {
     }
   }
 
+  /// Updates equal-split configuration on `public.trips` and optionally
+  /// updates per-item `is_split` flags on `public.trip_items`.
+  static Future<bool> updateTripSplit(
+    String tripId,
+    String vehicleId, {
+    required String splitMode,
+    required int splitCount,
+    required bool splitIncludeFuel,
+    required bool splitIncludeService,
+    Set<String>? splitItemIds,
+  }) async {
+    lastTripError = null;
+    if (tripId.isEmpty || vehicleId.isEmpty) return false;
+
+    final safeMode = Trip.normalizeSplitMode(splitMode);
+    final safeCount = Trip.clampSplitCount(splitCount);
+    final nowUtcIso = DateTime.now().toUtc().toIso8601String();
+
+    final cached = CacheService.getCachedTrips(vehicleId);
+    final idx = cached.indexWhere((t) => t.id == tripId);
+
+    void applyCacheUpdate() {
+      if (idx == -1) return;
+      final existing = cached[idx];
+      final updatedItems = splitItemIds == null
+          ? existing.items
+          : existing.items
+              .map(
+                (item) => item.copyWith(
+                  isSplit: item.isExpense && splitItemIds.contains(item.id),
+                ),
+              )
+              .toList();
+      cached[idx] = existing.copyWith(
+        splitMode: safeMode,
+        splitCount: safeCount,
+        splitIncludeFuel: splitIncludeFuel,
+        splitIncludeService: splitIncludeService,
+        items: updatedItems,
+        updatedAt: DateTime.now(),
+      );
+    }
+
+    if (!isAuthenticated ||
+        userId.isEmpty ||
+        vehicleId.startsWith('local_') ||
+        tripId.startsWith('trip_')) {
+      applyCacheUpdate();
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    }
+
+    try {
+      await client
+          .from('trips')
+          .update({
+            'split_mode': safeMode,
+            'split_count': safeCount,
+            'split_include_fuel': splitIncludeFuel,
+            'split_include_service': splitIncludeService,
+            'updated_at': nowUtcIso,
+          })
+          .eq('id', tripId)
+          .eq('user_id', userId);
+
+      if (splitItemIds != null) {
+        if (idx != -1) {
+          final trueIds = <String>[];
+          final falseIds = <String>[];
+          for (final item in cached[idx].items) {
+            if (item.id.isEmpty || item.id.startsWith('ti_')) continue;
+            final nextSplit = item.isExpense && splitItemIds.contains(item.id);
+            if (item.isSplit != nextSplit) {
+              if (nextSplit) {
+                trueIds.add(item.id);
+              } else {
+                falseIds.add(item.id);
+              }
+            }
+          }
+          if (trueIds.isNotEmpty) {
+            await client
+                .from('trip_items')
+                .update({'is_split': true, 'updated_at': nowUtcIso})
+                .inFilter('id', trueIds)
+                .eq('trip_id', tripId)
+                .eq('user_id', userId);
+          }
+          if (falseIds.isNotEmpty) {
+            await client
+                .from('trip_items')
+                .update({'is_split': false, 'updated_at': nowUtcIso})
+                .inFilter('id', falseIds)
+                .eq('trip_id', tripId)
+                .eq('user_id', userId);
+          }
+        } else {
+          await client
+              .from('trip_items')
+              .update({'is_split': false, 'updated_at': nowUtcIso})
+              .eq('trip_id', tripId)
+              .eq('user_id', userId);
+          final cloudIds = splitItemIds
+              .where((id) => id.isNotEmpty && !id.startsWith('ti_'))
+              .toList();
+          if (cloudIds.isNotEmpty) {
+            await client
+                .from('trip_items')
+                .update({'is_split': true, 'updated_at': nowUtcIso})
+                .inFilter('id', cloudIds)
+                .eq('trip_id', tripId)
+                .eq('user_id', userId);
+          }
+        }
+      }
+
+      applyCacheUpdate();
+      await CacheService.saveCachedTrips(vehicleId, cached);
+      return true;
+    } catch (e) {
+      lastTripError = 'Could not update trip split.';
+      debugPrint('SupabaseService.updateTripSplit error: $e');
+      return false;
+    }
+  }
+
   static Future<bool> deleteTrip(String tripId, String vehicleId) async {
     lastTripError = null;
     if (tripId.isEmpty || vehicleId.isEmpty) return false;
@@ -2426,19 +2646,45 @@ class SupabaseService {
         return {'customName': null, 'customAvatarUrl': null};
       }
       final name = res['custom_name']?.toString().trim();
-      final url = res['custom_avatar_url']?.toString().trim();
+      final rawUrl = res['custom_avatar_url']?.toString().trim();
+      final resolvedUrl = await _resolveAvatarDisplayUrl(rawUrl);
       await CacheService.saveCachedUserProfile(
         customName: name,
-        customAvatarUrl: url,
+        customAvatarUrl: resolvedUrl,
         userId: uid,
       );
       return {
         'customName': (name != null && name.isNotEmpty) ? name : null,
-        'customAvatarUrl': (url != null && url.isNotEmpty) ? url : null,
+        'customAvatarUrl':
+            (resolvedUrl != null && resolvedUrl.isNotEmpty) ? resolvedUrl : null,
       };
     } catch (e) {
       debugPrint('SupabaseService.getUserProfile error: $e');
       return cached;
+    }
+  }
+
+  static Future<String?> _resolveAvatarDisplayUrl(String? rawUrl) async {
+    final clean = rawUrl?.trim();
+    if (clean == null || clean.isEmpty) return null;
+    String? storagePath;
+    if (clean.startsWith('storage://avatars/')) {
+      storagePath = clean.substring('storage://avatars/'.length).split('?').first;
+    } else if (clean.contains('/storage/v1/object/public/avatars/')) {
+      storagePath = clean
+          .split('/storage/v1/object/public/avatars/')
+          .last
+          .split('?')
+          .first;
+    }
+    if (storagePath == null || storagePath.isEmpty) return clean;
+    try {
+      return await client.storage
+          .from('avatars')
+          .createSignedUrl(storagePath, 86400);
+    } catch (e) {
+      debugPrint('SupabaseService._resolveAvatarDisplayUrl error: $e');
+      return null;
     }
   }
 
@@ -2455,8 +2701,7 @@ class SupabaseService {
               upsert: true,
             ),
           );
-      final baseUrl = client.storage.from('avatars').getPublicUrl(path);
-      return '$baseUrl?v=${DateTime.now().millisecondsSinceEpoch}';
+      return 'storage://avatars/$path';
     } catch (e) {
       debugPrint('SupabaseService.uploadAvatarJpeg error: $e');
       return null;

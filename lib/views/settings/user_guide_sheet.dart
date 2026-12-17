@@ -60,7 +60,7 @@ class UserGuideSheet extends StatelessWidget {
                             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: c.textPrimary),
                           ),
                           Text(
-                            'Fuel, service, trips, glovebox & reports guide',
+                            'Fuel, service, trips, documents & reports guide',
                             style: TextStyle(fontSize: 12, color: c.textSecondary),
                           ),
                         ],
@@ -147,8 +147,9 @@ class UserGuideSheet extends StatelessWidget {
                     title: 'Route Builder & Strict 1-Trip Lock',
                     titleColor: c.textPrimary,
                     content:
-                        '• Start a trip in + Log → Trips with Trip Name, Start Location, Start Odometer, and optional Round Trip.\n'
+                        '• Start a trip in + Log → Trips with Trip Name, Trip Date, Start Location, Start Odometer, and optional Round Trip.\n'
                         '• Append sequential stops (+ Location or 1-tap Return), categorized expenses (Parking, Food, Stay, Toll, Other), and Fuel or Service logs.\n'
+                        '• Equal Cost Split: In History → Trip, split Whole Trip or Selected Items equally across 2–99 people and copy a share summary.\n'
                         '• Each Fuel or Service log can link to only 1 trip so spend is never double-counted.',
                   ),
                   const SizedBox(height: 10),
@@ -227,10 +228,10 @@ class UserGuideSheet extends StatelessWidget {
                   const SizedBox(height: 8),
                   _buildGuideCard(
                     context,
-                    title: 'Cockpit Dark, Swiss Light & Tachometer PTR',
+                    title: 'Light, Dark, Black Mode & Tachometer PTR',
                     titleColor: c.textPrimary,
                     content:
-                        '• Themes: Switch between Cockpit (borderless OLED Obsidian Dark), Swiss Light, or System in Settings.\n'
+                        '• Themes: Switch between Light, Dark (Soft Dark Slate), or System in Settings, and toggle Black Mode for pure #000000 OLED surfaces.\n'
                         '• Tachometer Pull-to-Refresh: Pull down on Home, Marks, Insights, or Utilities to sync fresh data with the Signal-Red tachometer.\n'
                         '• Cloud Sync & Offline Cache: Vehicles, logs, trips, fuel cards, and glovebox records load instantly from cache and sync securely across devices.',
                   ),

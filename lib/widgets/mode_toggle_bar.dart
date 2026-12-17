@@ -16,7 +16,7 @@ class CockpitSegmentedBar<T> extends StatelessWidget {
     required this.value,
     required this.segments,
     required this.onChanged,
-    this.height = 36,
+    this.height = 44,
   });
 
   @override
@@ -34,33 +34,47 @@ class CockpitSegmentedBar<T> extends StatelessWidget {
         ? 0.0
         : -1.0 + (2.0 * activeIdx / (segments.length - 1));
 
-    return Container(
+    return SizedBox(
       height: height,
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        color: c.surfaceElevated,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.subtleBorder, width: 1),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final segWidth = constraints.maxWidth / segments.length;
-          return Stack(
-            children: [
-              AnimatedAlign(
-                alignment: Alignment(alignmentX, 0),
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                child: Container(
-                  width: segWidth,
-                  height: double.infinity,
-                  decoration: BoxDecoration(
-                    color: activeBg,
-                    borderRadius: BorderRadius.circular(7.5),
-                  ),
-                ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.surfaceElevated,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: c.subtleBorder, width: 1),
               ),
-              Row(
+            ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(3.5),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final segWidth = constraints.maxWidth / segments.length;
+                  return AnimatedAlign(
+                    alignment: Alignment(alignmentX, 0),
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: Container(
+                      width: segWidth,
+                      height: double.infinity,
+                      decoration: BoxDecoration(
+                        color: activeBg,
+                        borderRadius: BorderRadius.circular(7.5),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3.5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final seg in segments)
                     Expanded(
@@ -68,7 +82,8 @@ class CockpitSegmentedBar<T> extends StatelessWidget {
                         icon: seg.icon,
                         label: seg.label,
                         selected: seg.value == value,
-                        activeForeground: seg.activeForeground ?? defaultActiveFg,
+                        activeForeground:
+                            seg.activeForeground ?? defaultActiveFg,
                         inactiveForeground: c.textSecondary,
                         onTap: () {
                           if (seg.value != value) {
@@ -80,9 +95,9 @@ class CockpitSegmentedBar<T> extends StatelessWidget {
                     ),
                 ],
               ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -120,7 +135,7 @@ class ModeToggleBar extends StatelessWidget {
     required this.onChanged,
     this.fuelLabel = 'Fuel',
     this.serviceLabel = 'Service',
-    this.height = 36,
+    this.height = 44,
     this.showIcons = false,
   });
 

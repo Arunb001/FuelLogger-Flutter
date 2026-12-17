@@ -12,6 +12,7 @@ import '../../services/trip_cost_calculator.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_dropdown_field.dart';
 import '../../widgets/mode_toggle_bar.dart';
 import '../../widgets/service_editor.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
@@ -187,6 +188,7 @@ class _LogsViewState extends State<LogsView> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
+              style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
               child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
             ),
             ElevatedButton(
@@ -209,6 +211,7 @@ class _LogsViewState extends State<LogsView> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
+                minimumSize: const Size(72, 44),
               ),
               child: const Text('Delete'),
             ),
@@ -243,6 +246,7 @@ class _LogsViewState extends State<LogsView> {
     String? editCardId = garage.fuelCards.any((fc) => fc.id == log.fuelCardId)
         ? log.fuelCardId
         : null;
+    bool editIsPartial = log.isPartial;
 
     final dateCtrl = TextEditingController(text: editDate);
     final costCtrl = TextEditingController(text: log.fuelCost.toString());
@@ -313,25 +317,20 @@ class _LogsViewState extends State<LogsView> {
                     ),
                     const SizedBox(height: 10),
                     if (availableFuelTypes.isNotEmpty) ...[
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
+                      TadrenDropdownField<String>(
+                        labelText: 'Fuel Type',
+                        sheetTitle: 'Select Fuel Grade',
+                        prefixIcon: PhosphorIconsRegular.gasPump,
                         value: availableFuelTypes.contains(editFuelType)
                             ? editFuelType
                             : availableFuelTypes.first,
-                        decoration: const InputDecoration(
-                          labelText: 'Fuel Type',
-                          prefixIcon: Icon(
-                            PhosphorIconsRegular.gasPump,
-                            size: 18,
-                          ),
-                        ),
-                        items: availableFuelTypes
+                        options: availableFuelTypes
                             .map(
-                              (ft) => DropdownMenuItem(
+                              (ft) => TadrenSelectOption<String>(
                                 value: ft,
-                                child: Text(
-                                  ft,
-                                  overflow: TextOverflow.ellipsis,
+                                label: ft,
+                                leadingColor: AppTheme.hexToColor(
+                                  CacheService.getFuelColorHex(ft),
                                 ),
                               ),
                             )
@@ -345,28 +344,22 @@ class _LogsViewState extends State<LogsView> {
                       const SizedBox(height: 10),
                     ],
                     if (garage.fuelCards.isNotEmpty) ...[
-                      DropdownButtonFormField<String?>(
-                        isExpanded: true,
+                      TadrenDropdownField<String?>(
+                        labelText: 'Fuel Card (Optional)',
+                        sheetTitle: 'Select Fuel Card',
+                        prefixIcon: PhosphorIconsRegular.creditCard,
                         value: editCardId,
-                        decoration: const InputDecoration(
-                          labelText: 'Fuel Card (Optional)',
-                          prefixIcon: Icon(
-                            PhosphorIconsRegular.creditCard,
-                            size: 18,
-                          ),
-                        ),
-                        items: [
-                          const DropdownMenuItem<String?>(
+                        options: [
+                          const TadrenSelectOption<String?>(
                             value: null,
-                            child: Text('None'),
+                            label: 'None',
                           ),
                           ...garage.fuelCards.map(
-                            (fc) => DropdownMenuItem<String?>(
+                            (fc) => TadrenSelectOption<String?>(
                               value: fc.id,
-                              child: Text(
-                                '${fc.cardName} (${Formatters.currency(fc.remaining)})',
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              label: fc.cardName,
+                              subtitle:
+                                  'Remaining: ${Formatters.signedCurrency(fc.remaining, decimals: fc.remaining % 1 != 0)}',
                             ),
                           ),
                         ],
@@ -404,6 +397,108 @@ class _LogsViewState extends State<LogsView> {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    Container(
+                      key: const Key('edit_fuel_fill_type_row'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceElevated,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: c.subtleBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'FILL TYPE',
+                            style: AppTextStyles.sectionHeader(c),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 44,
+                                  child: OutlinedButton(
+                                    key: const Key('edit_fuel_full_btn'),
+                                    onPressed: () => setDialogState(
+                                      () => editIsPartial = false,
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: !editIsPartial
+                                          ? c.mileageGreen.withOpacity(0.14)
+                                          : Colors.transparent,
+                                      side: BorderSide(
+                                        color: !editIsPartial
+                                            ? c.mileageGreen
+                                            : c.subtleBorder,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Full Tank',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: !editIsPartial
+                                            ? c.mileageGreen
+                                            : c.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 44,
+                                  child: OutlinedButton(
+                                    key: const Key('edit_fuel_partial_btn'),
+                                    onPressed: () => setDialogState(
+                                      () => editIsPartial = true,
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: editIsPartial
+                                          ? c.costAmber.withOpacity(0.14)
+                                          : Colors.transparent,
+                                      side: BorderSide(
+                                        color: editIsPartial
+                                            ? c.costAmber
+                                            : c.subtleBorder,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Partial Fill',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: editIsPartial
+                                            ? c.costAmber
+                                            : c.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     TextField(
                       controller: stationCtrl,
                       textCapitalization: TextCapitalization.words,
@@ -422,14 +517,22 @@ class _LogsViewState extends State<LogsView> {
                                 st.toLowerCase();
                             return Padding(
                               padding: const EdgeInsets.only(right: 6),
-                              child: ChoiceChip(
-                                label:
-                                    Text(st, style: const TextStyle(fontSize: 11)),
-                                selected: sel,
-                                visualDensity: VisualDensity.compact,
-                                onSelected: (_) => setDialogState(() {
-                                  stationCtrl.text = sel ? '' : st;
-                                }),
+                              child: SizedBox(
+                                height: 44,
+                                child: Center(
+                                  child: ChoiceChip(
+                                    label: Text(
+                                      st,
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                    selected: sel,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.padded,
+                                    onSelected: (_) => setDialogState(() {
+                                      stationCtrl.text = sel ? '' : st;
+                                    }),
+                                  ),
+                                ),
                               ),
                             );
                           }).toList(),
@@ -453,6 +556,7 @@ class _LogsViewState extends State<LogsView> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
                   child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
                 ),
                 ElevatedButton(
@@ -477,6 +581,7 @@ class _LogsViewState extends State<LogsView> {
                         'fuel_cost': newCost,
                         'liters_to_fill': newLiters,
                         'from_odometer': newOdo,
+                        'fuel_fill_flag': editIsPartial ? 'P' : 'F',
                         'station_name':
                             cleanStation.isNotEmpty ? cleanStation : null,
                         'remark': cleanRemark.isNotEmpty ? cleanRemark : null,
@@ -499,6 +604,9 @@ class _LogsViewState extends State<LogsView> {
                       }
                     }
                   },
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(96, 44),
+                  ),
                   child: const Text('Save Changes'),
                 ),
               ],
@@ -586,6 +694,11 @@ class _LogsViewState extends State<LogsView> {
                       ),
                       const Spacer(),
                       IconButton(
+                        tooltip: 'Close',
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
                         icon: Icon(
                           PhosphorIconsRegular.xCircle,
                           color: c.textSecondary,
@@ -722,7 +835,8 @@ class _LogsViewState extends State<LogsView> {
                           ),
                           style: OutlinedButton.styleFrom(
                             side: BorderSide(color: c.accentPrimary),
-                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                         ),
                       ),
@@ -740,7 +854,8 @@ class _LogsViewState extends State<LogsView> {
                           ),
                           label: const Text('Edit Entry'),
                           style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                         ),
                       ),
@@ -816,7 +931,7 @@ class _LogsViewState extends State<LogsView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const VehicleAppBarTitle(title: 'Marks'),
+        title: const VehicleAppBarTitle(title: 'History'),
       ),
       body: TadrenRefreshIndicator(
         onRefresh: () => garage.loadGarage(),
@@ -828,10 +943,9 @@ class _LogsViewState extends State<LogsView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                   child: CockpitSegmentedBar<_LogFilter>(
                     value: _filter,
-                    height: 38,
                     onChanged: _setFilter,
                     segments: [
                       CockpitSegment<_LogFilter>(
@@ -933,6 +1047,7 @@ class _LogsViewState extends State<LogsView> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: c.accentPrimary,
                 foregroundColor: Colors.white,
+                minimumSize: const Size(140, 48),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
               ),
@@ -1001,6 +1116,8 @@ class _LogsViewState extends State<LogsView> {
                   Expanded(
                     child: Text(
                       _monthTitle(mk),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.mono(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -1009,12 +1126,20 @@ class _LogsViewState extends State<LogsView> {
                       ),
                     ),
                   ),
-                  Text(
-                    summaryText,
-                    style: AppTextStyles.mono(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: c.textSecondary,
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 165),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        summaryText,
+                        style: AppTextStyles.mono(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: c.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -1035,7 +1160,7 @@ class _LogsViewState extends State<LogsView> {
                         },
                       )
                     : (list[i].isService
-                        ? ServiceLogCard(
+                        ? _ServiceTimelineCard(
                             log: list[i].serviceLog!,
                             onTap: () => showServiceLogDetailModal(
                               context,
@@ -1154,7 +1279,7 @@ class _TimelineRow extends StatelessWidget {
           const SizedBox(width: 5),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 14),
               child: child,
             ),
           ),
@@ -1180,15 +1305,16 @@ class _FuelTimelineCard extends StatelessWidget {
     final String mileageText = log.isPartial
         ? 'Partial'
         : (hasMileage ? Formatters.mileage(log.calculatedMileage) : 'In Tank');
-    final Color mileageColor = c.textSecondary;
     final station = log.stationName?.trim() ?? '';
     final hasStation = station.isNotEmpty;
     final compactDate = Formatters.compactDate(log.date);
     final fuelColor =
         AppTheme.hexToColor(CacheService.getFuelColorHex(log.fuelType));
-    final leftStat = log.distanceTraveled > 0
+    final distanceOrOdo = log.distanceTraveled > 0
         ? '+${Formatters.km(log.distanceTraveled.round())}'
         : 'ODO ${Formatters.odometer(log.fromOdometer)}';
+    final primaryTitle =
+        hasStation ? '#${log.runId} • $station' : '#${log.runId} • ${log.fuelType}';
 
     return Material(
       color: c.surfaceCard,
@@ -1197,7 +1323,8 @@ class _FuelTimelineCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: c.cardBoxBorder,
@@ -1208,142 +1335,27 @@ class _FuelTimelineCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Row(
-                      children: [
-                        Text(
-                          '#${log.runId} ',
-                          style: AppTextStyles.mono(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                        if (hasStation) ...[
-                          Flexible(
-                            flex: 3,
-                            child: Text(
-                              station,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                          Flexible(
-                            flex: 2,
-                            child: Text(
-                              ' • $compactDate',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ] else
-                          Flexible(
-                            child: Text(
-                              compactDate,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    mileageText,
-                    style: AppTextStyles.mono(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: mileageColor,
-                    ),
-                  ),
-                ],
-              ),
-              Divider(height: 14, color: c.subtleBorder),
-              Row(
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 88),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        leftStat,
-                        style: AppTextStyles.mono(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: c.textSecondary,
-                        ),
+                    child: Text(
+                      primaryTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Container(
-                          width: 6.5,
-                          height: 6.5,
-                          decoration: BoxDecoration(
-                            color: fuelColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            log.fuelType,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: c.textSecondary,
-                            ),
-                          ),
-                        ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 64),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              ' • ${Formatters.liters(log.litersToFill)}',
-                              style: AppTextStyles.mono(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 74),
+                    constraints: const BoxConstraints(maxWidth: 112),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerRight,
                       child: Text(
                         Formatters.currency(log.fuelCost),
                         style: AppTextStyles.mono(
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: c.textPrimary,
                         ),
@@ -1351,6 +1363,218 @@ class _FuelTimelineCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$compactDate • $distanceOrOdo • ${Formatters.liters(log.litersToFill)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: c.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 190),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surfaceElevated,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.subtleBorder, width: 1),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6.5,
+                            height: 6.5,
+                            decoration: BoxDecoration(
+                              color: fuelColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              log.fuelType,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.mono(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surfaceElevated,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: c.subtleBorder, width: 1),
+                    ),
+                    child: Text(
+                      mileageText,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: AppTextStyles.mono(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceTimelineCard extends StatelessWidget {
+  final ServiceLog log;
+  final VoidCallback onTap;
+
+  const _ServiceTimelineCard({
+    required this.log,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.appColors;
+    final title = (log.serviceName != null && log.serviceName!.isNotEmpty)
+        ? '${log.serviceType} — ${log.serviceName!}'
+        : log.serviceType;
+    final compactDate = Formatters.compactDate(log.serviceDate);
+    final center = log.serviceCenter?.trim() ?? '';
+    final String trailingSub;
+    if (center.isNotEmpty) {
+      trailingSub = ' • $center';
+    } else if (log.nextDueKm != null) {
+      trailingSub = ' • Next ${Formatters.km(log.nextDueKm!, forceDecimal: false)}';
+    } else {
+      trailingSub = '';
+    }
+
+    return Material(
+      color: c.surfaceCard,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: c.cardBoxBorder,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 112),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        Formatters.currency(log.totalCost),
+                        style: AppTextStyles.mono(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$compactDate • ODO ${Formatters.odometer(log.odometer)}$trailingSub',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: c.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: c.costAmber.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: c.costAmber.withOpacity(0.38),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: c.costAmber,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'SERVICE',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: AppTextStyles.mono(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: c.costAmber,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

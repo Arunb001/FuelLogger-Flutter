@@ -6,6 +6,7 @@ import 'config/env_prod.dart';
 import 'config/version.dart';
 import 'services/cache_service.dart';
 import 'services/notification_service.dart';
+import 'services/secure_storage_service.dart';
 import 'services/telemetry_service.dart';
 
 Future<void> main() async {
@@ -24,6 +25,9 @@ Future<void> main() async {
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     anonKey: AppConfig.supabaseAnonKey,
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SecureLocalStorage(),
+    ),
   );
   await NotificationService.init(
     supabaseUrl: AppConfig.supabaseUrl,

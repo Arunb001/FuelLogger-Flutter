@@ -8,6 +8,7 @@ import '../../providers/garage_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/custom_snackbar.dart';
+import '../../widgets/tadren_dropdown_field.dart';
 import '../../widgets/tadren_refresh_indicator.dart';
 
 /// Dedicated Fuel Cards tracker page (F9 / P7.7): manages monthly budgets & resets.
@@ -468,8 +469,9 @@ class _FuelCardItem extends StatelessWidget {
                   const SizedBox(width: 8),
                   Switch(
                     value: card.allowOverlimit,
-                    activeColor: c.accentPrimary,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: c.accentPrimary,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onChanged: onToggleOverlimit,
                   ),
                 ],
@@ -779,22 +781,16 @@ class _FuelCardEditorSheetState extends State<_FuelCardEditorSheet> {
                   }).toList(),
                 ),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<int>(
+                TadrenDropdownField<int>(
+                  labelText: 'Exact Reset Day (1–31)',
+                  sheetTitle: 'Select Monthly Reset Day',
+                  prefixIcon: PhosphorIconsRegular.arrowsClockwise,
                   value: _resetDay,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Exact Reset Day (1–31)',
-                    prefixIcon: Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
-                  ),
-                  items: List.generate(31, (i) => i + 1)
+                  options: List.generate(31, (i) => i + 1)
                       .map(
-                        (d) => DropdownMenuItem<int>(
+                        (d) => TadrenSelectOption<int>(
                           value: d,
-                          child: Text(
-                            'Day $d (${_ordinal(d)} of each month)',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: 'Day $d (${_ordinal(d)} of each month)',
                         ),
                       )
                       .toList(),

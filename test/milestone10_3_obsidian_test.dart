@@ -62,22 +62,30 @@ void main() {
   });
 
   group('Milestone 10.3 — Pure OLED Obsidian, Marks, Profiles & Keyboard HUD', () {
-    test('A2 Darker Pure OLED Obsidian dark tokens are borderless while Swiss Light keeps 1px borders', () {
+    test('A2 Darker Pure OLED Obsidian black tokens are borderless while Dark Slate & Swiss Light keep 1px borders', () {
       const dark = AppSemanticColors.dark;
+      const black = AppSemanticColors.black;
       const light = AppSemanticColors.light;
 
-      expect(dark.canvasBg, const Color(0xFF000000));
-      expect(dark.surfaceCard, const Color(0xFF0E0E12));
-      expect(dark.surfaceElevated, const Color(0xFF17171D));
-      expect(dark.navBarBg, const Color(0xFF050507));
-      expect(dark.subtleBorder, const Color(0xFF1B1B22));
-      expect(dark.textPrimary, const Color(0xFFFFFFFF));
-      expect(dark.textSecondary, const Color(0xFFB6B6BE));
-      expect(dark.textMuted, const Color(0xFF84848D));
-      expect(dark.cardBorder, Colors.transparent);
-      expect(dark.isBorderless, isTrue);
-      expect(dark.cardBoxBorder, isNull);
-      expect(dark.cardBorderSide, BorderSide.none);
+      expect(dark.canvasBg, const Color(0xFF121318));
+      expect(dark.surfaceCard, const Color(0xFF1B1C24));
+      expect(dark.surfaceElevated, const Color(0xFF232530));
+      expect(dark.navBarBg, const Color(0xFF15161D));
+      expect(dark.cardBorder, const Color(0xFF2A2D39));
+      expect(dark.isBorderless, isFalse);
+
+      expect(black.canvasBg, const Color(0xFF000000));
+      expect(black.surfaceCard, const Color(0xFF0E0E12));
+      expect(black.surfaceElevated, const Color(0xFF17171D));
+      expect(black.navBarBg, const Color(0xFF050507));
+      expect(black.subtleBorder, const Color(0xFF1B1B22));
+      expect(black.textPrimary, const Color(0xFFFFFFFF));
+      expect(black.textSecondary, const Color(0xFFB6B6BE));
+      expect(black.textMuted, const Color(0xFF84848D));
+      expect(black.cardBorder, Colors.transparent);
+      expect(black.isBorderless, isTrue);
+      expect(black.cardBoxBorder, isNull);
+      expect(black.cardBorderSide, BorderSide.none);
 
       expect(light.canvasBg, const Color(0xFFF4F4F0));
       expect(light.surfaceCard, const Color(0xFFFFFFFF));
@@ -86,6 +94,10 @@ void main() {
       expect(light.cardBoxBorder, isNotNull);
       expect(light.cardBorderSide.color, const Color(0xFFDCDCD8));
 
+      expect(
+        AppTheme.blackTheme.colorScheme.secondary,
+        black.accentPrimary,
+      );
       expect(
         AppTheme.darkTheme.colorScheme.secondary,
         dark.accentPrimary,
@@ -165,13 +177,13 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Marks'), findsOneWidget);
+        expect(find.text('History'), findsOneWidget);
         expect(find.text('PDF'), findsNothing);
-        expect(find.text('Shell Hebbal'), findsOneWidget);
+        expect(find.text('#10 • Shell Hebbal'), findsOneWidget);
         expect(find.text('XP95'), findsNWidgets(2));
         expect(find.text('Periodic Service — Engine Oil Change'), findsOneWidget);
 
-        // Grey mileage text (#B6B6BE) for In Tank & km/l values.
+        // Grey mileage text (#B8BCC8 in Soft Dark Slate) for In Tank & km/l values.
         final kmText = tester.widget<Text>(find.text('36.20 km/l'));
         expect(kmText.style?.color, AppSemanticColors.dark.textSecondary);
         final inTankText = tester.widget<Text>(find.text('In Tank'));
@@ -181,12 +193,12 @@ void main() {
         await tester.tap(find.text('Service'));
         await tester.pumpAndSettle();
         expect(find.text('Periodic Service — Engine Oil Change'), findsOneWidget);
-        expect(find.text('Shell Hebbal'), findsNothing);
+        expect(find.text('#10 • Shell Hebbal'), findsNothing);
 
         // Critical regression check: Service -> Fuel MUST stay on Fuel (not snap back to All).
         await tester.tap(find.text('Fuel'));
         await tester.pumpAndSettle();
-        expect(find.text('Shell Hebbal'), findsOneWidget);
+        expect(find.text('#10 • Shell Hebbal'), findsOneWidget);
         expect(find.text('Periodic Service — Engine Oil Change'), findsNothing);
         expect(filterNotifier.value, 1);
         expect(serviceModeNotifier.value, isFalse);
@@ -194,7 +206,7 @@ void main() {
         // Fuel -> All
         await tester.tap(find.text('All'));
         await tester.pumpAndSettle();
-        expect(find.text('Shell Hebbal'), findsOneWidget);
+        expect(find.text('#10 • Shell Hebbal'), findsOneWidget);
         expect(find.text('Periodic Service — Engine Oil Change'), findsOneWidget);
       },
     );
@@ -287,12 +299,14 @@ void main() {
         expect(find.byKey(const Key('home_profile_avatar_btn')), findsOneWidget);
         expect(find.byType(UserAvatarWidget), findsOneWidget);
         expect(find.byIcon(PhosphorIconsRegular.gear), findsNothing);
-        expect(find.byIcon(PhosphorIconsRegular.caretDown), findsNothing);
+        expect(find.byKey(const Key('home_appbar_vehicle_pill')), findsOneWidget);
 
-        // Tapping selected vehicle does NOT open VehiclePickerSheet.
-        await tester.tap(find.text('Interceptor 350'));
+        // Tapping AppBar vehicle pill opens VehiclePickerSheet.
+        await tester.tap(find.byKey(const Key('home_appbar_vehicle_pill')));
         await tester.pumpAndSettle();
-        expect(find.text('Select Vehicle'), findsNothing);
+        expect(find.text('Select Active Vehicle'), findsOneWidget);
+        Navigator.pop(tester.element(find.text('Select Active Vehicle')));
+        await tester.pumpAndSettle();
 
         // Graph-to-grid gap >= 26dp and all 4 MetricTiles share identical height.
         final chartBottom = tester.getBottomLeft(find.byType(LineChart)).dy;
@@ -402,7 +416,7 @@ void main() {
           tester
               .getSize(find.byWidgetPredicate((w) => w is CockpitSegmentedBar))
               .height,
-          equals(36.0),
+          equals(44.0),
         );
         expect(
           tester.getBottomRight(find.text('Mark Fill-Up')).dy,
@@ -416,8 +430,8 @@ void main() {
         final cardChipH = tester
             .getSize(find.ancestor(of: find.text('Fuel Card'), matching: find.byType(Container)).first)
             .height;
-        expect(fullTankH, equals(36.0));
-        expect(cardChipH, equals(36.0));
+        expect(fullTankH, equals(44.0));
+        expect(cardChipH, equals(44.0));
 
         // Simulate system keyboard open while focusing COST / Service inputs (no outer Scaffold consuming viewInsets).
         await tester.pumpWidget(
@@ -511,7 +525,7 @@ void main() {
           tester
               .getSize(find.byWidgetPredicate((w) => w is CockpitSegmentedBar))
               .height,
-          equals(38.0),
+          equals(44.0),
         );
         final avgText = tester.widget<Text>(find.text('35.00 km/l').first);
         expect(avgText.style?.color, AppSemanticColors.dark.textPrimary);

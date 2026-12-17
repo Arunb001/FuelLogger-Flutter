@@ -172,12 +172,11 @@ void main() {
           expect(find.text('3,868 KM'), findsOneWidget);
           expect(find.text('LAST '), findsOneWidget);
           expect(find.text('COST/KM '), findsOneWidget);
-          expect(find.text('MONTH SPEND'), findsOneWidget);
-          expect(find.text('RECENT FUEL LOG (#12)'), findsOneWidget);
-          expect(find.text('Oil & Chain Kit'), findsOneWidget);
+          expect(find.text('FUEL SPEND'), findsOneWidget);
+          expect(find.byKey(const Key('home_recent_activity_card')), findsOneWidget);
+          expect(find.text('LATEST FUEL (#12)'), findsOneWidget);
           expect(find.textContaining('Workshop not specified'), findsNothing);
-          expect(find.byIcon(PhosphorIconsRegular.motorcycle), findsOneWidget);
-          expect(find.byIcon(PhosphorIconsRegular.car), findsOneWidget);
+          expect(find.byKey(const Key('home_appbar_vehicle_pill')), findsOneWidget);
         }
       },
     );
@@ -289,7 +288,7 @@ void main() {
           findsNothing,
         );
 
-        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Marks')));
+        await tester.tap(find.descendant(of: bottomNav, matching: find.text('History')));
         await tester.pumpAndSettle();
         expect(
           find.descendant(
@@ -348,9 +347,13 @@ void main() {
           ),
         );
         expect(find.text('Account & Settings'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('settings_row_vehicles')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byIcon(PhosphorIconsRegular.van));
         await tester.pumpAndSettle();
         expect(garage.activeVehicle?.iconKey, 'van');
+        Navigator.pop(tester.element(find.text('Add Vehicle')));
+        await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const Key('settings_row_about')));
         await tester.pumpAndSettle();

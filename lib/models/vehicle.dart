@@ -42,6 +42,7 @@ class Vehicle {
   final int? fcRenewalMonths;
   final String? roadTaxValidFrom;
   final String? roadTaxValidTo;
+  final bool isCommercial;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -59,6 +60,7 @@ class Vehicle {
     this.fcRenewalMonths,
     this.roadTaxValidFrom,
     this.roadTaxValidTo,
+    this.isCommercial = false,
     this.createdAt,
     this.updatedAt,
   });
@@ -91,6 +93,7 @@ class Vehicle {
           (parsedFcMonths != null && parsedFcMonths > 0) ? parsedFcMonths : null,
       roadTaxValidFrom: _cleanDateStr(json['road_tax_valid_from']),
       roadTaxValidTo: _cleanDateStr(json['road_tax_valid_to']),
+      isCommercial: json['is_commercial'] == true,
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'].toString()) : null,
       updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'].toString()) : null,
     );
@@ -111,6 +114,7 @@ class Vehicle {
       'fc_renewal_months': fcRenewalMonths,
       'road_tax_valid_from': roadTaxValidFrom,
       'road_tax_valid_to': roadTaxValidTo,
+      'is_commercial': isCommercial,
     };
   }
 
@@ -230,6 +234,7 @@ class Vehicle {
     bool clearRoadTaxValidFrom = false,
     String? roadTaxValidTo,
     bool clearRoadTaxValidTo = false,
+    bool? isCommercial,
   }) {
     return Vehicle(
       id: id ?? this.id,
@@ -250,6 +255,7 @@ class Vehicle {
       roadTaxValidTo: clearRoadTaxValidTo
           ? null
           : (roadTaxValidTo ?? this.roadTaxValidTo),
+      isCommercial: isCommercial ?? this.isCommercial,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

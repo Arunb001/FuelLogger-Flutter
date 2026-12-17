@@ -1,4 +1,6 @@
 class FuelLog {
+  static const String defaultFuelType = 'Standard / Unleaded';
+
   final String id;
   final String userId;
   final String vehicleId;
@@ -62,7 +64,7 @@ class FuelLog {
       vehicleId: json['vehicle_id']?.toString() ?? '',
       runId: int.tryParse(json['run_id']?.toString() ?? '1') ?? 1,
       date: json['date']?.toString() ?? '',
-      fuelType: json['fuel_type']?.toString() ?? 'Standard petrol',
+      fuelType: _cleanOptionalText(json['fuel_type']) ?? defaultFuelType,
       fuelDensity: double.tryParse(json['fuel_density']?.toString() ?? '0') ?? 0.0,
       fuelCost: double.tryParse(json['fuel_cost']?.toString() ?? '0') ?? 0.0,
       litersToFill: double.tryParse(json['liters_to_fill']?.toString() ?? '0') ?? 0.0,

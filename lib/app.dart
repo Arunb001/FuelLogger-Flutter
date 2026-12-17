@@ -25,7 +25,7 @@ class FuelLoggerApp extends StatelessWidget {
             title: AppConfig.appName,
             debugShowCheckedModeBanner: AppConfig.isDev,
             theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
+            darkTheme: theme.resolvedDarkTheme,
             themeMode: theme.themeMode,
             home: auth.isAuthenticated ? const MainShell() : const LoginView(),
           );
